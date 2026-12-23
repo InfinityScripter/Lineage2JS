@@ -352,6 +352,10 @@ export class RenderManager implements IEngineComponent<GameManager> {
             throw error;
         }
 
+        // Metal takes flat values from the first vertex. Without this ANGLE rebuilds the index list for every such draw and Safari hoards the copies.
+        const provokingVertex = this.renderer.getContext().getExtension("WEBGL_provoking_vertex");
+        if (provokingVertex) provokingVertex.provokingVertexWEBGL(provokingVertex.FIRST_VERTEX_CONVENTION_WEBGL);
+
         this.terrainWind = new TerrainWind(this.renderer);
 
         (this.camera as any)._reversedDepth = this.renderer.capabilities.reversedDepthBuffer;

@@ -2330,12 +2330,18 @@ export class DecodeEngine {
         const skillIcons: Record<number, string> = {};
         const skillInfos: Record<string, SkillInfo_T> = {};
         const skillRecords: Record<string, NpcSkillAttack_T> = {};
+        const cacheSkillSounds = new Map<string, NpcSkillAttack_T["sounds"]>(); // the levels of a skill share one list: 26 thousand lists, 375 different ones
         const skillTexts = new Map(tables.names.map(row => [`${row.id}:${row.level}`, row]));
 
         for (const row of tables.skills) {
             const text = skillTexts.get(`${row.skill_id}:${row.skill_level}`);
 
-            if (text && [0, 1, 3].includes(row.oper_type)) skillRecords[`${row.skill_id}:${row.skill_level}`] = this.getSkillRecord(tables, row.skill_id, row.skill_level);
+            if (text && [0, 1, 3].includes(row.oper_type)) {
+                const record = skillRecords[`${row.skill_id}:${row.skill_level}`] = this.getSkillRecord(tables, row.skill_id, row.skill_level), key = JSON.stringify(record.sounds);
+
+                if (!cacheSkillSounds.has(key)) cacheSkillSounds.set(key, record.sounds);
+                record.sounds = cacheSkillSounds.get(key);
+            }
 
             if (text)
                 skillInfos[`${row.skill_id}:${row.skill_level}`] = {

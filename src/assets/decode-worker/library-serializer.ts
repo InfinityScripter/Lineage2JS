@@ -1,3 +1,4 @@
+import { getTranscodedLength, transcodeDDSToETC2 } from "../dds/etc-transcode";
 import { SharedFile } from "./shared-cache";
 
 const MAGIC = 0x4c324443; // "L2DC"
@@ -206,6 +207,25 @@ export function serializeLibrary(root: any): Uint8Array {
 
 export function serializeLibraryBlob(root: any, seekable: SeekableLibrary_T = null): Blob {
     return new Blob(serializeLibraryParts(root, seekable).parts as BlobPart[]);
+}
+
+// Safari cannot read a large Blob of many parts back ("The I/O read operation failed"), so the bytes are joined here.
+export async function serializeLibraryBuffer(root: any): Promise<ArrayBuffer> {
+    const { parts, byteLength } = serializeLibraryParts(root), result = new Uint8Array(byteLength);
+    let offset = 0;
+
+    for (const part of parts) {
+        const bytes = part instanceof Blob ? new Uint8Array(await part.arrayBuffer()) : part;
+
+        result.set(bytes, offset);
+        offset += bytes.length;
+    }
+
+    return result.buffer;
+}
+
+export function transcodeLibraryTextures(buffer: ArrayBuffer, maxSize: number): void {
+    for (const { offset, length } of readEntries(buffer, readHeader(buffer).chunkCount)) transcodeDDSToETC2(new Uint8Array(buffer, offset, length), maxSize);
 }
 
 export function serializeLibraryParts(root: any, seekable: SeekableLibrary_T = null): LibraryBytes_T {
@@ -639,7 +659,9 @@ function createDecoder(buffer: ArrayBuffer, metadataOffset: number, entries: Lib
 
         if (copyChunks && kind !== ARRAY_BUFFER_KIND) return decodeChunk(kind, byteLength, buffer.slice(entry.offset, entry.offset + entry.length), 0);
 
-        return decodeChunk(kind, byteLength, buffer, entry.offset);
+        const length = kind === ARRAY_BUFFER_KIND ? getTranscodedLength(new Uint8Array(buffer, entry.offset, entry.length)) : byteLength;
+
+        return decodeChunk(kind, length, buffer, entry.offset);
     });
 }
 

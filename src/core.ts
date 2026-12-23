@@ -1,3 +1,4 @@
+import { isTouchMode } from "./touch/touch-mode";
 import { DECODE_CACHE_VERSION } from "./assets/decode-version";
 import RenderManager, { type HTMLViewportElement_T } from "./rendering/render-manager";
 import { BoxHelper } from "three";
@@ -41,7 +42,7 @@ export async function startCore(interactive: boolean = true): Promise<RenderMana
             version: DECODE_CACHE_VERSION,
             shared: await detectSharedCache()
         },
-        decodeWorkerPoolSize: 3, // num workers, 0 will run on main thread
+        decodeWorkerPoolSize: isTouchMode() ? 1 : 3, // num workers, 0 will run on main thread; every worker costs a phone 60 MB and more
         textures: "auto",
         loadTerrain: true,
         loadBaseModel: true,

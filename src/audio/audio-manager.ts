@@ -1331,11 +1331,11 @@ export class AudioManager implements IEngineComponent<GameManager> {
         const dx = x - tmpPosition.x, dy = y - tmpPosition.y, dz = z - tmpPosition.z;
 
         const pendingBuffer = typeof dataUri === "string" ? this.loadAmbientBuffer(dataUri, "one-shot") : this.loadSoundBuffer(dataUri);
-        const pendingUnlock = this.ensureUnlocked();
+        const isMuted = !this.unlocked && this.audioContext.state !== "running"; // before the first tap: waiting here would keep the actor and its level in memory and play everything at once later
         const buffer = await pendingBuffer;
         // SpawnNTransientEffect 0x104ca91e uses USound.Duration independently of playback.
         if (buffer && onStarted) onStarted(buffer.duration);
-        await pendingUnlock;
+        if (isMuted) return;
         if (!buffer || this.gameManager.isWorldLoading()) return;
         if (skipIfPlaying && owner && this.isPlaying(owner, soundName)) return;
 

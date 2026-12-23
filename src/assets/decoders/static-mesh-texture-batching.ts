@@ -1,5 +1,6 @@
 import { BufferAttribute, CompressedArrayTexture, CompressedTexture, Material } from "three";
 import { getCanonicalStaticMaterialKey } from "./material-decoder";
+import { isTouchMode } from "../../touch/touch-mode";
 import { copyTextureFiltering, copyTextureLOD, getTextureLODBounds } from "../../materials/texture-settings";
 
 type TextureEntry_T = { index: number; material: Material; texture: CompressedTexture };
@@ -95,6 +96,7 @@ export function* createStaticMeshTextureBatchJob(object: any, indices: ArrayLike
                 mipmaps.push({ width: mip.width, height: mip.height, data });
             }
             const texture = new CompressedArrayTexture(mipmaps, first.image.width, first.image.height, textures.length, first.format, first.type);
+            if (isTouchMode()) texture.onUpdate = () => { for (const mip of texture.mipmaps) mip.data = null; }; // only this sector uses the copy, the graphics card has it now
             texture.wrapS = first.wrapS;
             texture.wrapT = first.wrapT;
             copyTextureFiltering(first, texture);

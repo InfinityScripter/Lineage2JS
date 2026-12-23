@@ -1,3 +1,4 @@
+import { isTouchMode } from "../touch/touch-mode";
 import DecodeLibrary, { mergeLibraryScripts } from "@l2js/engine/decode-library";
 import loginServer from "../network/login-server";
 import { setLoadingProgress, loadingTexts } from "../loading-progress";
@@ -18,7 +19,8 @@ const DEFAULT_CHAR_INDEX = 1;
 import { WebGLCapabilities } from "three/src/renderers/webgl/WebGLCapabilities";
 import { createSectorStaticMeshDecodeJob, decodeAnimations, decodeObject3D, decodePackage, decodeSectorCoreSteps, decodeSpawnableStaticMesh, stepSectorStaticMeshDecodeJob } from "./decoders/object3d-decoder";
 import decodeEnv from "./decoders/env-decoder";
-import DecodeWorkerClient from "./decode-worker/decode-worker-client";
+import DecodeWorkerClient, { setETC2Textures } from "./decode-worker/decode-worker-client";
+import { ETC2_PUNCH_FORMAT } from "./dds/etc-transcode";
 import type { ClientConfig_T, GameStrings_T, MatineeScene_T, PlayerSkillInfo_T, UITexture_T } from "./decode-worker/decode-protocol";
 import { hasCachedLibrary } from "./decode-worker/decode-cache";
 import { refreshSoundBlobUris, revokeSoundUri } from "./sound-uris";
@@ -379,7 +381,11 @@ export class AssetManager implements IEngineComponent<GameManager> {
 
         this.glCapabilities = manRender.renderer.capabilities;
         this.hasS3TC = !!manRender.renderer.extensions.get("WEBGL_compressed_texture_s3tc");
-        this.preferCompressedTextures = textureMode === "compressed" || (textureMode === "auto" && this.hasS3TC);
+        const isETC2 = textureMode !== "rgba" && !this.hasS3TC && !!manRender.renderer.extensions.get("WEBGL_compressed_texture_etc");
+
+        setETC2Textures(isETC2);
+        if (isETC2) (manRender.renderer.getContext() as any)[ETC2_PUNCH_FORMAT] = ETC2_PUNCH_FORMAT; // three.js looks the formats it does not know up here
+        this.preferCompressedTextures = textureMode === "compressed" || isETC2 || (textureMode === "auto" && this.hasS3TC);
 
         (this.loadSettings as any).rgbaTextures = !this.preferCompressedTextures;
 
@@ -1239,6 +1245,8 @@ export class AssetManager implements IEngineComponent<GameManager> {
     public precacheNpcBundle(packageName: string): Promise<void> { return this.decodeWorker.precacheNpcBundle(this.loadSettings, packageName); }
 
     public precacheCharacters(): Promise<void> {
+        if (isTouchMode()) return Promise.resolve(); // a phone has no memory for heroes that nobody looks at
+
         if (!this.characterPrecache) this.characterPrecache = this.precacheCharacterAssets();
 
         return this.characterPrecache;

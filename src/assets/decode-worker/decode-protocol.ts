@@ -20,7 +20,7 @@ export function getSharedScriptKey(group: keyof ConfirmSharedScriptMessage_T["ke
     return id;
 }
 
-export type InitMessage_T = { type: "init"; assetFiles: AssetFiles_T; servedAssets: ServedAssets_T; };
+export type InitMessage_T = { type: "init"; assetFiles: AssetFiles_T; servedAssets: ServedAssets_T; isETC2: boolean; };
 
 export type DecodeMessage_T = {
     type: "decode";

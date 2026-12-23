@@ -1,3 +1,4 @@
+import { isTouchMode } from "../../touch/touch-mode";
 import DecodeLibrary from "@l2js/engine/decode-library";
 import { getSharedScriptKey, type GameStrings_T, type MatineeScene_T, type UITexture_T, type PlayerSkillInfo_T, type WorkerToMainMessage_T, type PrecacheResult_T, type ClientConfig_T, type WorkerMemoryStats_T, type ConfirmSharedScriptMessage_T } from "./decode-protocol";
 import type { LocalizationProperty_T, LoadSettings_T } from "@l2js/engine/contracts/config";
@@ -19,7 +20,10 @@ const cacheSounds = new Map<string, SharedSound_T>();
 const cacheTextureBuffers = new Map<string, ArrayBuffer>();
 const cacheTextureIds = new WeakMap<ArrayBuffer, Set<string>>();
 const clients = new Set<DecodeWorkerClient>();
-const DECODE_PACKAGE_SWEEP_MS = 5000;
+const DECODE_PACKAGE_SWEEP_MS = isTouchMode() ? 1000 : 5000;
+const WORKER_RESTART_WORK = 60, SECTOR_WORK = 60; // small requests
+let isETC2 = false; // phones: the workers send ETC2 textures instead of S3TC ones
+export function setETC2Textures(enabled: boolean): void { isETC2 = enabled; }
 let nextProfileWorker = 1;
 const pendingTextureDisposals = new Set<ArrayBuffer>();
 const arrForgottenTextures: string[] = [];
@@ -198,6 +202,7 @@ type WorkerSlot_T = {
     isReady: boolean;
     isReserved: boolean;
     inFlight: number;
+    workCount: number;
     readyResolve(): void;
     readyReject(error: Error): void;
 };
@@ -267,20 +272,25 @@ export class DecodeWorkerClient {
                 slot.readyReject = reject;
             }));
 
-            const worker = new Worker("decode-worker.bundle.js", { name: `sector-decode-${i}` });
-
-            slot.worker = worker;
-            worker.onmessage = (event: MessageEvent<WorkerToMainMessage_T>) => this.onMessage(i, event.data);
-            worker.onerror = event => this.onWorkerDead(i, new Error(`decode worker crashed: ${event.message ?? "unknown error"}`));
-            worker.onmessageerror = () => this.onWorkerDead(i, new Error("decode worker message failed to deserialize"));
-
-            worker.postMessage({ type: "init", assetFiles: getAssetFiles(), servedAssets: getServedAssets() });
-
             this.slots.push(slot);
+            this.startWorker(i);
         }
 
         this.ready = waitForWorkers(readyPromises);
         this.maintenanceTimer = setInterval(() => this.maintainWorkers(), DECODE_PACKAGE_SWEEP_MS);
+    }
+
+    protected startWorker(index: number): void {
+        const slot = this.slots[index], worker = new Worker("decode-worker.bundle.js", { name: `sector-decode-${index}` });
+
+        slot.worker?.terminate();
+        slot.worker = worker;
+        slot.isReady = false;
+        slot.workCount = 0;
+        worker.onmessage = (event: MessageEvent<WorkerToMainMessage_T>) => this.onMessage(index, event.data);
+        worker.onerror = event => this.onWorkerDead(index, new Error(`decode worker crashed: ${event.message ?? "unknown error"}`));
+        worker.onmessageerror = () => this.onWorkerDead(index, new Error("decode worker message failed to deserialize"));
+        worker.postMessage({ type: "init", assetFiles: getAssetFiles(), servedAssets: getServedAssets(), isETC2 });
     }
 
     protected maintainWorkers(): void {
@@ -294,6 +304,13 @@ export class DecodeWorkerClient {
 
         for (const slot of this.slots)
             if (slot.isReady && !slot.isDead) slot.worker.postMessage({ type: "maintenance" });
+        this.restartIdleWorkers();
+    }
+
+    protected restartIdleWorkers(): void { // Safari does not collect the garbage of an idle worker: 350 MB after the login screen
+        if (!isTouchMode()) return;
+        for (const [index, slot] of this.slots.entries())
+            if (slot.isReady && !slot.isDead && !slot.inFlight && slot.workCount >= WORKER_RESTART_WORK) this.startWorker(index);
     }
 
     protected async initMainThread(): Promise<void> {
@@ -486,10 +503,11 @@ export class DecodeWorkerClient {
         return this.queueSector({ type: "decode", sectorName, settings }, !isWorldLoading, isStreaming);
     }
 
-    public getLoadingWorkerPoolSize(): number { return Math.max(1, Math.floor((navigator.hardwareConcurrency || 6) / 2)); }
+    public getLoadingWorkerPoolSize(): number { return isTouchMode() ? 1 : Math.max(1, Math.floor((navigator.hardwareConcurrency || 6) / 2)); }
 
     public setWorldLoading(isLoading: boolean): void {
         this.isWorldLoading = isLoading;
+        if (isLoading) this.restartIdleWorkers();
         if (isLoading || this.loadingSectorCount || !this.loadingWorker || this.precacheWorker === this.loadingWorker) return;
 
         this.loadingWorker.terminate();
@@ -1028,6 +1046,7 @@ export class DecodeWorkerClient {
         const requestId = this.nextRequestId++;
 
         this.slots[workerIndex].inFlight++;
+        this.slots[workerIndex].workCount += message.type === "decode" ? SECTOR_WORK : 1;
         const name = message.sectorName ?? message.path ?? message.packageName ?? message.charIndex ?? "";
         const loadingId = queuedLoadingId ?? (isAsset ? beginLoadingProfile(`${message.type} ${name}`.trim(), this.slots[workerIndex].loadingName) : null);
         assignLoadingProfile(loadingId, this.slots[workerIndex].loadingName);
