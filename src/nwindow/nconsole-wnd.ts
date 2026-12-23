@@ -83,7 +83,7 @@ const tmpGaugePosition = new Vector3();
 const tmpDropPoint = new Vector3();
 const tmpMapDirection = new Vector3();
 
-function getNameColor(plate: Nameplate_T): number { // User::GetNameColor 0x10466690. The server nameColor alpha byte is forced opaque: L2J sends 0x00RRGGBB.
+function getNameColor(plate: Nameplate_T): number { // User::GetNameColor 0x10466690. The server nameColor alpha byte is forced opaque: the server leaves it zero.
     if (plate.karma > 0) {
         const k = Math.min(255, Math.max(plate.karma, Math.trunc(plate.karma / 16) + 100));
 
@@ -91,7 +91,7 @@ function getNameColor(plate: Nameplate_T): number { // User::GetNameColor 0x1046
     }
 
     if (plate.pvpFlag === GamePackets.PvpFlag_T.Flagged) return NWindowStyle.MAGENTA_COLOR;
-    if (!plate.isNpc && plate.nameColor !== 0xffffffff) return (0xff000000 | plate.nameColor) >>> 0;
+    if (!plate.isNpc && (plate.nameColor & 0xffffff) !== 0xffffff) return (0xff000000 | plate.nameColor) >>> 0;
     if (plate.recommendations >= 1 && plate.recommendations <= 255) return (NWindowStyle.BLUE_COLOR | (255 - plate.recommendations) << 16 | (255 - Math.trunc(plate.recommendations / 2)) << 8) >>> 0;
 
     return NWindowStyle.WHITE_COLOR;
@@ -100,7 +100,7 @@ function getNameColor(plate: Nameplate_T): number { // User::GetNameColor 0x1046
 function getTitleColor(plate: Nameplate_T): number { // DrawTargetName 0x1051e746: nonzero NPC colour overrides green; summons blue, players cyan.
     if (plate.isNpc) return plate.isSummon ? NWindowStyle.SUMMON_TITLE_COLOR : plate.titleColor || NWindowStyle.NPC_TITLE_COLOR;
 
-    return NWindowStyle.CHARACTER_TITLE_COLOR;
+    return plate.titleColor ? (0xff000000 | plate.titleColor) >>> 0 : NWindowStyle.CHARACTER_TITLE_COLOR;
 }
 
 type Screen_T = "login" | "replay" | "servers" | "lobby" | "create" | "loading" | "world";
@@ -3473,6 +3473,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     }
 
     public hideDeath() { this.restartMenuWnd.setVisible(false); }
+    public getZoneName(x: number, y: number, z: number): string { return this.nwindow.getZoneName(x, y, z); }
 }
 
 export type GameGUI_T = Pick<NConsoleWnd, keyof NConsoleWnd>;

@@ -28,6 +28,12 @@ export class PacketReader {
         this.offset += 4;
         return value;
     }
+    public q(): number { // 64-bit, used for experience only: always below 2^53.
+        this.need(8);
+        const value = Number(this.view.getBigInt64(this.offset, true));
+        this.offset += 8;
+        return value;
+    }
     public f(): number {
         this.need(8);
         const value = this.view.getFloat64(this.offset, true);

@@ -26,6 +26,7 @@ export class GameClient {
     protected replayPlayback: ReplayPlayback_T = null;
     protected isConnecting = false;
     protected readonly arrRecentPackets: PacketLogEntry_T[] = [];
+    protected readonly reportedUnread = new Set<number>();
     protected packetLogIndex = 0;
 
     public onPacket: GamePacketHandler_T = null;
@@ -77,11 +78,22 @@ export class GameClient {
         if (opcode === GamePackets.GameServerPacket_T.KeyPacket && !this.crypt.isActive()) {
             if (packet.c() === 0) throw new Error(`Game server rejected protocol revision ${GamePackets.PROTOCOL_REVISION}.`);
 
-            this.crypt.setKey(packet.b(8));
+            const key = packet.b(8);
+
+            if (packet.d() !== 0) this.crypt.setKey(key); // The server decides whether the traffic is encrypted.
         }
 
         if (this.replayRecorder) this.replayRecorder.addPacket(body, performance.now() / 1000);
         this.onPacket(opcode, packet);
+        this.checkUnreadBytes(opcode, body, packet.getRemaining());
+    }
+
+    protected checkUnreadBytes(opcode: number, body: Uint8Array, unread: number) {
+        const id = opcode === GamePackets.GameServerPacket_T.Extended ? 0xfe00 | body[1] : opcode;
+
+        if (!unread || this.reportedUnread.has(id)) return;
+        this.reportedUnread.add(id);
+        console.warn(`[packets] 0x${id.toString(16)} (${GamePackets.GameServerPacket_T[opcode]}): ${unread} of ${body.length} bytes were not read.`);
     }
 
     protected send(writer: PacketWriter) {
@@ -263,7 +275,7 @@ export class GameClient {
     public requestMagicSkillList(first: number, second: number) { this.send(new PacketWriter().d(GamePackets.GameClientPacket_T.RequestMagicSkillList).d(second).d(first)); } // UNetworkHandler::RequestMagicSkillList 0x6c8683: "ddd".
     public characterDelete(slot: number) { this.send(this.write(GamePackets.GameClientPacket_T.CharacterDelete).d(slot)); }
     public characterRestore(slot: number) { this.send(this.write(GamePackets.GameClientPacket_T.CharacterRestore).d(slot)); }
-    public enterWorld() { this.send(this.write(GamePackets.GameClientPacket_T.EnterWorld)); }
+    public enterWorld() { this.send(this.write(GamePackets.GameClientPacket_T.EnterWorld).b(new Uint8Array(104))); } // Hardware ids and a route to the server, left empty.
     public requestSkillList() { this.send(this.write(GamePackets.GameClientPacket_T.RequestSkillList)); }
     public requestShortCutUse(slot: number, ctrl: boolean, shift: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestShortCutUse).d(slot).d(ctrl ? 1 : 0).c(shift ? 1 : 0)); }
     public requestShortCutReg(type: number, slot: number, id: number, level: number = 1) { this.send(this.write(GamePackets.GameClientPacket_T.RequestShortCutReg).d(type).d(slot).d(id).d(level)); }
@@ -271,7 +283,7 @@ export class GameClient {
         .d(itemId)
         .d(isEnabled ? 1 : 0)); }
     public requestSkillCoolTime() { this.send(this.write(GamePackets.GameClientPacket_T.RequestSkillCoolTime)); }
-    public dlgAnswer(messageId: SystemMessage_T, isOk: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.DlgAnswer).d(messageId).d(isOk ? 1 : 0)); }
+    public dlgAnswer(messageId: SystemMessage_T, isOk: boolean, requesterId: number) { this.send(this.write(GamePackets.GameClientPacket_T.DlgAnswer).d(messageId).d(isOk ? 1 : 0).d(requesterId)); }
     public appearing() { this.send(this.write(GamePackets.GameClientPacket_T.Appearing)); }
     public logout() { this.send(this.write(GamePackets.GameClientPacket_T.Logout)); }
     public moveWithDelta(delta: GamePackets.Location_T) { this.send(this.write(GamePackets.GameClientPacket_T.MoveWithDelta).d(Math.trunc(delta.x)).d(Math.trunc(delta.y)).d(Math.trunc(delta.z))); }
@@ -296,7 +308,7 @@ export class GameClient {
     public requestActionUse(actionId: ActionType_T, ctrl: boolean, shift: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestActionUse).d(actionId).d(ctrl ? 1 : 0).c(shift ? 1 : 0)); }
     public requestMagicSkillUse(skillId: number, ctrl: boolean, shift: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestMagicSkillUse).d(skillId).d(ctrl ? 1 : 0).c(shift ? 1 : 0)); }
     public requestBypassToServer(command: string) { this.send(this.write(GamePackets.GameClientPacket_T.RequestBypassToServer).S(command)); }
-    public requestJoinPledge(objectId: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestJoinPledge).d(objectId)); }
+    public requestJoinPledge(objectId: number, pledgeType: number = 0) { this.send(this.write(GamePackets.GameClientPacket_T.RequestJoinPledge).d(objectId).d(pledgeType)); }
     public answerJoinPledge(isAccepted: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestAnswerJoinPledge).d(isAccepted ? 1 : 0)); }
     public requestJoinParty(name: string, itemDistribution: GamePackets.PartyLootType_T) { this.send(this.write(GamePackets.GameClientPacket_T.RequestJoinParty).S(name).d(itemDistribution)); }
     public answerJoinParty(isAccepted: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestAnswerJoinParty).d(isAccepted ? 1 : 0)); }
@@ -305,7 +317,7 @@ export class GameClient {
     public sendBypassBuildCmd(command: string) { this.send(this.write(GamePackets.GameClientPacket_T.SendBypassBuildCmd).S(command)); } // UNetworkHandler::SendBypassBuildCmd, Engine.dll 0x6c8fd0: "cS", 0x5b.
     public requestLinkHtml(link: string) { this.send(this.write(GamePackets.GameClientPacket_T.RequestLinkHtml).S(link)); }
     public useItem(objectId: number, ctrl: boolean = false) { this.send(this.write(GamePackets.GameClientPacket_T.UseItem).d(objectId).d(ctrl ? 1 : 0)); }
-    public requestEnchantItem(objectId: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestEnchantItem).d(objectId)); }
+    public requestEnchantItem(objectId: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestEnchantItem).d(objectId).d(0)); }
     public requestItemList() { this.send(this.write(GamePackets.GameClientPacket_T.RequestItemList)); }
 
     public characterCreate(info: CharacterCreate_T) {
@@ -561,7 +573,7 @@ export class GameClient {
         .d(castleId)
         .d(clanId)
         .d(isApproved ? 1 : 0)); }
-    public gameGuardReply() { this.send(this.write(GamePackets.GameClientPacket_T.GameGuardReply)); } // GameGuardReply.readImpl reads nothing; runImpl just flags the client gg-ok.
+    public gameGuardReply() { this.send(this.write(GamePackets.GameClientPacket_T.GameGuardReply).b(new Uint8Array(12))); }
     public startRotating(heading: number, side: number) { this.send(this.write(GamePackets.GameClientPacket_T.StartRotating).d(heading).d(side)); }
     public finishRotating(heading: number, unknown: number) { this.send(this.write(GamePackets.GameClientPacket_T.FinishRotating).d(heading).d(unknown)); }
     public requestRecordInfo() { this.send(this.write(GamePackets.GameClientPacket_T.RequestRecordInfo)); }
@@ -615,7 +627,7 @@ export class GameClient {
         .d(maxLevel)
         .d(lootType)
         .S(title)); }
-    public requestPartyMatchDetail(roomId: number, location: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestPartyMatchDetail).d(roomId).d(location)); }
+    public requestPartyMatchDetail(roomId: number, location: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestPartyMatchDetail).d(roomId).d(location).d(0).d(0)); }
     public requestWithDrawalParty() { this.send(this.write(GamePackets.GameClientPacket_T.RequestWithDrawalParty)); }
     public requestOustPartyMember(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.RequestOustPartyMember).S(name)); }
     public requestTutorialLinkHtml(link: string) { this.send(this.write(GamePackets.GameClientPacket_T.RequestTutorialLinkHtml).S(link)); }

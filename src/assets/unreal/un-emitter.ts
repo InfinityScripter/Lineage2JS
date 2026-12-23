@@ -10,7 +10,7 @@ import type { DecodeLibraryBuilder } from "./decode-library-builder";
 import type { Vector3Arr } from "./library-types";
 import type { IBaseObjectDecodeInfo } from "./decode-library";
 
-export type IEmitterSpawnSoundDecodeInfo = { soundName: string; volume: number; radius: number; };
+export type IEmitterSpawnSoundDecodeInfo = { soundNames: string[]; volume: number; radius: number; pitchMin: number; pitchMax: number; };
 export type IEmitterActorDecodeInfo = IBaseObjectDecodeInfo & { type: "Emitter"; speedRate: number; drawType?: "mesh"; spawnSound?: IEmitterSpawnSoundDecodeInfo; rotating?: IRotatingDecodeInfo; };
 export type EmitterDecodeResult_T = { object: IEmitterActorDecodeInfo, leafIndices: number[], zoneUuid: string };
 
@@ -18,7 +18,9 @@ export abstract class UEmitter extends UAActor {
     declare protected emitters: FObjectArray<UObject>;
     protected subEmitterFilter: string[] | null = null;
 
-    declare protected spawnSound: USound;
+    declare protected spawnSound: FObjectArray<USound>;
+    declare protected soundPitchMin: number;
+    declare protected soundPitchMax: number;
     declare protected soundRadius: number;
     declare protected soundVolume: number;
     declare protected isRotatingEmitter: boolean;
@@ -85,6 +87,8 @@ export abstract class UEmitter extends UAActor {
             "SpawnSound": "spawnSound",
             "SoundRadius": "soundRadius",
             "SoundVolume": "soundVolume",
+            "SoundPitchMin": "soundPitchMin",
+            "SoundPitchMax": "soundPitchMax",
             // "Initialized": "_initialized",
             // "BoundingBox": "_boundingBox",
             // "EmitterRadius": "_emitterRadius",
@@ -172,14 +176,11 @@ export abstract class UEmitter extends UAActor {
     }
 
     protected getSpawnSoundDecodeInfo(builder: DecodeLibraryBuilder): IEmitterSpawnSoundDecodeInfo | null {
-        if (!this.spawnSound) return null;
+        const soundNames = [...(this.spawnSound || [])].filter(sound => sound && builder.pullSound(sound)).map(sound => sound.name);
 
-        const sound = this.spawnSound;
-        const soundName = sound.name;
+        if (!soundNames.length) return null;
 
-        if (!builder.pullSound(sound)) throw new Error(`Emitter '${this.objectName}' spawn sound '${soundName}' has no audio data.`);
-
-        return { soundName, volume: this.soundVolume, radius: this.soundRadius };
+        return { soundNames, volume: this.soundVolume, radius: this.soundRadius, pitchMin: this.soundPitchMin || 1, pitchMax: this.soundPitchMax || 1 };
     }
 
     protected getRotatingDecodeInfo(): IRotatingDecodeInfo | null {

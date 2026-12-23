@@ -780,7 +780,8 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                 break;
             }
             case GamePackets.GameServerPacket_T.KeyPacket:
-                this.items.inventoryOrderNamespace = packet.d(); // Engine 0x103fe0ba, NWindow 0x10065d4d.
+                this.items.inventoryOrderNamespace = packet.d(); // The server id: Engine 0x103fe0ba, NWindow 0x10065d4d.
+                packet.skip(1 + 4);
                 this.session.game.authLogin(this.session.account, this.session.sessionKey);
                 break;
             case GamePackets.GameServerPacket_T.AuthLoginFail: {
@@ -1010,9 +1011,9 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                 this.items.shortcuts.clear();
                 this.ui.clearShortCuts();
 
-                for (let i = 0, count = packet.d(); i < count; i++) this.items.setShortCut(GamePackets.readShortCut(packet));
+                for (let i = 0, count = packet.d(); i < count; i++) this.items.setShortCut(GamePackets.readShortCut(packet, true));
                 break;
-            case GamePackets.GameServerPacket_T.ShortCutRegister: this.items.setShortCut(GamePackets.readShortCut(packet)); break;
+            case GamePackets.GameServerPacket_T.ShortCutRegister: this.items.setShortCut(GamePackets.readShortCut(packet, false)); break;
             case GamePackets.GameServerPacket_T.ShortCutDelete: this.items.onShortCutDelete(packet); break;
             case GamePackets.GameServerPacket_T.ManagePledgePower: this.community.onManagePledgePower(packet); break;
             case GamePackets.GameServerPacket_T.StartPledgeWar: this.community.pledgeWarStart = GamePackets.readPledgeWar(packet, true); break;
@@ -1128,6 +1129,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                 break;
             case GamePackets.GameServerPacket_T.RecipeShopItemInfo:
                 this.items.recipeShopItemInfo = GamePackets.readRecipeShopItemInfo(packet);
+                this.items.recipeShopItemInfo.price = this.items.recipeShopSellList?.items.find(item => item.recipeId === this.items.recipeShopItemInfo.recipeId)?.cost || 0; // Interlude sends the price only in the list.
                 this.ui.showRecipeShopItemInfo(this.items.recipeShopItemInfo);
                 break;
             case GamePackets.GameServerPacket_T.RecipeShopMsg: this.items.onRecipeShopMsg(packet); break;
@@ -1302,6 +1304,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                         packet.c();
                         packet.d();
                         packet.c();
+                        packet.d();
                         if (packet.getRemaining()) throw new Error("Invalid ExPCCafePointInfo payload.");
                         break; // NWindow 0x10065670 -> RequestServerList on the closed login connection.
                 }

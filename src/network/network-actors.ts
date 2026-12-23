@@ -504,6 +504,7 @@ export class NetworkActors {
         let object = this.objects.get(info.objectId);
 
         info.isRunning = this.network.movement.isRunning;
+        info.heading = object ? object.heading : 0; // Interlude sends the boat id in its place.
 
         if (this.userInfo) {
             const played = new Set<number>();
@@ -556,6 +557,7 @@ export class NetworkActors {
         object.pvpFlag = info.pvpFlag;
         object.recommendations = info.recommendations;
         object.nameColor = info.nameColor;
+        object.titleColor = info.titleColor;
         object.isInCombat = info.isInCombat;
         object.speeds = info;
         object.cubics = info.cubics;
@@ -661,6 +663,8 @@ export class NetworkActors {
             object.name = info.name;
             object.title = info.title;
             object.recommendations = info.recommendations;
+            object.nameColor = info.nameColor;
+            object.titleColor = info.titleColor;
             object.speeds = info;
             object.isRunning = info.isRunning;
             object.isInCombat = info.isInCombat;
@@ -705,7 +709,7 @@ export class NetworkActors {
         }
 
         object = this.createObject(info.objectId, "player", info);
-        Object.assign(object, { clanId: info.clanId, clanCrestId: info.clanCrestId, allyId: info.allyId, allyCrestId: info.allyCrestId });
+        Object.assign(object, { titleColor: info.titleColor, clanId: info.clanId, clanCrestId: info.clanCrestId, allyId: info.allyId, allyCrestId: info.allyCrestId });
         object.appearanceKey = this.getAppearanceKey(info);
         this.network.community.applyPartyMember(object);
         this.network.movement.setRide({ objectId: info.objectId, isMounted: info.mountType !== GamePackets.MountType_T.NONE, mountType: info.mountType, npcId: info.mountNpcId });
@@ -765,7 +769,7 @@ export class NetworkActors {
         const environment = packet.c() << 24 >> 24, team = packet.c() << 24 >> 24;
         info.originalCollisionRadius = packet.f();
         info.originalCollisionHeight = packet.f();
-        packet.d();
+        packet.skip(4 + 4); // weapon enchant, flying
         const object = this.setNpc(info);
         object.environment = environment;
         if (object.actor) object.actor.setUnrealScriptProperty("Environment", environment);
@@ -848,7 +852,7 @@ export class NetworkActors {
 
         const curFood = packet.d(), maxFood = packet.d();
         const curHp = packet.d(), maxHp = packet.d(), curMp = packet.d(), maxMp = packet.d();
-        const level = packet.d(), exp = packet.d(), minExp = packet.d(), nextExp = packet.d();
+        const level = packet.d(), exp = packet.q(), minExp = packet.q(), nextExp = packet.q();
 
         Object.assign(this.petInfo, { statusType, objectId, x, y, z, curFood, maxFood, curHp, maxHp, curMp, maxMp, level, exp, minExp, nextExp }); // Engine 0x103fecfb..0x103feda6.
         this.network.ui.setPetInfo(this.petInfo);

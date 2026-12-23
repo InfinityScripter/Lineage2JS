@@ -514,6 +514,7 @@ export class DecodeEngine {
     protected cacheMusicInfoRows: Record<string, any>[] = null;
     protected cacheCharGroups: ICharacterGroup[] = null;
     protected cacheArmorGrpRows: Record<string, any>[] = null;
+    protected readonly cacheCheckedArmorGroups = new Map<string, Promise<void>>();
     protected cacheWeaponGrpRows: Record<string, any>[] = null;
     protected cacheEtcItemGrpRows: Record<string, any>[] = null;
     protected cacheItemNameRows: Record<string, any>[] = null;
@@ -3016,7 +3017,7 @@ export class DecodeEngine {
         const hairPieces = await this.characterHairPieces(charIndex);
         const armorSlots = Object.values(SchemasC4.CHARACTER_ARMOR_SLOTS).flat();
 
-        for (const armorRow of await this.decodeArmorGrp()) {
+        for (const armorRow of await this.decodeArmorGrp(row)) {
             const isUnderwear = armorRow.body_part === SchemasC4.CHARACTER_UNDERWEAR_SLOT;
 
             if (!isUnderwear && !armorSlots.includes(armorRow.body_part)) continue;
@@ -3076,7 +3077,7 @@ export class DecodeEngine {
         for (const path of texturePaths)
             manifest.materials[path] = builder.pullMaterial(await this.fetchCharacterMaterial(path, builder));
 
-        for (const head of await this.decodeArmorGrp()) {
+        for (const head of await this.decodeArmorGrp(row)) {
             if (!SchemasC4.CHARACTER_HEAD_ARMOR_SLOTS.includes(head.body_part)) continue;
 
             for (const [mesh, texture] of getCharacterArmorPaths(row, head)) {
@@ -3110,7 +3111,7 @@ export class DecodeEngine {
         const rows = await this.decodeCharGrp();
         const row = getCharacterRow(rows, charIndex);
         const hairPieces = await this.characterHairPieces(charIndex);
-        const armorRows = await this.decodeArmorGrp();
+        const armorRows = await this.decodeArmorGrp(row);
         const style = hairPieces.has(hairVariant) ? hairVariant : [...hairPieces.keys()].sort((a, b) => a - b)[0];
         const colours = hairPieces.get(style);
         const colour = colours.has(hairColour) ? hairColour : [...colours.keys()].sort((a, b) => a - b)[0];
@@ -3366,14 +3367,51 @@ export class DecodeEngine {
         return this.cacheCharGrpRows;
     }
 
-    protected async decodeArmorGrp(): Promise<Record<string, any>[]> {
-        if (this.cacheArmorGrpRows) return this.cacheArmorGrpRows;
+    protected async decodeArmorGrp(character: Record<string, any> = null): Promise<Record<string, any>[]> {
+        if (!this.cacheArmorGrpRows) {
+            const file = await (new UDataFile(SchemasC4.SCHEMA_ARMORGRP_DAT, "assets/system/armorgrp.dat").asReadable()).decode();
 
-        const file = await (new UDataFile(SchemasC4.SCHEMA_ARMORGRP_DAT, "assets/system/armorgrp.dat").asReadable()).decode();
+            this.cacheArmorGrpRows = file.datarows;
+        }
 
-        this.cacheArmorGrpRows = file.datarows;
+        if (character) {
+            const group = getCharacterArmorGroup(character);
+
+            if (!this.cacheCheckedArmorGroups.has(group)) this.cacheCheckedArmorGroups.set(group, this.clearMissingArmorParts(this.cacheArmorGrpRows, group));
+            await this.cacheCheckedArmorGroups.get(group);
+        }
 
         return this.cacheArmorGrpRows;
+    }
+
+    // Interlude lists armor parts that its packages do not have. The desktop client draws nothing for them.
+    protected async clearMissingArmorParts(rows: Record<string, any>[], group: string): Promise<void> {
+        const packages = new Map<string, Set<string>>();
+        const hasObject = async (path: string, extension: "Animation" | "Texture"): Promise<boolean> => {
+            const [packageName, objectName] = splitObjectPath(path.toLowerCase());
+            const key = `${packageName}.${extension}`;
+
+            if (!packages.has(key)) {
+                const pkg = this.assetLoader.hasPackage(packageName, extension) ? await this.usingDecodePackage(this.assetLoader.getPackage(packageName, extension)) : null;
+                const names: string[] = !pkg ? [] : extension === "Animation" ? pkg.exportGroups.SkeletalMesh.map((entry: any) => entry.export.objectName) : pkg.exports.map((entry: any) => entry.objectName);
+
+                packages.set(key, new Set(names.map(name => name.toLowerCase())));
+            }
+
+            return packages.get(key).has(objectName.split(".").pop());
+        };
+
+        for (const row of rows) {
+            for (const kind of ["", "additional_"]) {
+                const meshes = row[`${group}_${kind}mesh`] as string[], textures = row[`${group}_${kind}texture`] as string[];
+
+                for (let i = 0; i < meshes.length; i++) {
+                    if (!meshes[i] || !textures[i] || await hasObject(meshes[i], "Animation") && await hasObject(textures[i], "Texture")) continue;
+                    console.warn(`Armor '${row.id}' has no '${meshes[i]}' with '${textures[i]}'.`);
+                    meshes[i] = textures[i] = "";
+                }
+            }
+        }
     }
 
     protected async decodeItemNames(): Promise<Record<string, any>[]> {
@@ -3429,7 +3467,7 @@ export class DecodeEngine {
 
                 if (part.head || part.hair) {
                     const entry = [...this.cacheCharacterBundles].find(([, bundle]) => (bundle.library as any).characterBundle.name === splitObjectPath(row.face_mesh[0])[1].replace(/_m\d+_f$/, ""));
-                    const head = (await this.decodeArmorGrp()).find(row => row.id === (part.hair || part.head));
+                    const head = (await this.decodeArmorGrp(row)).find(row => row.id === (part.hair || part.head));
 
                     if (entry) {
                         const [charIndex, bundle] = entry;
@@ -3522,13 +3560,13 @@ export class DecodeEngine {
         const headId = equipment.hair || equipment.head;
 
         if (headId) {
-            const head = (await this.decodeArmorGrp()).find(row => row.id === headId);
+            const head = (await this.decodeArmorGrp(row)).find(row => row.id === headId);
 
             for (const [mesh, texture] of getCharacterArmorPaths(row, head)) info.items.push({ mesh, skins: [texture], bone: "HeadBone" });
         }
 
         if (equipment.back) {
-            const back = (await this.decodeArmorGrp()).find(row => row.id === equipment.back);
+            const back = (await this.decodeArmorGrp(row)).find(row => row.id === equipment.back);
 
             if (!back || back.body_part !== SchemasC4.CHARACTER_BACK_SLOT)
                 throw new Error(`Armor '${equipment.back}' does not fit 'back'.`);

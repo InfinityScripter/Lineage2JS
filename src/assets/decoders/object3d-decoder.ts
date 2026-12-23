@@ -176,11 +176,15 @@ function decodeEmitterObject(library: DecodeLibrary, info: IEmitterActorDecodeIn
     object.speedRate = info.speedRate;
 
     if (info.spawnSound) {
-        const sound = library.soundBlobCache.get(info.spawnSound.soundName);
+        const dataUris = info.spawnSound.soundNames.map(name => {
+            const sound = library.soundBlobCache.get(name);
 
-        if (!sound?.uri) throw new Error(`Emitter '${info.name}' spawn sound '${info.spawnSound.soundName}' has no audio URI.`);
+            if (!sound?.uri) throw new Error(`Emitter '${info.name}' spawn sound '${name}' has no audio URI.`);
 
-        object.spawnSound = { ...info.spawnSound, dataUri: sound.uri };
+            return sound.uri;
+        });
+
+        object.spawnSound = { ...info.spawnSound, dataUris };
     }
 
     if (info.rotating) object.setRotating(info.rotating);

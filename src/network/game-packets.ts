@@ -23,7 +23,7 @@ export enum RecipeMakeStatus_T { Failure = 0, Success = 1 }
 export enum PetStatusType_T { Unset = -1, None = 0, Summon = 1, Pet = 2 }
 export enum OlympiadSide_T { None = 0, PlayerOne = 1, PlayerTwo = 2 }
 export enum OlympiadMode_T { None = 0, PlayerOne = 1, PlayerTwo = 2, Observer = 3 }
-export enum AquireSkillMode_T { Class = 0, Fishing = 1 }
+export enum AquireSkillMode_T { Class = 0, Fishing = 1, Clan = 2 }
 export enum ClanRelation_T { None = 0, PledgeMaster = 0x40 } // User::IsPledgeMaster 0x10352f50.
 export enum PvpFlag_T { None = 0, Flagged = 1, Expiring = 2 }
 export enum GMCommand_T { Character = 1, Pledge = 2, Skill = 3, Quest = 4, Inventory = 5, Warehouse = 6 }
@@ -38,8 +38,8 @@ export type PartyMember_T = { objectId: number, name: string, curCp: number, max
 export type PartyInvite_T = { name: string, itemDistribution: number };
 export type PledgeInvite_T = { requestorId: number, pledgeName: string };
 export type FriendInvite_T = { name: string };
-export type ClanInfo_T = { leaderId: number, clanId: number, name: string, leaderName: string, crestId: number, level: number, hasCastle: number, hasHideout: number, memberLevel: number, dissolving: number, allyId: number, allyName: string, allyCrestId: number, isAtWar: boolean };
-export type ClanMember_T = { name: string, level: number, classId: number, objectId: number, isOnline: boolean };
+export type ClanInfo_T = { leaderId: number, clanId: number, name: string, leaderName: string, crestId: number, level: number, hasCastle: number, hasHideout: number, rank: number, reputation: number, dissolving: number, allyId: number, allyName: string, allyCrestId: number, isAtWar: boolean };
+export type ClanMember_T = { name: string, level: number, classId: number, objectId: number, isOnline: boolean, pledgeType: number, hasSponsor: boolean };
 export type AquireSkillEntry_T = { id: number, nextLevel: number, maxLevel: number, spCost: number, requirements: number };
 export type AquireSkillRequirement_T = { type: number, itemId: number, count: number, unknown: number };
 export type AquireSkillInfo_T = { id: number, level: number, spCost: number, mode: AquireSkillMode_T, requirements: AquireSkillRequirement_T[] };
@@ -543,7 +543,7 @@ export enum GameClientPacket_T {
     Extended = 0xd0
 }
 
-export enum Paperdoll_T { // Inventory.PAPERDOLL_* in the order every C4 paperdoll block is written.
+export enum Paperdoll_T { // The order in which every Interlude paperdoll block is written.
     PAPERDOLL_UNDER,
     PAPERDOLL_REAR,
     PAPERDOLL_LEAR,
@@ -559,7 +559,8 @@ export enum Paperdoll_T { // Inventory.PAPERDOLL_* in the order every C4 paperdo
     PAPERDOLL_FEET,
     PAPERDOLL_BACK,
     PAPERDOLL_LRHAND,
-    PAPERDOLL_HAIR
+    PAPERDOLL_HAIR,
+    PAPERDOLL_FACE
 }
 
 export const SHORTCUT_SLOTS_PER_PAGE = 12; // NCShortCutWnd ctor 0x10108ed0(12, 10, 32)
@@ -574,11 +575,15 @@ export function isValidShortCut(page: number, slot: number): boolean {
     return Number.isInteger(page) && page >= 0 && page < SHORTCUT_PAGE_COUNT && Number.isInteger(slot) && slot >= 0 && slot < SHORTCUT_SLOTS_PER_PAGE;
 }
 
-export function readShortCut(packet: PacketReader): ShortCut_T { // ShortCutInit/ShortCutRegister: type, slot, id, [skill level], character type.
+export function readShortCut(packet: PacketReader, isInit: boolean): ShortCut_T {
     const type = packet.d() as ShortCutType_T, slot = packet.d(), id = packet.d();
     const level = type === ShortCutType_T.TYPE_SKILL ? packet.d() : -1;
 
-    const characterType = packet.d();
+    if (type === ShortCutType_T.TYPE_SKILL) packet.c();
+    // ShortCutRegister leaves the character type out for items and skills.
+    const characterType = isInit || type !== ShortCutType_T.TYPE_ITEM && type !== ShortCutType_T.TYPE_SKILL ? packet.d() : 1;
+
+    if (isInit && type === ShortCutType_T.TYPE_ITEM) packet.skip(3 * 4 + 2 * 2); // shared reuse group, remaining and full reuse time, augmentation
 
     return { type, slot, id, level, characterType };
 }
@@ -647,7 +652,7 @@ export enum StatusUpdate_T {
     MAX_CP = 0x22
 }
 
-export enum SystemMessageParam_T { TYPE_TEXT, TYPE_NUMBER, TYPE_NPC_NAME, TYPE_ITEM_NAME, TYPE_SKILL_NAME } // SystemMessage.TYPE_*
+export enum SystemMessageParam_T { TYPE_TEXT = 0, TYPE_NUMBER = 1, TYPE_NPC_NAME = 2, TYPE_ITEM_NAME = 3, TYPE_SKILL_NAME = 4, TYPE_CASTLE_NAME = 5, TYPE_LONG_NUMBER = 6, TYPE_ZONE_NAME = 7, TYPE_ELEMENT_NAME = 9, TYPE_INSTANCE_NAME = 10, TYPE_DOOR_NAME = 11, TYPE_PLAYER_NAME = 12, TYPE_SYSTEM_STRING = 13 } // SystemMessage.TYPE_*
 export enum WaitType_T { WT_SITTING, WT_STANDING, WT_START_FAKEDEATH, WT_STOP_FAKEDEATH }
 export enum PrivateStoreType_T { STORE_PRIVATE_NONE = 0, STORE_PRIVATE_SELL = 1, STORE_PRIVATE_SELL_MANAGE = 2, STORE_PRIVATE_BUY = 3, STORE_PRIVATE_BUY_MANAGE = 4, STORE_PRIVATE_MANUFACTURE = 5, STORE_PRIVATE_MANUFACTURE_MANAGE = 6, STORE_PRIVATE_PACKAGE_SELL = 8 }
 export enum PlaySoundType_T { SOUND, MUSIC, VOICE }
@@ -659,10 +664,10 @@ export const HITFLAG_MISS = 0x80;
 
 export type Location_T = { x: number, y: number, z: number };
 
-export type InventoryItem_T = { type1: number, objectId: number, itemId: number, count: number, type2: number, customType1: number, isEquipped: boolean, bodyPart: number, enchantLevel: number, customType2: number };
+export type InventoryItem_T = { type1: number, objectId: number, itemId: number, count: number, type2: number, customType1: number, isEquipped: boolean, bodyPart: number, enchantLevel: number, customType2: number, augmentationId?: number, mana?: number };
 
 export function readInventoryItem(packet: PacketReader): InventoryItem_T {
-    return { type1: packet.h(), objectId: packet.d(), itemId: packet.d(), count: packet.d(), type2: packet.h(), customType1: packet.h(), isEquipped: packet.h() !== 0, bodyPart: packet.d(), enchantLevel: packet.h(), customType2: packet.h() };
+    return { type1: packet.h(), objectId: packet.d(), itemId: packet.d(), count: packet.d(), type2: packet.h(), customType1: packet.h(), isEquipped: packet.h() !== 0, bodyPart: packet.d(), enchantLevel: packet.h(), customType2: packet.h(), augmentationId: packet.d(), mana: packet.d() };
 }
 
 export type Speeds_T = { runSpd: number, walkSpd: number, swimRunSpd: number, swimWalkSpd: number, airRunSpd?: number, airWalkSpd?: number, moveMultiplier: number, attackSpeedMultiplier: number, collisionRadius: number, collisionHeight: number, originalCollisionRadius?: number, originalCollisionHeight?: number };
@@ -693,19 +698,27 @@ export type CharSelected_T = Location_T & { name: string, charId: number, title:
 
 export type CreatureInfo_T = Location_T & Speeds_T & { objectId: number, heading: number, name: string, title: string, isRunning: boolean, isInCombat: boolean, isAlikeDead: boolean, karma: number, pvpFlag: PvpFlag_T, recommendations: number, nameColor: number, abnormalState: number };
 
-export type UserInfo_T = CreatureInfo_T & Appearance_T & { level: number, exp: number, str: number, dex: number, con: number, int: number, wit: number, men: number, sp: number, curLoad: number, maxLoad: number, pAtk: number, atkSpd: number, pDef: number, evasion: number, accuracy: number, critical: number, mAtk: number, castSpd: number, mDef: number, maxHp: number, curHp: number, maxMp: number, curMp: number, maxCp: number, curCp: number, clanId: number, clanCrestId: number, allyId: number, allyCrestId: number, largeCrestId: number, clanRelation: ClanRelation_T, pledgePrivileges: Uint8Array, mountType: number, mountNpcId: number, privateStoreType: PrivateStoreType_T, hasDwarvenCraft: boolean, pkKills: number, pvpKills: number, recommendationsLeft: number, isNoble: boolean, isHero: boolean, gmLevel: number, isGM: boolean, paperdollObjects: number[], cubics: number[], team: number };
+export type UserInfo_T = CreatureInfo_T & Appearance_T & { level: number, exp: number, str: number, dex: number, con: number, int: number, wit: number, men: number, sp: number, curLoad: number, maxLoad: number, pAtk: number, atkSpd: number, pDef: number, evasion: number, accuracy: number, critical: number, mAtk: number, castSpd: number, mDef: number, maxHp: number, curHp: number, maxMp: number, curMp: number, maxCp: number, curCp: number, clanId: number, clanCrestId: number, allyId: number, allyCrestId: number, largeCrestId: number, clanRelation: ClanRelation_T, pledgePrivileges: Uint8Array, mountType: number, mountNpcId: number, privateStoreType: PrivateStoreType_T, hasDwarvenCraft: boolean, pkKills: number, pvpKills: number, recommendationsLeft: number, isNoble: boolean, isHero: boolean, gmLevel: number, isGM: boolean, paperdollObjects: number[], cubics: number[], team: number, vehicleId: number, pledgeClass: number, pledgeType: number, titleColor: number, cursedWeaponLevel: number };
 
-export type CharInfo_T = CreatureInfo_T & Appearance_T & { isHero: boolean, clanId: number, clanCrestId: number, allyId: number, allyCrestId: number, clanRelation: ClanRelation_T, largeCrestId: number, isSitting: boolean, isInvisible: boolean, mountType: number, mountNpcId: number, privateStoreType: PrivateStoreType_T, cubics: number[], team: number };
+export type CharInfo_T = CreatureInfo_T & Appearance_T & { isHero: boolean, clanId: number, clanCrestId: number, allyId: number, allyCrestId: number, clanRelation: ClanRelation_T, largeCrestId: number, isSitting: boolean, isInvisible: boolean, mountType: number, mountNpcId: number, privateStoreType: PrivateStoreType_T, cubics: number[], team: number, vehicleId: number, pledgeClass: number, pledgeType: number, titleColor: number, cursedWeaponLevel: number };
 
 export type NpcInfo_T = CreatureInfo_T & { npcId: number, isAttackable: boolean, rightHand: number, chest: number, leftHand: number, spawnType: number, isSummon: boolean };
 export type ServerObjectInfo_T = NpcInfo_T & { curHp: number, maxHp: number, objectType: number, state: number };
 
 export type CharTemplate_T = { race: Race_T, classId: number, STR: number, DEX: number, CON: number, INT: number, WIT: number, MEN: number };
 
+function readColor(packet: PacketReader): number { // Red comes first on the wire: the default title 0xECF9A2 is light cyan.
+    const red = packet.c(), green = packet.c(), blue = packet.c();
+
+    packet.skip(1);
+
+    return red << 16 | green << 8 | blue;
+}
+
 function readPaperdollItems(packet: PacketReader): number[] {
     const items: number[] = [];
 
-    for (let i = 0; i < 16; i++) items.push(packet.d());
+    for (let i = 0; i <= Paperdoll_T.PAPERDOLL_FACE; i++) items.push(packet.d());
 
     return items;
 }
@@ -750,9 +763,9 @@ export function readCharSelectInfo(packet: PacketReader): CharSelectEntry_T[] {
 
         packet.skip(16);
 
-        const curHp = packet.f(), curMp = packet.f(), sp = packet.d(), exp = packet.d(), level = packet.d(), karma = packet.d();
+        const curHp = packet.f(), curMp = packet.f(), sp = packet.d(), exp = packet.q(), level = packet.d(), karma = packet.d();
 
-        packet.skip(9 * 4 + 16 * 4);
+        packet.skip(9 * 4 + 17 * 4);
 
         const paperdoll = readPaperdollItems(packet);
         const hairStyle = packet.d(), hairColor = packet.d(), face = packet.d();
@@ -761,6 +774,8 @@ export function readCharSelectInfo(packet: PacketReader): CharSelectEntry_T[] {
         const activeClassId = packet.d(), isLastUsed = packet.d() !== 0;
 
         const enchantLevel = packet.c();
+
+        packet.skip(4); // augmentation
 
         entries.push({ slot, name, charId, clanId, sex, race, classId, curHp, curMp, maxHp, maxMp, sp, exp, level, karma, paperdoll, hairStyle, hairColor, face, deleteState, deleteSeconds, isDeletionMarked, activeClassId, isLastUsed, enchantLevel });
     }
@@ -780,7 +795,7 @@ export function readCharSelected(packet: PacketReader): CharSelected_T {
     const x = packet.d(), y = packet.d(), z = packet.d();
     const curHp = packet.f(), curMp = packet.f();
 
-    packet.skip(8);
+    packet.skip(4 + 8);
 
     const level = packet.d();
 
@@ -788,11 +803,13 @@ export function readCharSelected(packet: PacketReader): CharSelected_T {
 
     const gameTime = packet.d();
 
+    packet.skip(14 * 4);
+
     return { name, charId, title, sex, race, classId, x, y, z, curHp, curMp, level, gameTime };
 }
 
 export function readUserInfo(packet: PacketReader): UserInfo_T {
-    const info = { x: packet.d(), y: packet.d(), z: packet.d(), heading: packet.d() & 0xffff, objectId: packet.d(), name: packet.S(), race: packet.d() as Race_T, sex: packet.d(), classId: packet.d(), level: packet.d(), exp: packet.d() } as UserInfo_T;
+    const info = { x: packet.d(), y: packet.d(), z: packet.d(), vehicleId: packet.d(), objectId: packet.d(), name: packet.S(), race: packet.d() as Race_T, sex: packet.d(), classId: packet.d(), level: packet.d(), exp: packet.q() } as UserInfo_T;
 
     info.str = packet.d();
     info.dex = packet.d();
@@ -813,6 +830,7 @@ export function readUserInfo(packet: PacketReader): UserInfo_T {
 
     info.paperdollObjects = readPaperdollItems(packet);
     info.paperdoll = readPaperdollItems(packet);
+    packet.skip(14 * 2 + 4 + 12 * 2 + 4 + 4 * 2); // weapon augmentation
 
     info.pAtk = packet.d();
     info.atkSpd = packet.d();
@@ -851,7 +869,8 @@ export function readUserInfo(packet: PacketReader): UserInfo_T {
     packet.skip(1);
     info.abnormalState = packet.d();
     packet.skip(1);
-    info.pledgePrivileges = packet.b(32);
+    info.pledgePrivileges = new Uint8Array(32);
+    info.pledgePrivileges.set(packet.b(4));
 
     info.recommendationsLeft = packet.h();
     info.recommendations = packet.h();
@@ -870,21 +889,27 @@ export function readUserInfo(packet: PacketReader): UserInfo_T {
     info.isNoble = packet.c() !== 0;
     info.isHero = packet.c() !== 0;
     packet.skip(1 + 3 * 4);
-    info.nameColor = packet.d() >>> 0;
+    info.nameColor = readColor(packet);
+    packet.skip(1);
+    info.pledgeClass = packet.d();
+    info.pledgeType = packet.d();
+    info.titleColor = readColor(packet);
+    info.cursedWeaponLevel = packet.d();
 
     return info;
 }
 
 export function readCharInfo(packet: PacketReader): CharInfo_T {
-    const info = { x: packet.d(), y: packet.d(), z: packet.d(), heading: packet.d() & 0xffff, objectId: packet.d(), name: packet.S(), race: packet.d() as Race_T, sex: packet.d(), classId: packet.d() } as CharInfo_T;
+    const info = { x: packet.d(), y: packet.d(), z: packet.d(), vehicleId: packet.d(), objectId: packet.d(), name: packet.S(), race: packet.d() as Race_T, sex: packet.d(), classId: packet.d() } as CharInfo_T;
 
     packet.d();
 
-    const paperdoll = new Array(16).fill(0);
+    const paperdoll = new Array(Paperdoll_T.PAPERDOLL_FACE + 1).fill(0);
 
-    for (const slot of [Paperdoll_T.PAPERDOLL_HEAD, Paperdoll_T.PAPERDOLL_RHAND, Paperdoll_T.PAPERDOLL_LHAND, Paperdoll_T.PAPERDOLL_GLOVES, Paperdoll_T.PAPERDOLL_CHEST, Paperdoll_T.PAPERDOLL_LEGS, Paperdoll_T.PAPERDOLL_FEET, Paperdoll_T.PAPERDOLL_BACK, Paperdoll_T.PAPERDOLL_LRHAND, Paperdoll_T.PAPERDOLL_HAIR])
+    for (const slot of [Paperdoll_T.PAPERDOLL_HEAD, Paperdoll_T.PAPERDOLL_RHAND, Paperdoll_T.PAPERDOLL_LHAND, Paperdoll_T.PAPERDOLL_GLOVES, Paperdoll_T.PAPERDOLL_CHEST, Paperdoll_T.PAPERDOLL_LEGS, Paperdoll_T.PAPERDOLL_FEET, Paperdoll_T.PAPERDOLL_BACK, Paperdoll_T.PAPERDOLL_LRHAND, Paperdoll_T.PAPERDOLL_HAIR, Paperdoll_T.PAPERDOLL_FACE])
         paperdoll[slot] = packet.d();
 
+    packet.skip(4 * 2 + 4 + 12 * 2 + 4 + 4 * 2); // weapon augmentation
     info.paperdoll = paperdoll;
     info.pvpFlag = packet.d() as PvpFlag_T;
     info.karma = packet.d();
@@ -918,7 +943,8 @@ export function readCharInfo(packet: PacketReader): CharInfo_T {
 
     info.recommendations = packet.h();
 
-    info.mountNpcId = packet.d() - NPC_ID_OFFSET;
+    info.mountNpcId = 0; // Interlude does not send it to others: the model follows from the mount type.
+    info.classId = packet.d();
     packet.skip(4 + 4);
     info.enchantLevel = packet.c();
     info.team = packet.c();
@@ -927,7 +953,12 @@ export function readCharInfo(packet: PacketReader): CharInfo_T {
     info.isHero = packet.c() !== 0;
     packet.skip(1 + 3 * 4);
 
-    info.nameColor = packet.d() >>> 0;
+    info.nameColor = readColor(packet);
+    info.heading = packet.d() & 0xffff;
+    info.pledgeClass = packet.d();
+    info.pledgeType = packet.d();
+    info.titleColor = readColor(packet);
+    info.cursedWeaponLevel = packet.d();
 
     return info;
 }
@@ -995,7 +1026,7 @@ export function readPetInfo(packet: PacketReader): PetInfo_T { // Engine 0x1041c
 
     const field42 = packet.d();
 
-    const level = packet.d(), exp = packet.d(), minExp = packet.d(), nextExp = packet.d();
+    const level = packet.d(), exp = packet.q(), minExp = packet.q(), nextExp = packet.q();
     const weight = packet.d(), maxWeight = packet.d();
     const pAtk = packet.d(),
         pDef = packet.d(),
@@ -1010,9 +1041,12 @@ export function readPetInfo(packet: PacketReader): PetInfo_T { // Engine 0x1041c
 
     info.abnormalState = packet.d();
 
-    const field60 = packet.d(), isMountable = (field60 & 0xffff) !== 0;
+    const field60 = packet.h(), isMountable = field60 !== 0;
+    const environment = packet.c() << 24 >> 24;
 
-    const environment = packet.c() << 24 >> 24, team = packet.c() << 24 >> 24;
+    packet.skip(2);
+
+    const team = packet.c() << 24 >> 24;
 
     const soulshotsUsed = packet.d(), spiritshotsUsed = packet.d();
 
@@ -1079,7 +1113,7 @@ export function readCrest(packet: PacketReader): Crest_T { // PledgeCrest/AllyCr
 export function readPledgeCrestLarge(packet: PacketReader): PledgeCrestLarge_T { // d size 0 when the server has no data for crestId.
     const clanId = packet.d(), crestId = packet.d(), size = packet.d();
 
-    if (clanId <= 0 || crestId < 0 || size < 0 || size !== packet.getRemaining()) throw new Error(`Invalid ExPledgeCrestLarge payload (clan ${clanId}, crest ${crestId}, size ${size}).`);
+    if (clanId < 0 || crestId < 0 || size < 0 || size !== packet.getRemaining()) throw new Error(`Invalid ExPledgeCrestLarge payload (clan ${clanId}, crest ${crestId}, size ${size}).`);
 
     return { clanId, crestId, data: packet.b(size) };
 }
@@ -1094,8 +1128,8 @@ export type PrivateStoreSellList_T = { storePlayerId: number, isPackage: boolean
 export type PrivateStoreBuyItem_T = { objectId: number, itemId: number, enchantLevel: number, count: number, referencePrice: number, bodyPart: number, type2: number, price: number, maxCount: number };
 export type PrivateStoreManageBuy_T = { playerId: number, adena: number, items: PrivateStoreBuyItem_T[], listed: PrivateStoreBuyItem_T[] };
 export type PrivateStoreBuyList_T = { storePlayerId: number, adena: number, items: PrivateStoreBuyItem_T[] };
-export type MultiSellProduct_T = { itemId: number, bodyPart: number, type2: number, count: number, enchantLevel: number };
-export type MultiSellIngredient_T = { itemId: number, type2: number, count: number, enchantLevel: number };
+export type MultiSellProduct_T = { itemId: number, bodyPart: number, type2: number, count: number, enchantLevel: number, augmentationId: number, mana: number };
+export type MultiSellIngredient_T = { itemId: number, type2: number, count: number, enchantLevel: number, augmentationId: number, mana: number };
 export enum MultiSellMode_T { Single = 0, Multiple = 1 }
 
 export type MultiSellEntry_T = { entryId: number, mode: MultiSellMode_T, products: MultiSellProduct_T[], ingredients: MultiSellIngredient_T[] };
@@ -1112,7 +1146,7 @@ export type PrivateStoreOffer_T = { objectId: number, count: number, price: numb
 export type PrivateStoreBuyOffer_T = { itemId: number, enchantLevel: number, type2: number, count: number, price: number };
 export type PrivateStoreSellOffer_T = { objectId: number, itemId: number, enchantLevel: number, type2: number, count: number, price: number };
 
-function readStorageItem(packet: PacketReader): StorageItem_T { // WareHouseDepositList/WareHouseWithdrawalList/PackageSendableList: trailing d repeats objectId.
+function readStorageItem(packet: PacketReader, isAugmentable: boolean): StorageItem_T { // The trailing d repeats objectId.
     const type1 = packet.h(),
         objectId = packet.d(),
         itemId = packet.d(),
@@ -1126,6 +1160,7 @@ function readStorageItem(packet: PacketReader): StorageItem_T { // WareHouseDepo
 
     const customType2 = packet.h(), replyId = packet.d();
 
+    if (isAugmentable) packet.skip(8);
     if (objectId <= 0 || itemId <= 0 || count <= 0 || replyId !== objectId) throw new Error(`Invalid storage item '${itemId}'.`);
 
     return { type1, objectId, itemId, count, type2, customType1, bodyPart, enchantLevel, customType2 };
@@ -1135,9 +1170,9 @@ export function readWarehouseList(packet: PacketReader): WarehouseList_T {
     const type = packet.h() as WarehouseType_T, adena = packet.d(), count = packet.h();
 
     if (WarehouseType_T[type] === undefined) throw new Error(`Invalid warehouse type '${type}'.`);
-    if (adena < 0 || count > packet.getRemaining() / 32) throw new Error(`Invalid warehouse item count '${count}'.`);
+    if (adena < 0 || count > packet.getRemaining() / 40) throw new Error(`Invalid warehouse item count '${count}'.`);
 
-    const items = Array.from({ length: count }, () => readStorageItem(packet));
+    const items = Array.from({ length: count }, () => readStorageItem(packet, true));
 
     if (packet.getRemaining()) throw new Error("Invalid warehouse list trailing data.");
 
@@ -1149,7 +1184,7 @@ export function readPackageSendableList(packet: PacketReader): PackageSendableLi
 
     if (targetId <= 0 || adena < 0 || count < 0 || count > packet.getRemaining() / 32) throw new Error(`Invalid PackageSendableList count '${count}'.`);
 
-    const items = Array.from({ length: count }, () => readStorageItem(packet));
+    const items = Array.from({ length: count }, () => readStorageItem(packet, false));
 
     if (packet.getRemaining()) throw new Error("Invalid PackageSendableList trailing data.");
 
@@ -1258,19 +1293,23 @@ export function readPrivateStoreListBuy(packet: PacketReader): PrivateStoreBuyLi
 export function readMultiSellList(packet: PacketReader): MultiSellList_T {
     const listId = packet.d(), page = packet.d(), isFinished = packet.d(), pageSize = packet.d(), count = packet.d();
 
-    if (page < 1 || isFinished !== 0 && isFinished !== 1 || count < 0 || count > packet.getRemaining() / 9) throw new Error(`Invalid MultiSellList count '${count}'.`);
+    if (page < 1 || isFinished !== 0 && isFinished !== 1 || count < 0 || count > packet.getRemaining() / 17) throw new Error(`Invalid MultiSellList count '${count}'.`);
 
     const entries: MultiSellEntry_T[] = [];
 
     for (let i = 0; i < count; i++) {
-        const entryId = packet.d(), mode = packet.c() as MultiSellMode_T;
+        const entryId = packet.d();
+
+        packet.skip(8);
+
+        const mode = packet.c() as MultiSellMode_T;
 
         const productCount = packet.h(), ingredientCount = packet.h();
 
-        if (productCount * 14 + ingredientCount * 10 > packet.getRemaining()) throw new Error(`Invalid MultiSellList entry '${entryId}'.`);
+        if (productCount * 22 + ingredientCount * 18 > packet.getRemaining()) throw new Error(`Invalid MultiSellList entry '${entryId}'.`);
 
-        const products = Array.from({ length: productCount }, () => ({ itemId: packet.h(), bodyPart: packet.d(), type2: packet.h(), count: packet.d(), enchantLevel: packet.h() }));
-        const ingredients = Array.from({ length: ingredientCount }, () => ({ itemId: packet.h(), type2: packet.h(), count: packet.d(), enchantLevel: packet.h() }));
+        const products = Array.from({ length: productCount }, () => ({ itemId: packet.h(), bodyPart: packet.d(), type2: packet.h(), count: packet.d(), enchantLevel: packet.h(), augmentationId: packet.d(), mana: packet.d() }));
+        const ingredients = Array.from({ length: ingredientCount }, () => ({ itemId: packet.h(), type2: packet.h(), count: packet.d(), enchantLevel: packet.h(), augmentationId: packet.d(), mana: packet.d() }));
 
         entries.push({ entryId, mode, products, ingredients });
     }
@@ -1292,14 +1331,14 @@ export function readShopPreviewList(packet: PacketReader): ShopPreviewList_T {
     return { unknown, adena, listId, items };
 }
 
-const arrShopPreviewSlots = [Paperdoll_T.PAPERDOLL_REAR, Paperdoll_T.PAPERDOLL_LEAR, Paperdoll_T.PAPERDOLL_NECK, Paperdoll_T.PAPERDOLL_RFINGER, Paperdoll_T.PAPERDOLL_LFINGER, Paperdoll_T.PAPERDOLL_HEAD, Paperdoll_T.PAPERDOLL_RHAND, Paperdoll_T.PAPERDOLL_LHAND, Paperdoll_T.PAPERDOLL_GLOVES, Paperdoll_T.PAPERDOLL_CHEST, Paperdoll_T.PAPERDOLL_LEGS, Paperdoll_T.PAPERDOLL_FEET, Paperdoll_T.PAPERDOLL_UNDER, Paperdoll_T.PAPERDOLL_LRHAND, Paperdoll_T.PAPERDOLL_HAIR];
+const arrShopPreviewSlots = [Paperdoll_T.PAPERDOLL_REAR, Paperdoll_T.PAPERDOLL_LEAR, Paperdoll_T.PAPERDOLL_NECK, Paperdoll_T.PAPERDOLL_RFINGER, Paperdoll_T.PAPERDOLL_LFINGER, Paperdoll_T.PAPERDOLL_HEAD, Paperdoll_T.PAPERDOLL_RHAND, Paperdoll_T.PAPERDOLL_LHAND, Paperdoll_T.PAPERDOLL_GLOVES, Paperdoll_T.PAPERDOLL_CHEST, Paperdoll_T.PAPERDOLL_LEGS, Paperdoll_T.PAPERDOLL_FEET, Paperdoll_T.PAPERDOLL_BACK, Paperdoll_T.PAPERDOLL_LRHAND, Paperdoll_T.PAPERDOLL_HAIR, Paperdoll_T.PAPERDOLL_UNDER];
 
 export function readShopPreviewInfo(packet: PacketReader): number[] { // Item ids indexed by Paperdoll_T.
     const count = packet.d();
 
-    if (count !== arrShopPreviewSlots.length) throw new Error(`Invalid ShopPreviewInfo slot count '${count}'.`);
+    if (count !== Paperdoll_T.PAPERDOLL_FACE + 1) throw new Error(`Invalid ShopPreviewInfo slot count '${count}'.`);
 
-    const items = new Array<number>(Paperdoll_T.PAPERDOLL_HAIR + 1).fill(0);
+    const items = new Array<number>(Paperdoll_T.PAPERDOLL_FACE + 1).fill(0);
 
     for (const slot of arrShopPreviewSlots) items[slot] = packet.d();
 
@@ -1604,7 +1643,7 @@ export type GMViewItemList_T = { charName: string, inventoryLimit: number, showW
 export type GMWarehouseItem_T = { type1: number, objectId: number, itemId: number, count: number, type2: number, customType1: number, isEquipable: boolean, bodyPart: number, enchantLevel: number };
 export type GMViewWarehouseWithdrawList_T = { charName: string, adena: number, items: GMWarehouseItem_T[] };
 
-export type GMViewCharacterInfo_T = Location_T & Speeds_T & { flyRunSpd: number, flyWalkSpd: number, heading: number, objectId: number, name: string, race: Race_T, sex: number, classId: number, level: number, exp: number, str: number, dex: number, con: number, int: number, wit: number, men: number, maxHp: number, curHp: number, maxMp: number, curMp: number, sp: number, curLoad: number, maxLoad: number, hasWeapon: boolean, paperdollObjects: number[], paperdoll: number[], pAtk: number, atkSpd: number, pDef: number, evasion: number, accuracy: number, critical: number, mAtk: number, castSpd: number, mDef: number, pvpFlag: PvpFlag_T, karma: number, hairStyle: number, hairColor: number, face: number, isGM: boolean, title: string, clanId: number, clanCrestId: number, allyId: number, mountType: number, privateStoreType: number, hasDwarvenCraft: boolean, pkKills: number, pvpKills: number, recommendationsLeft: number, recommendations: number, maxCp: number, curCp: number };
+export type GMViewCharacterInfo_T = Location_T & Speeds_T & { flyRunSpd: number, flyWalkSpd: number, heading: number, objectId: number, name: string, race: Race_T, sex: number, classId: number, level: number, exp: number, str: number, dex: number, con: number, int: number, wit: number, men: number, maxHp: number, curHp: number, maxMp: number, curMp: number, sp: number, curLoad: number, maxLoad: number, hasWeapon: boolean, paperdollObjects: number[], paperdoll: number[], pAtk: number, atkSpd: number, pDef: number, evasion: number, accuracy: number, critical: number, mAtk: number, castSpd: number, mDef: number, pvpFlag: PvpFlag_T, karma: number, hairStyle: number, hairColor: number, face: number, isGM: boolean, title: string, clanId: number, clanCrestId: number, allyId: number, mountType: number, privateStoreType: number, hasDwarvenCraft: boolean, pkKills: number, pvpKills: number, recommendationsLeft: number, recommendations: number, maxCp: number, curCp: number, pledgeClass: number, isNoble: boolean, isHero: boolean, nameColor: number, titleColor: number };
 
 function readCraftType(packet: PacketReader): boolean {
     const type = packet.d();
@@ -1663,7 +1702,7 @@ export function readRecipeShopSellList(packet: PacketReader): RecipeShopSellList
 }
 
 export function readRecipeShopItemInfo(packet: PacketReader): RecipeShopItemInfo_T {
-    const objectId = packet.d(), recipeId = packet.d(), curMp = packet.d(), maxMp = packet.d(), status = packet.d() as RecipeMakeStatus_T, price = packet.d();
+    const objectId = packet.d(), recipeId = packet.d(), curMp = packet.d(), maxMp = packet.d(), status = packet.d() as RecipeMakeStatus_T, price = 0;
 
     if (objectId <= 0 || packet.getRemaining()) throw new Error("Invalid RecipeShopItemInfo payload.");
 
@@ -1717,7 +1756,7 @@ export function readPartyMatchList(packet: PacketReader): PartyMatchList_T {
 
     const rooms: PartyMatchRoom_T[] = [];
 
-    for (let i = 0; i < count; i++) rooms.push({ roomId: packet.d(), title: packet.S(), location: packet.d(), minLevel: packet.d(), maxLevel: packet.d(), members: packet.d(), maxMembers: packet.d(), ownerName: packet.S() });
+    for (let i = 0; i < count; i++) rooms.push({ roomId: packet.d(), title: packet.S(), location: packet.d(), minLevel: packet.d(), maxLevel: packet.d(), maxMembers: packet.d(), members: packet.d(), ownerName: packet.S() });
 
     if (packet.getRemaining()) throw new Error("Invalid PartyMatchList trailing data.");
 
@@ -1750,7 +1789,7 @@ export function readSnoop(packet: PacketReader): Snoop_T {
 }
 
 export function readGMViewCharacterInfo(packet: PacketReader): GMViewCharacterInfo_T {
-    const info = { x: packet.d(), y: packet.d(), z: packet.d(), heading: packet.d() & 0xffff, objectId: packet.d(), name: packet.S(), race: packet.d() as Race_T, sex: packet.d(), classId: packet.d(), level: packet.d(), exp: packet.d() } as GMViewCharacterInfo_T;
+    const info = { x: packet.d(), y: packet.d(), z: packet.d(), heading: packet.d() & 0xffff, objectId: packet.d(), name: packet.S(), race: packet.d() as Race_T, sex: packet.d(), classId: packet.d(), level: packet.d(), exp: packet.q() } as GMViewCharacterInfo_T;
 
     info.str = packet.d();
     info.dex = packet.d();
@@ -1766,13 +1805,11 @@ export function readGMViewCharacterInfo(packet: PacketReader): GMViewCharacterIn
     info.curLoad = packet.d();
     info.maxLoad = packet.d();
 
-    const weaponState = packet.d();
-
-    if (weaponState !== 20 && weaponState !== 40) throw new Error(`Invalid GMViewCharacterInfo weapon state '${weaponState}'.`);
-
-    info.hasWeapon = weaponState === 40;
+    packet.d(); // kills, repeated below
     info.paperdollObjects = readPaperdollItems(packet); // Slot PAPERDOLL_LRHAND carries PAPERDOLL_RHAND again (GMViewCharacterInfo.java).
     info.paperdoll = readPaperdollItems(packet);
+    info.hasWeapon = info.paperdoll[Paperdoll_T.PAPERDOLL_RHAND] !== 0;
+    packet.skip(34 * 2);
     info.pAtk = packet.d();
     info.atkSpd = packet.d();
     info.pDef = packet.d();
@@ -1814,6 +1851,12 @@ export function readGMViewCharacterInfo(packet: PacketReader): GMViewCharacterIn
     info.classId = packet.d();
     info.maxCp = packet.d();
     info.curCp = packet.d();
+    packet.skip(1 + 1);
+    info.pledgeClass = packet.d();
+    info.isNoble = packet.c() !== 0;
+    info.isHero = packet.c() !== 0;
+    info.nameColor = readColor(packet);
+    info.titleColor = readColor(packet);
 
     if (packet.getRemaining()) throw new Error("Invalid GMViewCharacterInfo trailing data.");
 
@@ -1821,18 +1864,21 @@ export function readGMViewCharacterInfo(packet: PacketReader): GMViewCharacterIn
 }
 
 export function readGMViewPledgeInfo(packet: PacketReader): GMViewPledgeInfo_T {
-    const charName = packet.S(), clanId = packet.d(), name = packet.S(), leaderName = packet.S();
-    let crestId = 0, level = 0, hasCastle = 0, hasHideout = 0, memberLevel = 0, dissolving = -1, allyId = 0, allyName = "", allyCrestId = 0, isAtWar = false;
+    const charName = packet.S(), clanId = packet.d();
+
+    packet.d();
+    const name = packet.S(), leaderName = packet.S();
+    let crestId = 0, level = 0, hasCastle = 0, hasHideout = 0, rank = 0, reputation = 0, dissolving = -1, allyId = 0, allyName = "", allyCrestId = 0, isAtWar = false;
 
     if (clanId !== 0 && name) {
         crestId = packet.d();
         level = packet.d();
         hasCastle = packet.d();
         hasHideout = packet.d();
+        rank = packet.d();
+        reputation = packet.d();
         packet.d();
-        memberLevel = packet.d();
         dissolving = packet.d();
-        packet.d();
         allyId = packet.d();
         allyName = packet.S();
         allyCrestId = packet.d();
@@ -1845,29 +1891,32 @@ export function readGMViewPledgeInfo(packet: PacketReader): GMViewPledgeInfo_T {
     const members: ClanMember_T[] = [];
 
     for (let i = 0; i < count; i++) {
-        const member = { name: packet.S(), level: packet.d(), classId: packet.d(), objectId: 0, isOnline: false };
+        const member = { name: packet.S(), level: packet.d(), classId: packet.d(), objectId: 0, isOnline: false, pledgeType: 0, hasSponsor: false };
 
         packet.d();
         packet.d();
         member.objectId = packet.d();
         member.isOnline = member.objectId !== 0;
+        member.hasSponsor = packet.d() !== 0;
         members.push(member);
     }
 
     if (packet.getRemaining()) throw new Error("Invalid GMViewPledgeInfo trailing data.");
 
-    return { charName, clan: { leaderId: 0, clanId, name, leaderName, crestId, level, hasCastle, hasHideout, memberLevel, dissolving, allyId, allyName, allyCrestId, isAtWar }, members };
+    return { charName, clan: { leaderId: 0, clanId, name, leaderName, crestId, level, hasCastle, hasHideout, rank, reputation, dissolving, allyId, allyName, allyCrestId, isAtWar }, members };
 }
 
 export function readGMViewSkillInfo(packet: PacketReader): GMViewSkillInfo_T {
     const charName = packet.S(), count = packet.d();
 
-    if (count < 0 || packet.getRemaining() > count * 12 || packet.getRemaining() % 12) throw new Error(`Invalid GMViewSkillInfo count '${count}'.`); // count includes the skipped 9001-9006 stat skills.
+    if (count < 0 || packet.getRemaining() > count * 13 || packet.getRemaining() % 13) throw new Error(`Invalid GMViewSkillInfo count '${count}'.`); // count includes the skipped 9001-9006 stat skills.
 
     const skills: SkillEntry_T[] = [];
 
     while (packet.getRemaining()) {
         const isPassive = packet.d() !== 0, level = packet.d(), id = packet.d();
+
+        packet.c();
 
         skills.push({ id, level, isPassive });
     }
@@ -1911,7 +1960,7 @@ export function readGMViewQuestList(packet: PacketReader): GMViewQuestList_T {
 export function readGMViewItemList(packet: PacketReader): GMViewItemList_T {
     const charName = packet.S(), inventoryLimit = packet.d(), showWindow = packet.h() !== 0, count = packet.h();
 
-    if (packet.getRemaining() > count * 28 || packet.getRemaining() % 28) throw new Error(`Invalid GMViewItemList count '${count}'.`); // count includes skipped null items.
+    if (packet.getRemaining() > count * 36 || packet.getRemaining() % 36) throw new Error(`Invalid GMViewItemList count '${count}'.`); // count includes skipped null items.
 
     const items: InventoryItem_T[] = [];
 
@@ -1935,11 +1984,10 @@ export function readGMViewWarehouseWithdrawList(packet: PacketReader): GMViewWar
         if (isEquipable) {
             bodyPart = packet.d();
             enchantLevel = packet.h();
-            packet.h();
-            packet.h();
+            packet.skip(2 * 2 + 2 * 4); // soulshots, spiritshots, augmentation
         }
 
-        if (packet.d() !== objectId) throw new Error(`Invalid GMViewWarehouseWithdrawList item '${itemId}'.`);
+        packet.d();
 
         items.push({ type1, objectId, itemId, count: itemCount, type2, customType1, isEquipable, bodyPart, enchantLevel });
     }
@@ -2011,8 +2059,8 @@ function readManorRewards(packet: PacketReader, target: ManorRewards_T) {
 }
 
 export function readEnchantSkillList(packet: PacketReader): EnchantSkill_T[] {
-    const count = readListCount(packet, 16, "ExEnchantSkillList");
-    const skills = Array.from({ length: count }, () => ({ id: packet.d(), nextLevel: packet.d(), sp: packet.d(), exp: packet.d() }));
+    const count = readListCount(packet, 20, "ExEnchantSkillList");
+    const skills = Array.from({ length: count }, () => ({ id: packet.d(), nextLevel: packet.d(), sp: packet.d(), exp: packet.q() }));
 
     if (packet.getRemaining()) throw new Error("Invalid ExEnchantSkillList trailing data.");
 
@@ -2020,7 +2068,7 @@ export function readEnchantSkillList(packet: PacketReader): EnchantSkill_T[] {
 }
 
 export function readEnchantSkillInfo(packet: PacketReader): EnchantSkillInfo_T {
-    const id = packet.d(), level = packet.d(), spCost = packet.d(), expCost = packet.d(), rate = packet.d();
+    const id = packet.d(), level = packet.d(), spCost = packet.d(), expCost = packet.q(), rate = packet.d();
     const count = readListCount(packet, 16, "ExEnchantSkillInfo");
     const requirements = Array.from({ length: count }, () => ({ type: packet.d(), itemId: packet.d(), count: packet.d(), unknown: packet.d() }));
 
@@ -2039,11 +2087,14 @@ export function readHeroList(packet: PacketReader): HeroEntry_T[] {
 }
 
 export function readCommandChannelInfo(packet: PacketReader): CommandChannelInfo_T {
-    const leaderName = packet.S(), memberCount = packet.d();
+    const leaderName = packet.S();
+
+    packet.d();
+    const memberCount = packet.d();
     const partyCount = packet.d(), count = Math.max(0, partyCount);
 
-    if (count > Math.trunc(packet.getRemaining() / 6)) throw new Error(`Invalid ExMultiPartyCommandChannelInfo count ${count}.`);
-    const parties = Array.from({ length: count }, () => ({ leaderName: packet.S(), memberCount: packet.d() }));
+    if (count > Math.trunc(packet.getRemaining() / 10)) throw new Error(`Invalid ExMultiPartyCommandChannelInfo count ${count}.`);
+    const parties = Array.from({ length: count }, () => ({ leaderName: packet.S(), leaderId: packet.d(), memberCount: packet.d() }));
 
     if (packet.getRemaining()) throw new Error("Invalid ExMultiPartyCommandChannelInfo payload.");
 

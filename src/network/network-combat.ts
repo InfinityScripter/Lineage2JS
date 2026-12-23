@@ -947,6 +947,7 @@ export class NetworkCombat {
         const object = this.network.actors.objects.get(packet.d());
         const fishType = packet.d(), x = packet.d(), y = packet.d(), z = packet.d();
 
+        packet.skip(2); // night lure
         if (packet.getRemaining()) throw new Error("Invalid ExFishingStart payload.");
 
         if (!object || object.fishing || object.actor && object.actor.getUnrealScriptProperty("bFish")) return;
@@ -1004,6 +1005,7 @@ export class NetworkCombat {
         const object = this.network.actors.objects.get(packet.d());
         const time = packet.d(), maxFishHp = packet.d(), mode = packet.c() as GamePackets.FishingMode_T, lureType = packet.c() as GamePackets.FishingLureType_T;
 
+        packet.skip(1); // deceptive mode
         if (packet.getRemaining()) throw new Error("Invalid ExFishingStartCombat payload.");
         if (!object || !object.fishing) return;
 
@@ -1031,6 +1033,7 @@ export class NetworkCombat {
         const object = this.network.actors.objects.get(packet.d());
         const time = packet.d(), fishHp = packet.d(), mode = packet.c() as GamePackets.FishingMode_T, isGoodUse = packet.c() !== 0, animation = packet.c() as GamePackets.FishingAnimation_T, penalty = packet.d();
 
+        packet.skip(1); // health bar colour
         if (packet.getRemaining()) throw new Error("Invalid ExFishingHpRegen payload.");
         if (!object || !object.fishing) return; // Broadcast: a fisher seen mid-fight never sent us ExFishingStart.
 

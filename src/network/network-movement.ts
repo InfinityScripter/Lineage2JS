@@ -27,6 +27,7 @@ const VALIDATE_POSITION_INTERVAL = 1000;
 const STUCK_INTERVAL = 600;
 const STUCK_DISTANCE = 2;
 const USE_VERY_NARROW_FOG_FOR_TELEPORT = true;
+const DEFAULT_MOUNTS = [0, 12526, 12621]; // Wind Strider, Wyvern: Interlude names the mount only in Ride packets.
 
 const tmpLocation: GamePackets.Location_T = { x: 0, y: 0, z: 0 };
 
@@ -297,6 +298,7 @@ export class NetworkMovement {
 
         setVector(object.position, this.readLocation(packet));
         const fast = packet.d() !== 0;
+        if (packet.getRemaining() >= 4) object.heading = packet.d();
         object.destination = null;
         object.pendingFly = null;
         object.pendingVehicleMove = null;
@@ -862,7 +864,8 @@ export class NetworkMovement {
         }
 
         if (previous && previous.mountType === ride.mountType && previous.npcId === ride.npcId) return;
-        if (ride.npcId <= 0) throw new Error(`Mounted pawn '${ride.objectId}' has no NPC class.`);
+        if (ride.npcId <= 0) ride.npcId = previous && previous.mountType === ride.mountType ? previous.npcId : DEFAULT_MOUNTS[ride.mountType];
+        if (previous && previous.mountType === ride.mountType && previous.npcId === ride.npcId) return;
 
         this.endRide(ride.objectId);
         this.mounts.set(ride.objectId, ride);

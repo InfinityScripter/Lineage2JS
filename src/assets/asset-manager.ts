@@ -885,6 +885,8 @@ export class AssetManager implements IEngineComponent<GameManager> {
         return canceled ? null : skill;
     }
 
+    public isPawnLoaded(actor: BaseActor): boolean { return this.pawnLibraries.has(actor); }
+
     public async preloadPawnSkill(actor: BaseActor, id: number, level: number) {
         const pawnLibrary = this.pawnLibraries.get(actor);
 

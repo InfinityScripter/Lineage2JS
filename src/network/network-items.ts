@@ -36,7 +36,7 @@ export class NetworkItems {
     public shopBuyMoney = 0;
     public shopBuyListId = 0;
     public readonly shopBuyItems: GamePackets.ShopItem_T[] = [];
-    public etcStatus: { charges: number, weightPenalty: number, messageRefusal: number, dangerArea: number, expertisePenalty: number } = null;
+    public etcStatus: { charges: number, weightPenalty: number, messageRefusal: number, dangerArea: number, expertisePenalty: number, charmOfCourage: number, deathPenalty: number } = null;
     public readonly petInventory = new Map<number, GamePackets.InventoryItem_T>();
     public readonly abnormalStatuses: GamePackets.AbnormalStatus_T[] = [];
     public shortBuff: GamePackets.AbnormalStatus_T = null;
@@ -420,12 +420,13 @@ export class NetworkItems {
     public onSkillList(packet: PacketReader) {
         const count = packet.d();
 
-        if (count < 0 || count > Math.trunc(packet.getRemaining() / 12)) throw new Error(`Invalid SkillList count ${count}.`);
+        if (count < 0 || count > Math.trunc(packet.getRemaining() / 13)) throw new Error(`Invalid SkillList count ${count}.`);
 
         this.skills.clear();
         for (let i = 0; i < count; i++) {
             const isPassive = packet.d() !== 0, level = packet.d(), id = packet.d();
 
+            packet.c(); // disabled
             this.skills.set(id, { id, level, isPassive });
         }
         this.network.ui.setSkills([...this.skills.values()]);
@@ -440,6 +441,8 @@ export class NetworkItems {
     protected async preloadSkills() {
         const asset = this.network.getParent().getComponent("asset"), player = this.network.getParent().getComponent("render").player;
 
+        if (!asset.isPawnLoaded(player)) return; // The first list comes while the world is still loading; the client asks again after it.
+
         for (const skill of this.skills.values()) {
             if (skill.isPassive) continue;
 
@@ -450,13 +453,13 @@ export class NetworkItems {
     public onAquireSkillList(packet: PacketReader) {
         const fishing = packet.d() as GamePackets.AquireSkillMode_T, count = packet.d();
 
-        if (fishing !== GamePackets.AquireSkillMode_T.Class && fishing !== GamePackets.AquireSkillMode_T.Fishing || count < 0 || count > Math.trunc(packet.getRemaining() / 20)) throw new Error(`Invalid AquireSkillList payload (count ${count}).`);
+        if (fishing < GamePackets.AquireSkillMode_T.Class || fishing > GamePackets.AquireSkillMode_T.Clan || count < 0 || count > Math.trunc(packet.getRemaining() / 20)) throw new Error(`Invalid AquireSkillList payload (count ${count}).`);
 
         const skills: GamePackets.AquireSkillEntry_T[] = [];
         for (let i = 0; i < count; i++) skills.push({ id: packet.d(), nextLevel: packet.d(), maxLevel: packet.d(), spCost: packet.d(), requirements: packet.d() });
         if (packet.getRemaining()) throw new Error("Invalid AquireSkillList trailing data.");
 
-        this.aquireSkillFishing = fishing !== GamePackets.AquireSkillMode_T.Class;
+        this.aquireSkillFishing = fishing === GamePackets.AquireSkillMode_T.Fishing;
         this.aquireSkills = skills;
         this.network.ui.showAquireSkillList(skills, fishing);
     }
@@ -464,10 +467,11 @@ export class NetworkItems {
     public onAquireSkillInfo(packet: PacketReader) {
         const id = packet.d(), level = packet.d(), spCost = packet.d(), mode = packet.d() as GamePackets.AquireSkillMode_T, count = packet.d();
 
+        const isLongCount = packet.getRemaining() === count * 20; // The server writes 64-bit counts where the client reads 32 bits.
         if (count < 0 || count > Math.trunc(packet.getRemaining() / 16)) throw new Error(`Invalid AquireSkillInfo payload (count ${count}).`);
 
         const requirements: GamePackets.AquireSkillRequirement_T[] = [];
-        for (let i = 0; i < count; i++) requirements.push({ type: packet.d(), itemId: packet.d(), count: packet.d(), unknown: packet.d() });
+        for (let i = 0; i < count; i++) requirements.push({ type: packet.d(), itemId: packet.d(), count: isLongCount ? packet.q() : packet.d(), unknown: packet.d() });
         if (packet.getRemaining()) throw new Error("Invalid AquireSkillInfo trailing data.");
 
         this.aquireSkillInfo = { id, level, spCost, mode, requirements };
@@ -491,8 +495,9 @@ export class NetworkItems {
         const states: GamePackets.QuestState_T[] = [];
 
         for (let i = 0; i < count; i++) {
-            const id = packet.d(), condition = packet.d();
-            const state = { id, condition };
+            const id = packet.d(), steps = packet.d();
+            // The top bit marks a list of passed steps, one bit per step; the latest one is current.
+            const state = { id, condition: steps < 0 ? 32 - Math.clz32(steps & 0x7fffffff) : steps };
 
             this.questStates.set(id, state);
             states.push(state);
@@ -567,7 +572,7 @@ export class NetworkItems {
     }
 
     public onEtcStatusUpdate(packet: PacketReader) {
-        this.etcStatus = { charges: packet.d(), weightPenalty: packet.d(), messageRefusal: packet.d(), dangerArea: packet.d(), expertisePenalty: packet.d() };
+        this.etcStatus = { charges: packet.d(), weightPenalty: packet.d(), messageRefusal: packet.d(), dangerArea: packet.d(), expertisePenalty: packet.d(), charmOfCourage: packet.d(), deathPenalty: packet.d() };
 
         const effects: GamePackets.AbnormalStatus_T[] = [];
         const levels = [this.etcStatus.charges, this.etcStatus.weightPenalty, this.etcStatus.messageRefusal, this.etcStatus.dangerArea, this.etcStatus.expertisePenalty];
@@ -575,6 +580,8 @@ export class NetworkItems {
         levels.forEach((value, i) => {
             if (value > 0) effects.push({ id: 4271 - i, level: i < 2 ? value : 1, duration: -1 });
         });
+        if (this.etcStatus.charmOfCourage > 0) effects.push({ id: 5041, level: 1, duration: -1 });
+        if (this.etcStatus.deathPenalty > 0) effects.push({ id: 5076, level: this.etcStatus.deathPenalty, duration: -1 });
         this.network.ui.setSecondaryAbnormalStatus(effects);
     }
 
@@ -740,7 +747,7 @@ export class NetworkItems {
     }
 
     public onStorageMaxCount(packet: PacketReader) {
-        const values = [packet.d(), packet.d(), packet.d(), packet.d(), packet.d(), packet.d(), packet.d()];
+        const values = [packet.d(), packet.d(), packet.d(), packet.d(), packet.d(), packet.d(), packet.d(), packet.d()];
 
         if (values.some(value => value < 0) || packet.getRemaining()) throw new Error("Invalid ExStorageMaxCount packet.");
 
