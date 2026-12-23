@@ -1,0 +1,189 @@
+.touch-insets {
+    position: fixed;
+    visibility: hidden;
+    pointer-events: none;
+    padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+}
+
+.touch-ghost {
+    position: fixed;
+    left: -24px;
+    top: -64px; // above the finger
+    width: 48px;
+    height: 48px;
+    background: center / contain no-repeat;
+    pointer-events: none;
+    z-index: 100;
+}
+
+.touch-mode {
+    overscroll-behavior: none;
+
+    body {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        touch-action: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .ndom-layer { touch-action: none; }
+    .loading-progress > div { height: auto; min-height: 12.5%; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+    .ndom-selectable { user-select: none; }
+}
+
+.touch-hud {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    touch-action: none;
+    user-select: none;
+
+    > .touch-stick-zone {
+        position: absolute;
+        bottom: 0;
+        width: 38%;
+        height: 62%;
+        pointer-events: auto;
+    }
+
+    > .touch-stick {
+        position: absolute;
+        left: 0;
+        top: 0;
+        opacity: calc(var(--touch-opacity) * 0.55);
+
+        &.is-active { opacity: var(--touch-opacity); }
+
+        &::before {
+            content: "";
+            position: absolute;
+            inset: -52px;
+            border-radius: 50%;
+            border: 1px solid #8d7f5c;
+            background: radial-gradient(closest-side, #0000 55%, #0a0c1080 100%);
+            box-shadow: 0 0 0 2px #14120d99, inset 0 0 0 2px #14120d99;
+        }
+
+        > .touch-knob {
+            position: absolute;
+            inset: -22px;
+            width: 44px;
+            height: 44px;
+            box-sizing: border-box;
+            border-radius: 50%;
+            border: 1px solid #b7a679;
+            background: radial-gradient(circle at 40% 32%, #6e6a5ecc, #23211ccc 75%);
+            box-shadow: 0 0 0 2px #14120d99;
+        }
+    }
+
+    .touch-lock {
+        position: absolute;
+        left: -20px;
+        top: -132px;
+        width: 40px;
+        height: 40px;
+        display: none;
+        stroke: #c9b98a;
+
+        svg { fill: none; stroke-width: 1.8; }
+    }
+
+    > .touch-stick.is-active .touch-lock, > .touch-stick.is-running .touch-lock { display: block; }
+    > .touch-stick.is-running { opacity: var(--touch-opacity); }
+    > .touch-stick.is-running .touch-lock { stroke: #ffe9a8; filter: drop-shadow(0 0 4px #ffcf5a); }
+
+    > .touch-radar {
+        position: absolute;
+        pointer-events: auto;
+    }
+
+    > .touch-button {
+        position: absolute;
+        pointer-events: auto;
+        opacity: var(--touch-opacity);
+
+        &[hidden] { display: none; }
+
+        > .touch-button-face {
+            position: absolute;
+            width: 34px;
+            height: 34px;
+            transform-origin: 0 0;
+            background: #0c0e13b3;
+        }
+
+        svg {
+            position: absolute;
+            inset: 0;
+            fill: none;
+            stroke: #c9b98a;
+            stroke-width: 1.6;
+        }
+
+        .touch-button-label {
+            position: absolute !important;
+            left: 50%;
+            top: 50%;
+            translate: -50% -50%;
+        }
+
+        .touch-button-down, .touch-button-on { visibility: hidden; }
+
+        &.is-pressed .touch-button-down, &.is-on .touch-button-on { visibility: visible; }
+        &.is-pressed { filter: brightness(1.35); }
+        &.is-locked { box-shadow: 0 0 0 2px #ffcf5a, 0 0 8px #ffcf5a; }
+    }
+}
+
+.touch-editing {
+    .touch-stick { opacity: 1 !important; }
+    .touch-button, .ndom-touch-press { outline: 2px dashed #ffcf5a; }
+    .touch-stick::before { outline: 2px dashed #ffcf5a; }
+}
+
+.touch-mode .ndom-dialog {
+    scale: 1.35;
+    transform-origin: 50% 100%;
+}
+
+.ndom-shortcuts-touch {
+    pointer-events: none !important;
+
+    > .ndom-touch-press {
+        pointer-events: auto;
+        background: #0c0e1399;
+        box-shadow: inset 0 0 0 1px #5d553f;
+    }
+
+    > .is-pressed { filter: brightness(1.5); }
+    > .is-drop { box-shadow: 0 0 0 2px #ffcf5a, 0 0 10px #ffcf5a; }
+}
+
+.ndom-chat-compact {
+    pointer-events: none !important;
+    clip-path: inset(74px 0 46px 0);
+
+    * { visibility: hidden; pointer-events: none !important; }
+    .ndom-chat-text, .ndom-chat-text * { visibility: inherit; }
+    .ndom-chat-text { visibility: visible; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000); }
+}
+
+.touch-rotate {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: none;
+    place-items: center;
+    background: #0c0c0cf2;
+    color: #dcd9cf;
+    font: 18px/1.5 L2Tahoma, Tahoma, sans-serif;
+    text-align: center;
+}
+
+@media (orientation: portrait) {
+    .touch-mode .touch-rotate { display: grid; }
+}

@@ -7,6 +7,7 @@ import { SKIN_SLOTS } from "./skin-textures";
 import SystemMessage_T from "./system-message";
 import SysString_T from "./sys-string";
 import NWindowStyle from "./nwindow-style";
+import { isHovered } from "../touch/touch-mode";
 
 const TEX_BACK = "L2UI_CH3.RecipeWnd.Recipe4_Back";
 const TEX_MP = "L2UI_CH3.PlayerStatusWnd.ps_mpbar";
@@ -228,9 +229,9 @@ export class NCRecipeManufactureWnd {
 
     protected showMaterialTooltip() {
         const material = this.materials[this.hoverIndex], button = this.list.content.children[this.hoverIndex] as HTMLElement;
-        const hovered = this.list.querySelector(":scope > :hover");
+        const hovered = [...this.list.children].find(isHovered);
 
-        if (!material || !button || !this.list.matches(":hover") || (hovered && hovered !== this.list.content) || this.element.closest("[hidden]")) {
+        if (!material || !button || !isHovered(this.list) || (hovered && hovered !== this.list.content) || this.element.closest("[hidden]")) {
             if (this.onHideTooltip) this.onHideTooltip();
             return;
         }

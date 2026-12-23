@@ -273,6 +273,8 @@ export class AnimationComponent extends ObjectComponent<BaseActor> {
             return;
         }
 
+        if (name === "hasbonename") return this.meshes.some(mesh => ((mesh as any).skeleton as LocalSpaceSkeleton)?.matchRefBone(call.args[0] as string) >= 0);
+
         if (name === "animisingroup") {
             if (context !== this.getParent()) throw new Error(`'${context.scriptClassId}' cannot use '${this.getParent().type}' animation.`);
             const channel = Number(call.args[0]);

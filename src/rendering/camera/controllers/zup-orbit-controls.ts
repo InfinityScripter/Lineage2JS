@@ -834,7 +834,7 @@ export class ZUpOrbitControls extends EventDispatcher<{ change: {}, start: {}, e
 
             if (pointers.length === 0) {
 
-                scope.domElement.setPointerCapture(event.pointerId);
+                if (event.isTrusted) scope.domElement.setPointerCapture(event.pointerId);
 
                 scope.domElement.ownerDocument.addEventListener("pointermove", onPointerMove);
                 scope.domElement.ownerDocument.addEventListener("pointerup", onPointerUp);
@@ -859,6 +859,7 @@ export class ZUpOrbitControls extends EventDispatcher<{ change: {}, start: {}, e
 
         function onPointerMove(event: PointerEvent) {
 
+            if (!pointers.some(pointer => pointer.pointerId === event.pointerId)) return;
             if (event.buttons === 0) return onPointerUp(event);
             if (scope.enabled === false) return;
 
@@ -876,11 +877,12 @@ export class ZUpOrbitControls extends EventDispatcher<{ change: {}, start: {}, e
 
         function onPointerUp(event: PointerEvent) {
 
+            if (!pointers.some(pointer => pointer.pointerId === event.pointerId)) return;
             removePointer(event);
 
             if (pointers.length === 0) {
 
-                scope.domElement.releasePointerCapture(event.pointerId);
+                if (event.isTrusted) scope.domElement.releasePointerCapture(event.pointerId);
 
                 scope.domElement.ownerDocument.removeEventListener("pointermove", onPointerMove);
                 scope.domElement.ownerDocument.removeEventListener("pointerup", onPointerUp);

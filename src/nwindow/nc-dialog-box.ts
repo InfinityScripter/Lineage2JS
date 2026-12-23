@@ -3,6 +3,7 @@ import NDomLayer, { NDomButton_T, NDomEdit_T, NDOM_EDIT_TEXTURES } from "./ndom"
 import { FontType_T } from "./nwindow-canvas";
 import { SKIN_SLOTS } from "./skin-textures";
 import SystemMessage_T from "./system-message";
+import { isTouchMode } from "../touch/touch-mode";
 import SysString_T from "./sys-string";
 import NWindowStyle from "./nwindow-style";
 
@@ -54,6 +55,7 @@ export class NCDialogBox { // NCGaraDialogBox (vtable 0x101a11a0): OnCreate 0x10
 
         this.layer = layer;
         this.element = layer.createWindow(0, 0, 256, 108);
+        this.element.classList.add("ndom-dialog");
         this.element.tabIndex = -1;
         this.element.hidden = true;
 
@@ -75,6 +77,7 @@ export class NCDialogBox { // NCGaraDialogBox (vtable 0x101a11a0): OnCreate 0x10
         this.cancelButton = layer.button(this.element, 131, 75, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, null, () => this.close(false));
         this.quantityEditor = layer.edit(this.element, 50, 48, 156, 17, false, 0, true);
         this.quantityEditor.hidden = true;
+        if (isTouchMode()) this.quantityEditor.input.inputMode = "none"; // the window has its own number keys
         this.textEditor = layer.edit(this.element, 50, 48, 156, 17, false, 150);
         this.textEditor.hidden = true;
         this.element.focus = () => this.focus();

@@ -18,7 +18,7 @@ import ActorOwnershipComponent from "./objects/components/actor-ownership-compon
 import NpcLifecycleComponent from "./objects/components/npc-lifecycle-component";
 import PawnAttackComponent, { type PawnAttackSelection_T, type PawnAttack_T } from "./objects/components/pawn-attack-component";
 import PawnRenderableComponent from "./rendering/components/pawn-renderable-component";
-import { ScriptComponent, ScriptObjectFactory_T } from "./game/script-component";
+import { reportMissingNative, ScriptComponent, ScriptObjectFactory_T } from "./game/script-component";
 import { findScriptPropertyKey, getScriptPropertyName } from "./ue-script/script-properties";
 import type { Vector3Arr } from "@l2js/engine";
 
@@ -190,7 +190,7 @@ export class BaseActor extends GameObject implements ICollidable {
 
         if (componentResult !== COMPONENT_EVENT_NOT_HANDLED) return componentResult;
 
-        throw new Error(`UnrealScript native '${call.name}' (${call.index}) is not implemented for '${call.context.scriptClassId}'.`);
+        return reportMissingNative(call);
     }
 
     public getAnimationAction(): AnimationAction { return this.getAnimationComponent().getAction(); }

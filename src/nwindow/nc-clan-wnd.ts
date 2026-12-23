@@ -4,6 +4,7 @@ import { ClanRelation_T, type ClanInfo_T, type ClanMember_T, type UserInfo_T } f
 import type { GameStrings_T } from "../assets/decode-worker/decode-protocol";
 import SysString_T from "./sys-string";
 import NWindowStyle from "./nwindow-style";
+import { isHovered } from "../touch/touch-mode";
 
 const TEX_PATH = "L2UI_CH3.BloodHoodWnd.";
 const arrActions = ["invite", "title", "deleteTitle", "dismiss", "privileges", "authorize", "declareWar", "endWar", "leave", "setCrest", "deleteCrest", "penalty", "setInsignia", "deleteInsignia", "community"];
@@ -264,7 +265,7 @@ export class NCClanWnd {
     protected showTooltip() {
         const row = this.rows[this.hoverIndex];
 
-        if (this.hoverIndex !== this.selectedIndex || !row || !this.list.content.matches(":hover") || this.element.closest("[hidden]")) { this.hideTooltip(); return; }
+        if (this.hoverIndex !== this.selectedIndex || !row || !isHovered(this.list.content) || this.element.closest("[hidden]")) { this.hideTooltip(); return; }
         if (this.tooltipRow === row) return;
 
         this.hideTooltip();

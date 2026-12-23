@@ -12,7 +12,7 @@ import { EDrawType_T } from "@l2js/engine/contracts/actor";
 import { SHADER_OPTIONS, getAmbientOcclusionMode, type AudioConfig_T } from "@l2js/engine/contracts/config";
 import type { GameOptions_T } from "../game/game-options";
 import { WINDOW_ACTIONS, getDefaultWindowKeyBindings, getWindowKeyChord, validateWindowKeyBindings } from "../game/window-key-bindings";
-import { Vector3 } from "three";
+import { Object3D, Vector3 } from "three";
 import { GAMMA_STEPS } from "../rendering/display-gamma";
 import NWindowManager from "./nwindow-manager";
 import { NAMEPLATE_FONT, type default as NWindowCanvas } from "./nwindow-canvas";
@@ -49,9 +49,14 @@ import Skin, { type AbnormalStatusWndView_T, type ChatWndView_T, type MessengerW
 import type GameManager from "../game/game-manager";
 import SystemMessage_T from "./system-message";
 import SysString_T from "./sys-string";
-import { CommandType_T } from "../network/command-parser";
+import { ActionType_T, CommandType_T } from "../network/command-parser";
 import { EInputKey_T, EInputAction_T } from "@l2js/engine/contracts/input";
 import NWindowStyle from "./nwindow-style";
+import TouchHelpWnd from "../touch/touch-help-wnd";
+import TouchHud, { TOUCH_SLOT_SCALE } from "../touch/touch-hud";
+import TouchInput from "../touch/touch-input";
+import TouchOptionsWnd from "../touch/touch-options-wnd";
+import { getSafeInsets, isTouchMode } from "../touch/touch-mode";
 
 export type Nameplate_T = { actor: BaseActor, name: string, title: string, isNpc: boolean, hasQuestMark: boolean, isSummon: boolean, isAttackable: boolean, isSelf: boolean, isPartyMember: boolean, isPledgeMember: boolean, isDead: boolean, isSitting: boolean, isChairSitting: boolean, abnormalState: number, karma: number, pvpFlag: GamePackets.PvpFlag_T, recommendations: number, nameColor: number, titleColor: number, clanCrestId: number, allyCrestId: number, isTarget: boolean, isMouseTarget: boolean, isChatRange: boolean, privateStoreType: GamePackets.PrivateStoreType_T, matchedStoreType: GamePackets.PrivateStoreType_T, storeMessage: string, chatMessage: string };
 
@@ -122,11 +127,32 @@ function getEquipmentSlot(bodyPart: number, objectId: number, paperdoll: number[
     return equipmentSlots[bodyPart] ?? -1;
 }
 
+const getPlace = (wnd: HTMLElement) => ({ x: parseFloat(wnd.style.left), y: parseFloat(wnd.style.top), width: parseFloat(wnd.style.width), height: parseFloat(wnd.style.height) });
+
+const TOUCH_SCREEN_HEIGHT = 412; // most original windows are up to 401 px high
+const TOUCH_HELP_OPTION = "option:TouchHelp";
+const TOUCH_ACTION_RADIUS = 900; // the nearest monster or drop for the buttons, the original 200 needs a mouse for everything farther
+const TOUCH_TARGET_TIMEOUT = 1500;
+const TOUCH_CAMERA_ASSIST = 0.9; // radians a second when running sideways
+const TOUCH_STATUS_HEIGHT = 90;
+const TOUCH_CHAT_BUTTON = 40; // CSS pixels
+const TOUCH_NAME_REACH = 4;
+const TOUCH_CHAT_TOP = -24; // 74 px above the folded lines are hidden
+const TOUCH_CHAT_FOOTER = 46; // tabs and the input line stay below the screen while the chat is folded
+const RADAR_WIDTH = 128;
+const RADAR_HEIGHT = 96;
+
 export class NConsoleWnd implements IEngineComponent<GameManager> {
     protected manGame: GameManager;
     protected manNetwork: NetworkManager;
     protected nwindow: NWindowManager = null;
     protected layer: NDomLayer;
+    protected readonly isTouch = isTouchMode();
+    protected touchHud: TouchHud = null;
+    protected touchOptionsWnd: TouchOptionsWnd = null;
+    protected touchHelpWnd: TouchHelpWnd = null;
+    protected touchAttackTimer = 0;
+    protected isTouchChatOpen = false;
     protected playerStatusWnd: PlayerStatusWndView_T = null;
     protected petStatusWnd: PetStatusWndView_T = null;
     protected partyWnd: PartyWndView_T = null;
@@ -355,7 +381,9 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.nwindow = new NWindowManager(asset, this.skin.textures);
         this.nwindow.canvas.onSkinImageError = text => this.reportPluginError(text);
         this.layer = new NDomLayer(this.nwindow);
-        this.applyUIScale(Number(localStorage.getItem("option:UIScale") ?? 1));
+        this.createTouch();
+        if (this.isTouch) this.updateTouchScale();
+        else this.applyUIScale(Number(localStorage.getItem("option:UIScale") ?? 1));
         this.manRender.setPawnRelightDistance(Number(localStorage.getItem("option:PawnRelightDistance") ?? 0));
         this.strings = this.nwindow.strings;
         for (const type of ["keydown", "keyup", "mousedown", "mouseup", "mousemove", "pointerup"])
@@ -421,7 +449,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             if (event.key !== "Enter" || this.screen !== "world" || this.chatWnd.isInputFocused() || target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) return;
 
             event.preventDefault();
-            this.chatWnd.focusInput();
+            this.focusChat();
         });
         window.addEventListener("keydown", event => {
             const target = event.target as HTMLElement;
@@ -433,7 +461,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             if ((event.key === "ArrowUp" || event.key === "ArrowDown") && target.closest('[role="combobox"]')) return;
 
             event.stopPropagation();
-            this.chatWnd.focusInput();
+            this.focusChat();
         }, true);
         window.addEventListener("resize", () => this.placeScreens());
         window.addEventListener("dragover", event => this.onSkillDrop(event));
@@ -607,11 +635,11 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     }
 
     protected getShortCutSlot(clientX: number, clientY: number) {
-        const target = document.elementFromPoint(clientX, clientY), rect = this.shortCutWnd.element.getBoundingClientRect();
+        const target = document.elementFromPoint(clientX, clientY);
 
         if (!target || !this.shortCutWnd.element.contains(target)) return -1;
 
-        return this.shortCutWnd.getSlotAt(this.layer.toUI(clientX - rect.left), this.layer.toUI(clientY - rect.top));
+        return this.shortCutWnd.getSlotAtClient(clientX, clientY);
     }
 
     protected registerSkillDrop(type: "skill" | "action" | "item" | "petItem" | "macro" | "recipe", id: number, clientX: number, clientY: number) {
@@ -731,7 +759,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.chatWnd.onBuildCommand = command => network.sendBypassBuildCmd(command);
         this.chatWnd.onCommand = (command, isShift) => network.execCommand(command, isShift, this.inputCtrl, this.inputShift);
         this.chatWnd.onExpandText = text => network.expandChatText(text);
-        this.chatWnd.setSystemMsgWnd(this.options.game.systemMsgWnd);
+        this.chatWnd.setSystemMsgWnd(this.options.game.systemMsgWnd && !this.isTouch);
         this.chatWnd.setOldChatting(this.options.game.oldChatting);
         this.chatWnd.setSystemMessageFilters(this.options.game.systemMsgWndDamage, this.options.game.systemMsgWndExpendableItem);
 
@@ -1508,6 +1536,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.layer.setRootWindows([this.lobbyWnd.element, this.pawnCreateWnd.element, this.characterLoadingStatus, this.loadingWnd.element, this.petitionWnd.element, this.petitionFeedBackWnd.element, this.layer.consoleRoot, this.layer.root, this.fishViewportWnd.element, this.replayLogoWnd.element]);
         this.placeScreens();
         this.show(null);
+        await this.touchHud?.create();
     }
 
     protected getDOMWindows() { return [this.loginWnd, this.replayWnd, this.replayLogoWnd, this.loginServerWnd, this.lobbyWnd, this.pawnCreateWnd, this.loadingWnd, this.npcHtmlViewer, this.tutorialViewerWnd, this.tutorialBtn, this.npcItemHtmlViewer, this.communityWnd, this.helpWnd, this.inventoryWnd, this.tradeWnd, this.shopWnd, this.manorShopWnd, this.recipeBookWnd, this.recipeManufactureWnd, this.recipeTreeWnd, this.recipeShopWnd, this.recipeBuyListWnd, this.recipeBuyManufactureWnd, this.hennaListWnd, this.hennaInfoWnd, this.ssqMainBoard, this.itemEnchantWnd, this.matchWnd, this.partyRoomMakingWnd, this.partyRoomWnd, this.heroTowerWnd, this.fishViewportWnd, this.commandInfoWnd, this.trainWnd, this.gmSkillWnd, this.gmInventoryWnd, this.gmStoreWnd, this.gmQuestWnd, this.gmDetailWnd, this.gmClanWnd, this.gmWnd, this.olympiadControlWnd, this.broadcastObserverWnd, this.broadcastGMWnd, this.observerWnd, this.previewShopWnd, this.storeWnd, this.deliverWnd, this.privateShopWnd, this.privateBuyWnd, this.vipShopWnd, this.selectDeliverWnd, this.menuWnd, this.mainWnd, this.mapWnd, this.townMapWnd, this.macroWnd, this.pluginsWnd, this.systemMenuWnd, this.optionWnd, this.zoneTitleWnd, this.recordMark, this.messageWnd, this.warningDialogBox, this.godDialogBox, this.lobbyDialogBox, this.dialogBox, this.yesNoDialogBox, this.playerStatusWnd, this.petStatusWnd, this.partyWnd, this.calcWnd, this.questListInfoWnd, this.siegeInfoWnd, this.manorInfoWnd, this.manorSeedSettingWnd, this.manorCropSettingWnd, this.manorCropSellWnd, this.manorCropSellWnd.changeWnd, this.xmasSealWnd, this.summonedStatusWnd, this.abnormalStatusWnd, this.targetStatusWnd, this.restartMenuWnd, this.shortCutWnd, this.chatWnd, this.messengerWnd, this.chatFilterWnd, this.petitionBeginWnd, this.petitionWnd, this.petitionFeedBackWnd, this.gmPetitionWnd, this.gmSnoopManager, ...this.gmSnoopWnds, ...this.olympiadPlayerWnds, ...this.olympiadAbnormalWnds, this.olympiadTargetWnd]; }
@@ -1523,6 +1552,228 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         for (const [name, element] of this.getSavedWindows()) this.layer.restoreWindow(element, name);
         this.inventoryWnd.placeFoldedOnScreen?.(isReset);
         this.manRender.radar.uiScale = this.nwindow.canvas.cssScale;
+        if (this.isTouch) this.placeTouch();
+    }
+
+    protected createTouch() {
+        const input = this.manGame.getComponent("input"), viewport = document.querySelector("viewport") as HTMLElement;
+
+        document.documentElement.classList.toggle("touch-mode", this.isTouch);
+
+        const touchInput = new TouchInput({
+            layer: this.layer.root,
+            viewport,
+            getCameraSpeed: () => this.touchHud ? this.touchHud.options.cameraSpeed : 1,
+            getModifiers: () => this.touchHud ? this.touchHud.modifiers : { ctrl: false, shift: false },
+            findTarget: (x, y) => input.findTouchTarget(x, y),
+            tapName: (x, y) => this.tapTouchName(x, y),
+            releaseModifiers: () => this.touchHud?.releaseModifiers(),
+            stopAutoRun: () => this.touchHud?.stopAutoRun(),
+            useSlot: () => {
+                this.touchHud?.stopAutoRun();
+                this.showTouchTarget();
+            },
+            setCameraHeld: isHeld => input.setCameraAssist(isHeld || !this.touchHud?.options.isCameraAssisted ? 0 : TOUCH_CAMERA_ASSIST),
+            isEditing: () => !!this.touchHud?.isEditing(),
+            startControl: (target, x, y) => this.touchHud.start(target, x, y),
+            zoom: isCloser => viewport.querySelector("canvas").dispatchEvent(new WheelEvent("wheel", { cancelable: true, deltaY: isCloser === !this.options.game.invertMouseWheel ? 100 : -100 }))
+        });
+
+        if (!this.isTouch) return;
+
+        this.touchHud = new TouchHud(this.layer, {
+            useAction: id => {
+                this.touchHud.stopAutoRun();
+                this.manNetwork.useAction(id, this.touchHud.modifiers.ctrl, this.touchHud.modifiers.shift, TOUCH_ACTION_RADIUS);
+            },
+            attack: () => this.attackTouch(),
+            setJoystick: yaw => input.setJoystick(yaw),
+            tapWorld: (x, y) => touchInput.tapWorld(x, y),
+            openOptions: () => void this.touchOptionsWnd.toggle(),
+            toggleMap: () => this.toggleMap(),
+            place: () => this.placeTouch(),
+            toggleChat: () => {
+                this.isTouchChatOpen = !this.isTouchChatOpen;
+                this.placeTouch();
+            }
+        });
+
+        const assistCamera = () => input.setCameraAssist(this.touchHud.options.isCameraAssisted ? TOUCH_CAMERA_ASSIST : 0);
+
+        assistCamera();
+        this.touchHelpWnd = new TouchHelpWnd(this.layer, () => localStorage.setItem(TOUCH_HELP_OPTION, "1"));
+        this.touchOptionsWnd = new TouchOptionsWnd(this.layer, {
+            getOptions: () => this.touchHud.options,
+            setOptions: options => {
+                this.touchHud.setOptions(options);
+                this.placeTouch();
+                assistCamera();
+            },
+            setEditing: isEditing => this.touchHud.setEditing(isEditing),
+            showHelp: () => void this.touchHelpWnd.show()
+        });
+
+        const observer = new MutationObserver(records => {
+            this.updateTouchScale();
+            for (const wnd of new Set(records.map(record => record.target as HTMLElement))) this.spreadTouch(wnd);
+        });
+
+        observer.observe(this.layer.root, { subtree: true, attributeFilter: ["hidden"] });
+        window.addEventListener("resize", () => this.updateTouchScale());
+        window.addEventListener("focusin", () => this.liftForKeyboard());
+        window.addEventListener("focusout", () => this.liftForKeyboard());
+        window.visualViewport?.addEventListener("resize", () => this.liftForKeyboard());
+    }
+
+    protected isTouchWindow(wnd: HTMLElement) { // an ordinary window, not a full screen page and not a part of the HUD
+        return !wnd.hidden && parseFloat(wnd.style.width) < this.nwindow.canvas.width && wnd !== this.shortCutWnd?.element && wnd !== this.chatWnd?.element && !wnd.classList.contains("ndom-tooltip");
+    }
+
+    protected updateTouchScale() { // Original windows are made for 800x600: shrink the interface just enough for the tallest open one.
+        const windows = this.layer.consoleRoot.hidden ? [] : this.layer.getWindows().filter(wnd => this.isTouchWindow(wnd));
+        const tallest = Math.max(TOUCH_SCREEN_HEIGHT, ...windows.map(wnd => parseFloat(wnd.style.height) || 0));
+        const scale = Math.min(1, Math.floor(window.innerHeight / tallest * 100) / 100);
+
+        if (scale === this.nwindow.canvas.uiScale) return;
+
+        this.nwindow.setUIScale(scale);
+        this.layer.resize();
+        this.placeScreens();
+    }
+
+    protected showTouchTarget() { // both thumbs are busy, the camera turns to the enemy itself
+        const target = this.manNetwork.actors.objects.get(this.manNetwork.getTargetId());
+
+        if (target?.actor && target.isAttackable && !target.isDead) this.manGame.getComponent("input").showTarget(target.actor as unknown as Object3D);
+    }
+
+    protected tapTouchName(x: number, y: number): boolean { // The name over a head is easier to hit than a small or a half hidden body.
+        const { camera, renderer, player } = this.manRender, bounds = renderer.domElement.getBoundingClientRect(), size = bounds.height * Math.max(1, Math.floor(renderer.getPixelRatio())) / renderer.domElement.height;
+        let nearest: BaseActor = null, reach = Infinity;
+
+        for (const [actor, nameplate] of this.nameplates) {
+            if (!nameplate.visible || actor === player) continue;
+
+            tmpNameplateAnchor.copy(nameplate.position).project(camera);
+
+            const centerX = bounds.left + (tmpNameplateAnchor.x + 1) / 2 * bounds.width, bottom = bounds.top + (1 - tmpNameplateAnchor.y) / 2 * bounds.height, height = nameplate.height * size;
+            const distance = Math.hypot(x - centerX, y - bottom + height / 2);
+
+            if (Math.abs(x - centerX) > nameplate.width * size / 2 + TOUCH_NAME_REACH || y < bottom - height - TOUCH_NAME_REACH || y > bottom + TOUCH_NAME_REACH || distance >= reach) continue;
+
+            nearest = actor;
+            reach = distance;
+        }
+
+        return !!nearest && this.manNetwork.requestAction(nearest, this.touchHud.modifiers.shift, this.touchHud.modifiers.ctrl);
+    }
+
+    protected attackTouch() { // One button for the whole fight: the nearest monster first, then the attack.
+        const network = this.manNetwork, { ctrl, shift } = this.touchHud.modifiers, target = network.actors.objects.get(network.getTargetId());
+        const attack = () => {
+            network.useAction(ActionType_T.attack, ctrl, shift);
+            this.showTouchTarget();
+        };
+
+        this.touchHud.stopAutoRun();
+        window.clearInterval(this.touchAttackTimer);
+        if (target && !target.isDead) {
+            attack();
+            return;
+        }
+
+        const oldTarget = network.getTargetId(), startTime = performance.now();
+
+        network.useAction(ActionType_T.targetnext, false, false, TOUCH_ACTION_RADIUS);
+        this.touchAttackTimer = window.setInterval(() => {
+            const id = network.getTargetId();
+
+            if (id === oldTarget && performance.now() - startTime < TOUCH_TARGET_TIMEOUT) return;
+
+            window.clearInterval(this.touchAttackTimer);
+            if (id !== oldTarget) attack();
+        }, 50);
+    }
+
+    protected spreadTouch(wnd: HTMLElement) { // Windows open at the same place, and on a small screen the new one would cover the old one: put it where it covers least.
+        const isOrdinary = (wnd: HTMLElement) => wnd.parentElement === this.layer.consoleRoot && this.isTouchWindow(wnd) && !wnd.matches(".ndom-opaque, [aria-modal]");
+
+        if (!isOrdinary(wnd)) return;
+
+        const others = this.layer.getWindows().filter(other => other !== wnd && isOrdinary(other)).map(getPlace), place = getPlace(wnd);
+        const free = this.nwindow.canvas.width - Math.ceil(this.touchHud.getArcWidth() / this.nwindow.canvas.cssScale) - place.width;
+        const getCover = (x: number) => others.reduce((sum, other) => sum + Math.max(0, Math.min(x + place.width, other.x + other.width) - Math.max(x, other.x)) * Math.max(0, Math.min(place.y + place.height, other.y + other.height) - Math.max(place.y, other.y)), 0);
+        let best = place.x;
+
+        for (const x of others.flatMap(other => [other.x - place.width, other.x + other.width]).concat(0, free))
+            if (x >= 0 && x <= Math.max(0, free) && getCover(x) < getCover(best)) best = x;
+        this.layer.place(wnd, best, place.y);
+    }
+
+    protected placeTouch() {
+        const layer = this.layer, { width, height, cssScale } = this.nwindow.canvas, insets = getSafeInsets(), { size, isMirrored } = this.touchHud.options;
+        const left = Math.ceil(insets.left / cssScale), right = Math.ceil(insets.right / cssScale), bottom = Math.ceil(insets.bottom / 2 / cssScale);
+        const menuLeft = width - right - RADAR_WIDTH - parseFloat(this.menuWnd.element.style.width);
+        const isNarrow = menuLeft < width / 2 + 90, menuX = isNarrow ? width - right - parseFloat(this.menuWnd.element.style.width) : menuLeft, menuY = isNarrow ? RADAR_HEIGHT : 0;
+        const chatLeft = Math.trunc((isMirrored ? window.innerWidth - this.touchHud.getStickWidth() : this.touchHud.getStickWidth() + TOUCH_CHAT_BUTTON) / cssScale) - (isMirrored ? parseFloat(this.chatWnd.element.style.width) : 0);
+        const [slotsX, slotsY] = this.touchHud.getOffset("slots");
+        const chatTop = height - bottom - parseFloat(this.chatWnd.element.style.height);
+
+        layer.place(this.playerStatusWnd.element, left, 0);
+        layer.place(this.abnormalStatusWnd.element, left, TOUCH_STATUS_HEIGHT);
+        layer.place(this.partyWnd.element, left, TOUCH_STATUS_HEIGHT + 30);
+        for (const wnd of [this.petStatusWnd, this.summonedStatusWnd]) layer.place(wnd.element, left + 178, TOUCH_STATUS_HEIGHT / 2);
+        layer.place(this.menuWnd.element, menuX, menuY);
+        this.systemMenuWnd.placeOnScreen(width - right, menuY + 92 + parseFloat(this.systemMenuWnd.element.style.height));
+
+        this.chatWnd.element.classList.toggle("ndom-chat-compact", !this.isTouchChatOpen);
+        const chatWidth = parseFloat(this.chatWnd.element.style.width), space = (window.innerWidth - this.touchHud.getStickWidth() - this.touchHud.getArcWidth() - TOUCH_CHAT_BUTTON) / cssScale;
+
+        if (this.isTouchChatOpen) layer.place(this.chatWnd.element, Math.max(0, Math.min(width - chatWidth, chatLeft)), chatTop);
+        else if (space < chatWidth * 0.9) layer.place(this.chatWnd.element, Math.trunc((width - chatWidth) / 2), TOUCH_CHAT_TOP); // a small phone: the folded lines go under the target window
+        else layer.place(this.chatWnd.element, chatLeft, chatTop + TOUCH_CHAT_FOOTER);
+        this.shortCutWnd.setTouchLayout({ scale: TOUCH_SLOT_SCALE * size / cssScale, insetX: (isMirrored ? left : right) + slotsX / cssScale, insetY: bottom + slotsY / cssScale, isMirrored });
+        this.shortCutWnd.placeOnScreen(width, height);
+
+        const arc = Math.ceil(this.touchHud.getArcWidth() / cssScale), hud: HTMLElement[] = [this.menuWnd.element, this.systemMenuWnd.element, this.targetStatusWnd.element];
+
+        for (const wnd of layer.getWindows()) {
+            const wndWidth = parseFloat(wnd.style.width), wndHeight = parseFloat(wnd.style.height);
+
+            if (wnd === this.shortCutWnd.element || wnd === this.chatWnd.element || !(wndWidth < width)) continue;
+
+            const maxX = width - wndWidth, freeX = isMirrored || hud.includes(wnd) ? maxX : maxX - arc; // skills and items are dragged to the shortcut slots, keep both in sight
+
+            layer.place(wnd, Math.max(0, Math.min(freeX < 0 ? maxX : freeX, parseFloat(wnd.style.left))), Math.max(0, Math.min(height - wndHeight, parseFloat(wnd.style.top))));
+        }
+
+        this.manRender.radar.insetX = insets.right;
+        this.touchHud.place();
+        this.touchHud.placeRadar(window.innerWidth - insets.right - RADAR_WIDTH * cssScale, 0, RADAR_WIDTH * cssScale, RADAR_HEIGHT * cssScale);
+
+        const buttonX = isNarrow ? menuX * cssScale - 4 - 36 : window.innerWidth - insets.right - 40, buttonY = RADAR_HEIGHT * cssScale + 4;
+
+        this.touchHud.placeButton("options", isMirrored && !isNarrow ? buttonX - 36 : buttonX, buttonY);
+        this.touchHud.placeButton("fullscreen", isMirrored && !isNarrow ? buttonX : buttonX - 36, buttonY);
+    }
+
+    protected focusChat() {
+        if (this.isTouch && !this.isTouchChatOpen) {
+            this.isTouchChatOpen = true;
+            this.placeTouch();
+        }
+        this.chatWnd.focusInput();
+    }
+
+    protected liftForKeyboard() { // The phone keyboard covers the lower half: raise the interface so the edited line stays visible.
+        const input = document.activeElement, viewport = window.visualViewport, root = this.layer.root;
+
+        if (!viewport) return;
+
+        root.style.translate = "";
+        if (!(input instanceof HTMLElement) || !input.matches("input, textarea") || window.innerHeight - viewport.height < 80) return;
+
+        root.style.translate = `0 ${Math.min(0, viewport.height + viewport.offsetTop - 12 - input.getBoundingClientRect().bottom)}px`;
     }
 
     protected show(screen: Screen_T) {
@@ -1542,7 +1793,9 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.setCharacterLoading(false);
         this.loadingWnd.setVisible(screen === "loading");
         this.manRender.radar.isVisible = screen === "world";
-        this.layer.setTransparencyMode(screen === "world" && this.options.game.transparencyMode); // 0x10038e93: only children of the game console root take the flag.
+        this.touchHud?.setVisible(screen === "world");
+        if (this.touchHud && screen === "world" && !localStorage.getItem(TOUCH_HELP_OPTION)) void this.touchHelpWnd.show();
+        this.layer.setTransparencyMode(screen === "world" && !this.isTouch && this.options.game.transparencyMode); // 0x10038e93: only children of the game console root take the flag.
 
         if (screen === "loading") {
             this.layer.consoleRoot.hidden = true;
@@ -3006,12 +3259,12 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         document.documentElement.classList.toggle("nwindow-default-cursor", !this.options.game.useColorCursor);
 
         if (this.chatWnd) {
-            this.chatWnd.setSystemMsgWnd(this.options.game.systemMsgWnd);
+            this.chatWnd.setSystemMsgWnd(this.options.game.systemMsgWnd && !this.isTouch);
             this.chatWnd.setOldChatting(this.options.game.oldChatting);
             this.chatWnd.setSystemMessageFilters(this.options.game.systemMsgWndDamage, this.options.game.systemMsgWndExpendableItem);
         }
 
-        this.layer.setTransparencyMode(this.screen === "world" && this.options.game.transparencyMode);
+        this.layer.setTransparencyMode(this.screen === "world" && !this.isTouch && this.options.game.transparencyMode);
         this.nwindow.invalidate();
         this.updateTitle();
     }

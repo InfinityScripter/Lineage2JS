@@ -1,4 +1,5 @@
 import "../../style/nwindow.scss";
+import "../../style/touch.scss";
 import NWindowCanvas from "./nwindow-canvas";
 import type AssetManager from "../assets/asset-manager";
 import type { GameStrings_T } from "../assets/decode-worker/decode-protocol";

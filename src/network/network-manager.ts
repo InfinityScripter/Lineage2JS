@@ -1346,7 +1346,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
         return this.combat.useSkill(id, ctrl, shift);
     }
 
-    public useAction(id: ActionType_T, ctrl: boolean = false, shift: boolean = false) {
+    public useAction(id: ActionType_T, ctrl: boolean = false, shift: boolean = false, radius: number = 200) {
         if (!this.actors.inWorld) return;
 
         const category = this.ui.getStrings().actions[id]?.category;
@@ -1373,7 +1373,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
             }
             case ActionType_T.targetnext: {
                 const selected = this.actors.objects.get(this.getTargetId());
-                const next = this.getNextEnemy(200, selected && selected.actor ? selected.objectId : -1);
+                const next = this.getNextEnemy(radius, selected && selected.actor ? selected.objectId : -1);
 
                 if (next) {
                     this.nextTargetLock = true;
@@ -1382,7 +1382,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                 break;
             }
             case ActionType_T.Pickup: {
-                const item = this.getNearestItem(200, -1);
+                const item = this.getNearestItem(radius, -1);
 
                 if (item) this.session.game.action(item.objectId, this.getPlayerLocation(), shift);
                 break;

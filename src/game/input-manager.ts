@@ -1,7 +1,7 @@
 import { EInputKey_T, EInputAction_T } from "@l2js/engine/contracts/input";
 import { KeyboardMoveDirection_T } from "../objects/player-controller";
 import loginServer from "../network/login-server";
-import { Box3, Camera, Raycaster, Vector2, Vector3 } from "three";
+import { Box3, Camera, Object3D, Raycaster, Vector2, Vector3 } from "three";
 import { IEngineComponent } from "./components";
 import { getProperty, setProperty, getInputProperties } from "../ue-script/vm";
 import type { ScriptHost_T } from "../ue-script/vm";
@@ -21,6 +21,7 @@ import { EActorViewType_T } from "@l2js/engine/contracts/actor";
 import type { CollisionQuery_T } from "../physics/collision-world";
 import SpecialView from "../rendering/camera/special-view";
 import VolumeCamera from "../rendering/camera/volume-camera";
+import { isTouchMode } from "../touch/touch-mode";
 import BehindViewCamera from "../rendering/camera/behind-view-camera";
 import { sinRotator } from "@l2js/engine/utils/rotator";
 import type { ReplayScene_T, ReplayCameraInstruction_T } from "../network/l2-replay-file";
@@ -32,6 +33,14 @@ import type ConfigCache from "../ue-script/config-cache";
 import { isReplayCameraInput } from "../network/l2-replay-input";
 
 const CLICK_MAX_MOVEMENT_SQ = 16;
+const CAMERA_ASSIST_LIMIT = Math.PI * 0.75; // running towards the camera does not turn it
+const CAMERA_GOAL_TIME = 2500;
+const CAMERA_GOAL_ANGLE = Math.PI / 7;
+const CAMERA_GOAL_SPEED = 2.2; // radians a second
+const JOYSTICK_INTERVAL_MS = 150;
+const JOYSTICK_MIN_TURN = 900; // 5 degrees
+const CLOSE_CAMERA_DISTANCE = 45;
+const TOUCH_PICK_RADII = [0, 10, 20]; // CSS pixels
 const MOUSE_TARGET_INTERVAL_MS = 50;
 const tmpScreenPosition = new Vector2();
 const tmpMouseIntersection = new Vector3();
@@ -40,6 +49,8 @@ const dirForward = new Vector3();
 const dirRight = new Vector3();
 const cameraVelocity = new Vector3();
 const tmpCameraView = new Vector3();
+const tmpHeroPosition = new Vector3();
+const tmpTargetPosition = new Vector3();
 const tmpCameraTraceStart = new Vector3();
 const tmpCameraTraceDelta = new Vector3();
 const tmpVolumeOffset = new Vector3();
@@ -187,6 +198,10 @@ export class InputManager implements IEngineComponent<GameManager> {
     protected readonly mouseDownPosition = new Vector2();
     protected readonly mousePosition = new Vector2();
     protected isMouseInViewport = false;
+    protected lastJoystickTime = 0;
+    protected readonly isTouch = isTouchMode();
+    protected cameraAssist = 0;
+    protected cameraGoal: { actor: Object3D, until: number } = null;
     protected mousePickDistance = 0;
     protected mouseTarget: ICollidable = null;
     protected mouseCursor = 0;
@@ -855,6 +870,86 @@ export class InputManager implements IEngineComponent<GameManager> {
         } else if (destination === null) game.cannotMoveAnymore(tmpKeyboardOrigin, (pawn.getUnrealScriptProperty("Rotation") as Vector3Arr)[1]);
     }
 
+    public isCameraInsidePlayer(): boolean { // A wall pushes the camera into the hero: on a small screen the armour from inside covers everything.
+        return this.isTouch && this.isOrbitControls && this.followPlayer && this.renderManager.camera.position.distanceTo(this.controls.orbit.target) < CLOSE_CAMERA_DISTANCE;
+    }
+
+    public setCameraAssist(speed: number): void { this.cameraAssist = speed; }
+
+    public showTarget(actor: Object3D): void { this.cameraGoal = this.cameraAssist ? { actor, until: performance.now() + CAMERA_GOAL_TIME } : null; }
+
+    protected turnCameraToTarget(deltaTime: number): void { // Both thumbs are busy in a fight: bring the target into the view.
+        if (!this.cameraGoal) return;
+
+        const { actor, until } = this.cameraGoal, player = this.renderManager.player as unknown as Object3D;
+
+        if (!this.cameraAssist || !player || !actor.parent || performance.now() > until || !this.isOrbitControls || this.isCameraLocked) {
+            this.cameraGoal = null;
+            return;
+        }
+
+        player.getWorldPosition(tmpHeroPosition);
+        actor.getWorldPosition(tmpTargetPosition).sub(tmpHeroPosition);
+        this.renderManager.camera.getWorldDirection(dirForward);
+
+        const angle = Math.atan2(dirForward.x * tmpTargetPosition.y - dirForward.y * tmpTargetPosition.x, dirForward.x * tmpTargetPosition.x + dirForward.y * tmpTargetPosition.y);
+
+        if (Math.abs(angle) > CAMERA_GOAL_ANGLE) this.controls.orbit.rotate(Math.sign(angle) * CAMERA_GOAL_SPEED * Math.min(deltaTime, 100) / 1000, 0);
+    }
+
+    protected turnCameraToJoystick(deltaTime: number): void { // The thumb steers sideways, so the camera slowly comes round behind the hero.
+        const yaw = this.manGame.getComponent("asset").playerController.joystickYaw;
+
+        if (yaw === null || !this.cameraAssist || !this.isOrbitControls || !this.followPlayer || this.isCameraLocked) return;
+
+        const angle = yaw * Math.PI / 32768;
+
+        if (Math.abs(angle) < CAMERA_ASSIST_LIMIT) this.controls.orbit.rotate(Math.sin(angle) * this.cameraAssist * Math.min(deltaTime, 100) / 1000, 0);
+    }
+
+    public setJoystick(yaw: number): void {
+        const controller = this.manGame.getComponent("asset").playerController;
+
+        if (!controller || controller.joystickYaw === null && yaw === null) return;
+
+        controller.joystickYaw = yaw;
+        if (yaw === null && this.manGame.getComponent("network").isInWorld()) this.applyKeyboardDirection(KeyboardMoveDirection_T.Forward, EInputAction_T.IST_Release, 1);
+    }
+
+    protected updateJoystick(): void { // The held W key, repeated when the thumb or the camera turns.
+        const controller = this.manGame.getComponent("asset").playerController, properties = controller.scriptProperties, now = performance.now();
+
+        if (controller.joystickYaw === null || now - this.lastJoystickTime < JOYSTICK_INTERVAL_MS) return;
+
+        const yaw = (properties.get("Rotation") as Vector3Arr)[1] + controller.joystickYaw, turn = (yaw - (properties.get("KeyboardMovingDir") as number)) << 16 >> 16;
+
+        if (properties.get("bDesiredKeyboardMoving") && Math.abs(turn) < JOYSTICK_MIN_TURN) return;
+
+        this.lastJoystickTime = now;
+        this.applyKeyboardDirection(KeyboardMoveDirection_T.Forward, EInputAction_T.IST_Press);
+    }
+
+    public findTouchTarget(clientX: number, clientY: number): [number, number] { // The closest creature or drop under a fingertip.
+        const network = this.manGame.getComponent("network"), canvas = this.renderManager.renderer.domElement, bounds = canvas.getBoundingClientRect();
+
+        if (!network.isInWorld() || !this.followPlayer) return [clientX, clientY];
+
+        for (const radius of TOUCH_PICK_RADII)
+            for (let i = 0, count = radius ? 8 : 1; i < count; i++) {
+                const x = clientX + radius * Math.cos(i * Math.PI / 4), y = clientY + radius * Math.sin(i * Math.PI / 4);
+
+                tmpScreenPosition.set((x - bounds.left) / bounds.width * 2 - 1, 1 - (y - bounds.top) / bounds.height * 2);
+                this.raycaster.setFromCamera(tmpScreenPosition, this.renderManager.camera);
+
+                const hit = this.traceMouse(network.ui.isCorpseSelect());
+
+                if (network.getPickup(this.raycaster, hit ? hit.distance : this.mousePickDistance)) return [x, y];
+                if (hit && hit.actor !== this.renderManager.player as ICollidable && network.getActorObjectId(hit.actor)) return [x, y];
+            }
+
+        return [clientX, clientY];
+    }
+
     public isRenderingWide() { return this.specialView.isWide(); }
     public isNameHidden() { return this.specialView.isNameHidden(); }
 
@@ -896,6 +991,10 @@ export class InputManager implements IEngineComponent<GameManager> {
                 this.readInput(-1);
                 controller.processState(actorDelta);
                 controller.updateTimers(actorDelta);
+
+                this.updateJoystick();
+                this.turnCameraToJoystick(deltaTime);
+                this.turnCameraToTarget(deltaTime);
 
                 const game = network.getGameClient(),
                     destination = controller.tickKeyboardMoving(Math.fround(deltaTime / 1000), !game.isPlayingReplay());

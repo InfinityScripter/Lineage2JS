@@ -232,6 +232,7 @@ export class NCMapWnd {
             layer.getManager().playButtonSound(true);
             center();
         });
+        this.viewport.classList.add("ndom-drag");
         this.viewport.addEventListener("mousedown", event => {
             if (event.button !== 0) return;
 

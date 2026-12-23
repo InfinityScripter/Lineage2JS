@@ -8,6 +8,7 @@ import { SKIN_SLOTS } from "./skin-textures";
 import SysString_T from "./sys-string";
 import NCItemSearch from "./nc-item-search";
 import NWindowStyle from "./nwindow-style";
+import { isFingerAway, isHovered } from "../touch/touch-mode";
 
 const TEX_BACK = "L2UI_CH3.InventoryWnd.Inventory_Back";
 const TEX_TAB = "L2UI_CH3.InventoryWnd.Inventory_tab2";
@@ -76,7 +77,7 @@ export enum InventoryEquipmentSlot_T {
 export type InventoryEntry_T = { objectId: number, itemId: number, name: string, icon: string, count: number, enchant: number, itemClass: number, bodyPart: number, slot: number, isQuest: boolean, isMoney: boolean, info: ItemInfo_T, customType1?: number, customType2?: number, maxCount?: number };
 type ItemLine_T = { label: string, value: string, color?: number };
 type ItemTooltip_T = { item: InventoryEntry_T, isDetailed: boolean, context: ItemTooltipContext_T, price: number, flags: ItemTooltipFlags_T, width: number, height: number };
-type InventoryInput_T = { pressed: number, hovered: number, selected: number, isArmed: boolean, isDoubleClick: boolean, isReleaseBlocked: boolean };
+type InventoryInput_T = { pressed: number, hovered: number, selected: number, isArmed: boolean, isReleaseBlocked: boolean };
 
 export enum ItemTooltipContext_T { None = 0, HideEnchant = 0x1, HideCount = 0x2, Price = 0x4, UnitPrice = 0x8, ManufacturingCost = 0x20, Materials = 0x40, PurchaseLimit = 0x800 }
 export enum ItemTooltipFlags_T { WeightOnly = 0x1, Details = 0x2 }
@@ -142,7 +143,7 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
     protected tooltipInfo: ItemTooltip_T = null;
     protected readonly selection = new Map<HTMLElement, number>();
     protected readonly frames = new Map<number, HTMLDivElement[]>();
-    protected readonly arrInput: InventoryInput_T[] = Array.from({ length: 3 }, () => ({ pressed: -1, hovered: -1, selected: -1, isArmed: false, isDoubleClick: false, isReleaseBlocked: false }));
+    protected readonly arrInput: InventoryInput_T[] = Array.from({ length: 3 }, () => ({ pressed: -1, hovered: -1, selected: -1, isArmed: false, isReleaseBlocked: false }));
     protected heldSource = -1;
     protected cursorSource = -1;
     protected readonly search: NCItemSearch;
@@ -667,7 +668,7 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
         this.layer.place(this.adena, 199 - this.layer.measureText(text), 356);
 
         if (preserveTooltip && !this.tooltip.hidden)
-            this.arrInput.forEach((_input, source) => { if (this.getInputPane(source).matches(":hover")) this.showInputTooltip(source); });
+            this.arrInput.forEach((_input, source) => { if (isHovered(this.getInputPane(source))) this.showInputTooltip(source); });
     }
 
     protected addItem(parent: HTMLElement, x: number, y: number, item: InventoryEntry_T, icon = item.icon, isSecondary = false) {
@@ -773,7 +774,6 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
             return;
         }
         if (event.detail === 2) {
-            input.isDoubleClick = true;
             if (source < 2) input.isArmed = false;
             if (item && this.onUse) this.onUse(item, false);
             this.select(parent, 0);
@@ -803,8 +803,7 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
 
             this.select(parent, item.objectId);
         }
-        if (input.isDoubleClick) input.isDoubleClick = false;
-        else {
+        if (event.detail < 3) { // only the third click of a row is idle, a new press can start a drag
             input.isArmed = true;
             this.layer.getManager().playPickupSound();
         }
@@ -830,7 +829,7 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
     protected showInputTooltip(source: number) {
         const pane = this.getInputPane(source), item = this.getInputItem(source, this.getScrolledIndex(source, this.arrInput[source].hovered));
 
-        if (this.element.hidden || pane.hidden || !pane.matches(":hover") || !item) { this.hideTooltip(); return; }
+        if (this.element.hidden || pane.hidden || !isHovered(pane) || !item) { this.hideTooltip(); return; }
 
         const button = this.getInputParent(source).querySelector(`[data-object-id="${item.objectId}"]`) as HTMLElement;
 
@@ -1101,6 +1100,7 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
     public hideTooltip() { this.tooltip.hidden = true; }
 
     public showTooltip(item: InventoryEntry_T, button: HTMLElement, isDetailed = this.selection.get(button.parentElement) === item.objectId, context = ItemTooltipContext_T.None, price = 0, flags = ItemTooltipFlags_T.Details) { // NCItemWnd 0x10020370: simple box 0x10032860, detailed box 0x10032560 once the item is selected.
+        if (isFingerAway(button)) return;
         const tooltip = this.tooltipInfo;
 
         if (!this.tooltip.hidden && tooltip && tooltip.isDetailed === isDetailed && tooltip.context === context && tooltip.price === price && tooltip.flags === flags) {

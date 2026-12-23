@@ -3,6 +3,7 @@ import CHtmlMultiEdit from "./c-html-multi-edit";
 import { FontType_T } from "./nwindow-canvas";
 import { SKIN_SLOTS } from "./skin-textures";
 import NWindowStyle from "./nwindow-style";
+import { isHovered } from "../touch/touch-mode";
 
 const TEXT_COLOR = NWindowStyle.DEFAULT_COLOR;
 const LINK_COLOR = NWindowStyle.HTML_LINK_COLOR;
@@ -543,7 +544,7 @@ export class NCHtmlViewer { // NCHtmlViewer (vtable 0x101a8a18) on NCScrollWnd: 
             this.scrollBy(direction * this.getLineStep());
 
             const timer = window.setInterval(() => {
-                if (button.matches(":hover")) this.scrollBy(direction * this.getLineStep());
+                if (isHovered(button)) this.scrollBy(direction * this.getLineStep());
             }, REPEAT_PERIOD);
             const stop = () => {
                 window.clearInterval(timer);
@@ -947,6 +948,7 @@ export class NCHtmlViewer { // NCHtmlViewer (vtable 0x101a8a18) on NCScrollWnd: 
                     if (link && link.target !== null) {
                         const target = link.target;
 
+                        word.classList.add("ndom-link");
                         word.addEventListener("click", () => {
                             this.layer.getManager().playButtonSound(true);
                             if (link.isUnderlined) { if (this.onFile) this.onFile(target); }

@@ -1,3 +1,4 @@
+import { isTouchMode, setTouchMode } from "../touch/touch-mode";
 import { PartyLootType_T } from "../network/game-packets";
 import { type default as NDomLayer, NDOM_SCROLL_TEXTURES, type NDomButton_T, type NDomCheckBox_T, type NDomScrollPane_T } from "./ndom";
 import NCFrameCtrl from "./nc-frame-ctrl";
@@ -388,6 +389,7 @@ export class NCOptionWnd {
         this.titleStatusHp = layer.checkbox(game, 84, 378, 40, 12, "HP");
         this.titleStatusMp = layer.checkbox(game, 132, 378, 40, 12, "MP");
         this.invertMouseWheel = layer.checkbox(this.controls, 25, 0, 150, 12, "Invert mouse scroll");
+        const touchControls = layer.checkbox(this.controls, 25, 0, 230, 12, "Touch controls (after page reload)", setTouchMode, isTouchMode());
         [this.enhancedAudio, ...this.nameChecks, this.autoTrackingPawn, this.useColorCursor, this.arrowMode, this.showZoneTitle, this.enterChatting, this.oldChatting, this.transparencyMode, this.systemMsgWnd, this.systemMsgWndDamage, this.systemMsgWndExpendableItem, this.titleStatus, this.titleStatusCp, this.titleStatusHp, this.titleStatusMp, this.invertMouseWheel].forEach(checkbox => {
             checkbox.tabIndex = 0;
             checkbox.addEventListener("keydown", event => {
@@ -505,7 +507,7 @@ export class NCOptionWnd {
         this.bindingStatus = layer.text(null, "F1–F12 are reserved for shortcuts.");
         this.bindingStatus.classList.add("ndom-binding-status");
         this.bindingStatus.setAttribute("role", "status");
-        layoutSections(this.controls, [[[this.invertMouseWheel], ...modifierRows], [[bindingHelp], [headings], [bindings], [resetBindings], [this.bindingStatus]]]);
+        layoutSections(this.controls, [[[this.invertMouseWheel], [touchControls], ...modifierRows], [[bindingHelp], [headings], [bindings], [resetBindings], [this.bindingStatus]]]);
         resetBindings.parentElement.style.justifyContent = "center";
         this.updateKeyBindings();
         this.updateGMControls();

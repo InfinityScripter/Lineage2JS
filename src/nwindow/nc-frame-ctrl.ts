@@ -9,6 +9,8 @@ export class NCFrameCtrl {
     public static createDOM(layer: NDomLayer, element: HTMLDivElement, width: number, title: string, hasMinimize: boolean = false, onClose: () => void = null, onBeforeClose: () => void = null, onMinimize: () => void = null, hasClose = true) {
         const frame = layer.createWindow(0, 0, width, 20, element);
 
+        frame.classList.add("ndom-drag");
+
         element.setAttribute("role", "dialog");
         element.setAttribute("aria-label", title);
         layer.tile(frame, 0, 0, 16, 20, 0, 0, 16, 20, SKIN_SLOTS.frameLeft);

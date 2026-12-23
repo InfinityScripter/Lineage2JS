@@ -23,6 +23,7 @@ const tmpColorByte = new ColorByte().set(127, 127, 127);
 export class Radar { // Engine.dll UCanvas::DrawRadarBack 0x7FDFF0, DrawRadarTarget 0x7EFAF0, DrawRadarEtc 0x7EEFE0: hidden L2Radar actors with LineageDecos meshes in a 128x96 viewport.
     public isVisible = false;
     public uiScale = 1;
+    public insetX = 0;
     public getState: () => RadarState_T = null;
     protected readonly scene = new Scene();
     protected readonly camera = new PerspectiveCamera();
@@ -65,7 +66,7 @@ export class Radar { // Engine.dll UCanvas::DrawRadarBack 0x7FDFF0, DrawRadarTar
         this.camera.far = 1024;
         this.camera.updateProjectionMatrix();
 
-        this.setRect(renderer, width - w, height - h, w, h, width, true);
+        this.setRect(renderer, width - w - this.insetX, height - h, w, h, width, true);
 
         renderer.state.buffers.depth.setReversed(this.camera.reversedDepth);
         renderer.state.buffers.depth.setClear(1);

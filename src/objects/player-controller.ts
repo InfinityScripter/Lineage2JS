@@ -7,7 +7,7 @@ import { EPhysics_T } from "@l2js/engine/contracts/actor";
 import UNativeRegistry from "../ue-script/native-registry";
 import type PawnMovementComponent from "../physics/components/pawn-movement-component";
 import { GameObject, COMPONENT_EVENT_NOT_HANDLED } from "../game/components";
-import { ScriptComponent } from "../game/script-component";
+import { reportMissingNative, ScriptComponent } from "../game/script-component";
 import ActorOwnershipComponent, { setActorOwner, type OwnedActor_T } from "./components/actor-ownership-component";
 import { setScriptObjectProperty } from "./actor-properties";
 import { findScriptPropertyKey, getScriptPropertyName } from "../ue-script/script-properties";
@@ -53,6 +53,7 @@ export class PlayerController extends GameObject implements ScriptHost_T {
     public readonly scriptClassId: string;
     public readonly scriptProperties = new Map<string, ScriptValue_T>();
     public isEnterChatting = false;
+    public joystickYaw: number = null; // touch joystick, relative to the camera like the W/S keys
     protected readonly scriptVM: UnScriptVM;
 
     public constructor(library: DecodeLibrary, vm: UnScriptVM = new UnScriptVM(library)) {
@@ -228,7 +229,7 @@ export class PlayerController extends GameObject implements ScriptHost_T {
             return [f(origin[0] + velocity[0] * distance), f(origin[1] + f(velocity[1] * distance)), f(origin[2] + f(velocity[2] * distance))];
         }
 
-        const relativeYaw = getKeyboardMovingYaw(flags);
+        const relativeYaw = this.joystickYaw ?? getKeyboardMovingYaw(flags);
         let yaw = rotation[1], distance: number;
 
         if (relativeYaw === null) {
@@ -391,7 +392,7 @@ export class PlayerController extends GameObject implements ScriptHost_T {
 
                 if (result !== COMPONENT_EVENT_NOT_HANDLED) return result;
 
-                throw new Error(`UnrealScript native '${call.name}' (${call.index}) is not implemented for '${this.scriptClassId}'.`);
+                return reportMissingNative(call);
             }
         }
     }

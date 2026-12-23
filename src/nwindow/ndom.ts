@@ -301,6 +301,7 @@ export class NDomLayer {
     public bindResizeCursor(element: HTMLElement, index: number, fallback: "ns-resize" | "ew-resize", onStart: (event: MouseEvent) => (move: MouseEvent) => void) {
         const manager = this.manager, cursor = manager.getCursor(index, fallback);
 
+        element.classList.add("ndom-drag");
         element.style.cursor = cursor;
         element.style.setProperty("--nwindow-native-cursor", fallback);
         element.addEventListener("mousedown", event => {
@@ -844,6 +845,7 @@ export class NDomLayer {
         pushButton(downButton, 1);
         this.tile(thumb, 0, 0, 15, 8, 0, 0, 15, 8, SKIN_SLOTS.scrollThumbTop);
         thumb.tabIndex = -1;
+        thumb.classList.add("ndom-drag");
         thumb.addEventListener("mousedown", event => {
             if (event.button !== 0 && event.button !== 2) return;
 

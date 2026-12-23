@@ -78,6 +78,7 @@ import type { IAnimationViewShakeNotifyDecodeInfo, IAnimationScreenFadeNotifyDec
 import HudComponent from "./components/hud-component";
 import QuestArrowComponent from "./components/quest-arrow-component";
 import ViewportWindow from "./viewport-window";
+import { isTouchMode } from "../touch/touch-mode";
 import type PawnFishingComponent from "../objects/components/pawn-fishing-component";
 
 export type HTMLViewportElement_T = HTMLDivElement;
@@ -107,6 +108,7 @@ const tmpColorByte = new ColorByte();
 const tmpHardwareSun = { color: new Color(), attenuation: new Vector2(), cone: 0 };
 
 const DEFAULT_FAR = 65536; // Core.dll FAR_CLIPPING_PLANE 0x101cff8c.
+const MAX_TOUCH_PIXEL_RATIO = 2; // a phone screen has 3 and four times fewer pixels to spare
 const SECTOR_FADE_MS = 1000;
 const DEFAULT_CLEAR_COLOR = 0x0c0c0c;
 const DEFAULT_HORIZONTAL_FOV = 60; // Matches user.ini DefaultFOV/DesiredFOV (was 90 from l2.ini)
@@ -871,7 +873,7 @@ export class RenderManager implements IEngineComponent<GameManager> {
     }
 
     public setSize(width: number, height: number, updateStyle?: boolean) {
-        this.pixelRatio = global.devicePixelRatio;
+        this.pixelRatio = Math.min(global.devicePixelRatio, isTouchMode() ? MAX_TOUCH_PIXEL_RATIO : Infinity);
 
         this.renderer.setPixelRatio(this.pixelRatio);
         this.renderer.setSize(width, height, updateStyle);
@@ -1446,7 +1448,7 @@ export class RenderManager implements IEngineComponent<GameManager> {
 
     protected updatePawnVisibility(frustum = this.frustum, origin = this.getViewTarget().getWorldPosition(tmpPawnViewOrigin)): void {
         const network = this.manGame.getComponent("network");
-        this.crowd.updatePawnVisibility(this.player, frustum, origin, this.frustumCullingEnabled, network.isInWorld(), network.isObserving());
+        this.crowd.updatePawnVisibility(this.player, frustum, origin, this.frustumCullingEnabled, network.isInWorld(), network.isObserving() || this.manGame.getComponent("input").isCameraInsidePlayer());
     }
 
     // USkeletalMeshInstance::Render, UnSkeletalMesh.cpp line 4908: zone ambient plus hardware lights.
