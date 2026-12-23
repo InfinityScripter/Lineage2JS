@@ -25,6 +25,8 @@ const GAME_TIME_SCALE = 1 / 6; // GameTimeController: one in-game day lasts four
 
 type TimeCheck_T = { challenge: number, count: number };
 
+const ACCOUNT_IN_USE_RETRIES = 3;
+
 export class NetworkSession {
     public login: LoginClient = null;
     public lobby: L2Lobby = null;
@@ -95,20 +97,31 @@ export class NetworkSession {
 
         this.loginAccount = account;
         this.loginPassword = password;
-        const login = this.login = new LoginClient();
         this.account = account.toLowerCase();
         this.network.ui.setLoginBusy(true);
 
-        try {
-            const servers = await login.login(this.loginUrl, account, password);
+        for (let retries = ACCOUNT_IN_USE_RETRIES; ; retries--) {
+            const login = this.login = new LoginClient();
 
-            if (this.login !== login) return;
-            this.network.ui.showServers(servers, login.lastServerId);
-            void login.pingServers((serverId, ping) => this.network.ui.setServerPing(serverId, ping));
-        } catch (e) {
-            if (this.login !== login) return;
-            this.network.ui.showLogin();
-            this.network.ui.showMessage(this.getLoginErrorMessage(e));
+            try {
+                const servers = await login.login(this.loginUrl, account, password);
+
+                if (this.login !== login) return;
+                this.network.ui.showServers(servers, login.lastServerId);
+                void login.pingServers((serverId, ping) => this.network.ui.setServerPing(serverId, ping));
+                return;
+            } catch (e) {
+                if (this.login !== login) return;
+                if (retries > 0 && (e as { systemMessageIds?: number[] }).systemMessageIds?.includes(SystemMessage_T.AccountInUse)) { // after a page reload the server first drops the old connection
+                    login.close();
+                    await new Promise(resolve => setTimeout(resolve, 2000));
+                    if (this.login !== login) return;
+                    continue;
+                }
+                this.network.ui.showLogin();
+                this.network.ui.showMessage(this.getLoginErrorMessage(e));
+                return;
+            }
         }
     }
 

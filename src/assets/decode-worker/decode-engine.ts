@@ -436,8 +436,8 @@ function resolveCharacterPartPaths(row: Record<string, any>, headParts: Characte
     ];
 }
 
-// Interlude has the textures of NWindow.u in Default.utx.
-function getUITextureSource(path: string): string { return path.replace(/^nwindow\.(icon\.)?/i, "Default.Icon."); }
+// Interlude has the textures of NWindow.u in Default.utx. Server pages name buttons without a package ("bigbutton"), the game finds them among the loaded ones.
+function getUITextureSource(path: string): string { return path.includes(".") ? path.replace(/^nwindow\.(icon\.)?/i, "Default.Icon.") : `L2UI_CH3.Button.${path}`; }
 
 function decodeTextureRGBA(info: ITextureDecodeInfo, useIntrinsicAlpha = true): { width: number, height: number, buffer: ArrayBuffer } {
     let width = info.width, height = info.height, buffer: ArrayBuffer;
@@ -2122,15 +2122,24 @@ export class DecodeEngine {
 
         library.loadMipmaps = false;
 
+        const missingPackages = new Set<string>(); // a server page may ask for a file that this client does not have
         const packages = new Set(paths.map(request => getUITextureSource(request.replace(/^\?/, "")).split(".")[0].toLowerCase()));
 
-        await Promise.all([...packages].map(name => this.usingDecodePackage(this.assetLoader.getPackage(name, "Texture"))));
+        await Promise.all([...packages].map(async name => {
+            try { await this.usingDecodePackage(this.assetLoader.getPackage(name, "Texture")); }
+            catch (error) {
+                if (paths.some(request => !request.startsWith("?") && getUITextureSource(request).split(".")[0].toLowerCase() === name)) throw error;
+
+                missingPackages.add(name);
+            }
+        }));
 
         for (const request of paths) { // NCButton's implicit '%s_over' is optional.
             const isOptional = request.startsWith("?");
             const path = isOptional ? request.slice(1) : request;
             const parts = getUITextureSource(path).split(".");
 
+            if (isOptional && (parts.length > 3 || missingPackages.has(parts[0].toLowerCase()))) continue;
             if (parts.length < 2 || parts.length > 3) throw new Error(`UI texture path '${path}' is not Package[.Group].Name.`);
 
             const pkg = await this.usingDecodePackage(this.assetLoader.getPackage(parts[0], "Texture"));

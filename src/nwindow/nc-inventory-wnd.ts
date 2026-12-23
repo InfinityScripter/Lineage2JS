@@ -8,7 +8,7 @@ import { SKIN_SLOTS } from "./skin-textures";
 import SysString_T from "./sys-string";
 import NCItemSearch from "./nc-item-search";
 import NWindowStyle from "./nwindow-style";
-import { isFingerAway, isHovered } from "../touch/touch-mode";
+import { hasTouchLayout, isFingerAway, isHovered } from "../touch/touch-mode";
 
 const TEX_BACK = "L2UI_CH3.InventoryWnd.Inventory_Back";
 const TEX_TAB = "L2UI_CH3.InventoryWnd.Inventory_tab2";
@@ -1101,6 +1101,8 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
 
     public showTooltip(item: InventoryEntry_T, button: HTMLElement, isDetailed = this.selection.get(button.parentElement) === item.objectId, context = ItemTooltipContext_T.None, price = 0, flags = ItemTooltipFlags_T.Details) { // NCItemWnd 0x10020370: simple box 0x10032860, detailed box 0x10032560 once the item is selected.
         if (isFingerAway(button)) return;
+        if (hasTouchLayout()) isDetailed = true; // a held finger already asks for everything, there is no hover step before it
+
         const tooltip = this.tooltipInfo;
 
         if (!this.tooltip.hidden && tooltip && tooltip.isDetailed === isDetailed && tooltip.context === context && tooltip.price === price && tooltip.flags === flags) {

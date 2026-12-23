@@ -10,7 +10,7 @@ export function isTouchMode(): boolean { // The phone layout: chosen by the play
     return requested === null ? navigator.maxTouchPoints > 0 && matchMedia("(pointer: coarse)").matches : requested === "1";
 }
 
-const hasTouchLayout = () => document.documentElement.classList.contains("touch-mode");
+export const hasTouchLayout = () => document.documentElement.classList.contains("touch-mode");
 
 export function setHeldElement(element: Element) { heldElement = element; }
 export function isHovered(element: Element): boolean { return hasTouchLayout() ? !!heldElement && element.contains(heldElement) : element.matches(":hover"); } // browsers give a finger no :hover

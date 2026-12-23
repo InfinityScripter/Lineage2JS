@@ -1307,6 +1307,18 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                         packet.d();
                         if (packet.getRemaining()) throw new Error("Invalid ExPCCafePointInfo payload.");
                         break; // NWindow 0x10065670 -> RequestServerList on the closed login connection.
+                    case GamePackets.GameServerExPacket_T.ExSetCompassZoneCode: packet.d(); break; // shortcut: read only, the compass does not show the kind of zone yet
+                    case GamePackets.GameServerExPacket_T.ExShowScreenMessage: this.ui.showScreenMessage(GamePackets.readScreenMessage(packet)); break;
+                    case GamePackets.GameServerExPacket_T.ExRedSky: packet.d(); break; // shortcut: read only, the sky keeps its colour
+                    case GamePackets.GameServerExPacket_T.ExUseSharedGroupItem: { // potions and other items with a common reuse time, seconds
+                        const itemId = packet.d();
+
+                        packet.d();
+                        const remaining = packet.d();
+
+                        this.ui.setSkillCoolTime(-itemId, Math.max(packet.d(), remaining), remaining);
+                        break;
+                    }
                 }
                 break;
             case GamePackets.GameServerPacket_T.ClientSetTime: {

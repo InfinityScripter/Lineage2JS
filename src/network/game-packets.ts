@@ -336,6 +336,10 @@ export enum GameServerExPacket_T {
     ExEventMatchManage = 0x2f,
     ExMultiPartyCommandChannelInfo = 0x30,
     ExPCCafePointInfo = 0x31,
+    ExSetCompassZoneCode = 0x32,
+    ExShowScreenMessage = 0x38,
+    ExRedSky = 0x40,
+    ExUseSharedGroupItem = 0x49,
     ExPluginEvent = 0x7f01
 }
 export enum GameClientExPacket_T {
@@ -2075,6 +2079,25 @@ export function readEnchantSkillInfo(packet: PacketReader): EnchantSkillInfo_T {
     if (id <= 0 || level <= 0 || packet.getRemaining()) throw new Error(`Invalid ExEnchantSkillInfo for skill ${id}.`);
 
     return { id, level, spCost, expCost, rate, requirements };
+}
+
+export function readScreenMessage(packet: PacketReader) { // Interlude: the text itself, or a system message with its parameters.
+    packet.d();
+    const messageId = packet.d(), position = Math.min(8, Math.max(1, packet.d()));
+
+    packet.d();
+    const isSmall = packet.d() === 1;
+
+    packet.d();
+    packet.d();
+    packet.d();
+    const seconds = packet.d() / 1000, hasFade = packet.d() !== 0;
+
+    const texts: string[] = [];
+
+    while (packet.getRemaining() >= 2) texts.push(packet.S());
+
+    return { messageId, position, isSmall, seconds, hasFade, texts };
 }
 
 export function readHeroList(packet: PacketReader): HeroEntry_T[] {
