@@ -10,7 +10,7 @@ import { convertDDSTextureInfo } from "@l2js/engine/dds/dxt-decode";
 import { startLoadingStep } from "../../loading-profile";
 import DecodeLibraryBuilder from "@l2js/engine/decode-library-builder";
 import { hydrateLibraryFile, hydrateLibraryFileSync, type SeekableLibrary_T, type LibraryChunkRef_T } from "./library-serializer";
-import { loadCachedPackage, getCachedPackageFile, storeCachedPackage, isCacheEnabled } from "./cache-storage";
+import { loadCachedPackage, getCachedPackageFile, storeCachedPackage, isCacheEnabled, isCacheWritable } from "./cache-storage";
 
 type PackageEntry_T = { result: any, dependencies: string[], assets: Record<string, Record<string, any>> };
 type PackageData_T = { path: string, identity: string, complete: boolean, unsupported?: Record<string, number>, resolver?: any, sourcePixels?: { data: Uint8Array, paletteRed: Uint8Array }[], entries: Record<string, PackageEntry_T> };
@@ -81,7 +81,7 @@ export class PackageCache {
     }
 
     public async build(packages: APackage[], lockedPath: string = null): Promise<void> {
-        if (!isCacheEnabled(this.settings) || this.settings._packageCache === false) return;
+        if (!isCacheWritable(this.settings) || this.settings._packageCache === false) return;
         packages = packages.filter(pkg => /\.(usx|utx|uax)$/i.test(pkg.path) && !!pkg.exportGroups && Object.keys(pkg.exportGroups).some(kind => kind === "StaticMesh" || kind === "Sound" || materialTypes.has(kind)));
         if (packages.every(pkg => !this.packages.has(pkg.path) || this.packages.get(pkg.path).complete)) return;
         for (const pkg of packages) {
@@ -283,7 +283,7 @@ export class PackageCache {
 
     public async externalize(library: DecodeLibrary): Promise<any> {
         const claimed = this.claimed.get(library);
-        if (!claimed) return library;
+        if (!claimed || !isCacheWritable(this.settings)) return library;
         const stored: any = { ...library };
         for (const name of assetKeys) stored[name] = name === "soundBlobCache" ? new Map(library.soundBlobCache) : { ...(library as any)[name] };
         for (const [id, entryKey] of claimed) {
@@ -340,7 +340,7 @@ export class PackageCache {
             if (!stored?.library.complete || stored.library.identity !== data.identity || !stored.library.resolver) throw new Error(`Package '${path}' was not durably published.`);
             validatePackageResolver(stored.library);
             this.published.set(path, stored);
-            if (await canReleasePackageSource(stored.library)) queueConvertedAssetRelease(path, this.settings, data.identity);
+            if (await canReleasePackageSource(stored.library, this.settings)) queueConvertedAssetRelease(path, this.settings, data.identity);
         }
         this.dirty.clear();
     }

@@ -1,3 +1,5 @@
+import { SharedFile } from "./shared-cache";
+
 const MAGIC = 0x4c324443; // "L2DC"
 const FORMAT_VERSION = 0;
 const HEADER_SIZE = 13;
@@ -5,6 +7,7 @@ const CHUNK_ENTRY_SIZE = 12;
 const ARRAY_BUFFER_KIND = 0xff;
 const CHUNK_ALIGNMENT = 8;
 const RANGE_GAP = 4096;
+const SHARED_RANGE_GAP = 65536; // a request costs more than these bytes
 const RANGE_SIZE = 16 * 1024 * 1024;
 const DECODE_FRAME_MS = 2;
 const DECODE_STEP_BATCH = 64;
@@ -680,6 +683,7 @@ export async function deserializeLibraryAsync(buffer: ArrayBuffer, copyChunks: b
 }
 
 function readBlob(blob: Blob): ArrayBuffer | Promise<ArrayBuffer> {
+    if (blob instanceof SharedFile) return blob.arrayBuffer();
     return fileReader ? fileReader.readAsArrayBuffer(blob) : blob.arrayBuffer();
 }
 
@@ -753,13 +757,14 @@ function buildChunkRanges(seekable: SeekableLibrary_T, refs: LibraryChunkRef_T[]
     refs.sort((a, b) => seekable.entries[a.index].offset - seekable.entries[b.index].offset);
 
     const ranges: LibraryChunkRange_T[] = [];
+    const gap = seekable.file instanceof SharedFile ? SHARED_RANGE_GAP : RANGE_GAP;
 
     for (const ref of refs) {
         const entry = seekable.entries[ref.index];
         const range = ranges[ranges.length - 1];
         const end = entry.offset + entry.length;
 
-        if (range && entry.offset - range.end <= RANGE_GAP && end - range.offset <= RANGE_SIZE) {
+        if (range && entry.offset - range.end <= gap && end - range.offset <= RANGE_SIZE) {
             range.end = Math.max(range.end, end);
             range.refs.push(ref);
         } else {
@@ -847,11 +852,16 @@ export async function hydrateLibraryFile(seekable: SeekableLibrary_T, root: any 
     const containers: object[] = [];
     const refs = collectChunkRefs(root, seekable.values, containers);
     const ranges = buildChunkRanges(seekable, refs);
+    let next = 0;
 
-    for (const range of ranges) {
-        const buffer = await readBlob(seekable.file.slice(range.offset, range.end));
-        hydrateLibraryRange(seekable, range, buffer);
+    async function readRanges(): Promise<void> {
+        while (next < ranges.length) {
+            const range = ranges[next++];
+            hydrateLibraryRange(seekable, range, await readBlob(seekable.file.slice(range.offset, range.end)));
+        }
     }
+
+    await Promise.all(Array.from({ length: seekable.file instanceof SharedFile ? 6 : 1 }, readRanges));
 
     return replaceChunkRefs(root, seekable.values, containers);
 }
@@ -862,7 +872,8 @@ export function hydrateLibraryFileSync(seekable: SeekableLibrary_T, root: any = 
     const refs = collectChunkRefs(root, seekable.values, containers);
     const ranges = buildChunkRanges(seekable, refs);
     for (const range of ranges) {
-        const buffer = fileReader.readAsArrayBuffer(seekable.file.slice(range.offset, range.end));
+        const blob = seekable.file.slice(range.offset, range.end);
+        const buffer = blob instanceof SharedFile ? blob.readSync() : fileReader.readAsArrayBuffer(blob);
         hydrateLibraryRange(seekable, range, buffer);
     }
     return replaceChunkRefs(root, seekable.values, containers);

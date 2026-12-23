@@ -219,7 +219,7 @@ export class UPackage extends APackage {
 
     protected async decodePackage(): Promise<this> {
         const settings = (this.loader as any).packageCacheSettings;
-        if (!this.rawOnly && settings && globalThis.isSecureContext && /\.(usx|utx|uax)$/i.test(this.path)) {
+        if (!this.rawOnly && settings && /\.(usx|utx|uax)$/i.test(this.path)) {
             const { restorePackageResolver } = await import("./package-resolver");
             const restored = await restorePackageResolver(this, settings);
             if (restored) {

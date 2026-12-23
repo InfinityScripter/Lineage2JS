@@ -1,8 +1,9 @@
 import type { ILazyAssetHandle, IReadyAssetHandle } from "@l2js/core";
-import fetchAsset, { getAssetFiles, getAssetFile, openAssetFile, openAssetReader, getRawAssetSourceId, isServedAsset } from "../asset-source";
+import fetchAsset, { getAssetFiles, getAssetFile, openAssetFile, openAssetReader, getRawAssetSourceId, getServedAssets, isServedAsset } from "../asset-source";
 import type { LoadSettings_T } from "@l2js/engine/contracts/config";
 import requestWebLock from "../web-lock";
 import { isFirefox } from "../../browser";
+import { openSharedFile, type SharedFile } from "../decode-worker/shared-cache";
 
 type FileSystemSyncAccessHandle_T = {
     read(buffer: BufferSource, options?: { at: number }): number;
@@ -56,7 +57,7 @@ async function releaseConvertedFiles(): Promise<void> {
         await requestWebLock(`asset-reader:${cachePath}`, async lock => {
             if (!lock) return;
             const cached = await loadCachedPackage(path, converted.settings);
-            if (!cached?.library.complete || cached.library.identity !== converted.identity || !await canReleasePackageSource(cached.library)) {
+            if (!cached?.library.complete || cached.library.identity !== converted.identity || !await canReleasePackageSource(cached.library, converted.settings)) {
                 convertedAssets.delete(path);
                 return;
             }
@@ -300,6 +301,23 @@ async function uncachedFetch(path: string): Promise<IReadyAssetHandle> {
     return new ReadAssetHandle(buffer);
 }
 
+function readsParts(): boolean { return !!getServedAssets().readParts && !getAssetFiles(); }
+
+class PartsReader implements FileSystemSyncAccessHandle_T {
+    protected readonly file: SharedFile;
+
+    public constructor(file: SharedFile) { this.file = file; }
+
+    public read(buffer: BufferSource, { at }: { at: number }): number {
+        const target = buffer as Uint8Array, bytes = new Uint8Array(this.file.slice(at, at + target.byteLength).readSync());
+        target.set(bytes);
+        return bytes.length;
+    }
+
+    public getSize(): number { return this.file.size; }
+    public close(): void { }
+}
+
 export async function fetchAssetHandle(path: string): Promise<ILazyAssetHandle> {
     if (isServedAsset(path)) return uncachedFetch(path) as unknown as ILazyAssetHandle;
 
@@ -307,7 +325,7 @@ export async function fetchAssetHandle(path: string): Promise<ILazyAssetHandle> 
 
     if (file) return new ReadFileHandle(file);
 
-    if (globalThis.isSecureContext && navigator.storage?.getDirectory && navigator.locks && (!getAssetFiles() || /\.int$/i.test(path)))
+    if (globalThis.isSecureContext && navigator.storage?.getDirectory && navigator.locks && !readsParts() && (!getAssetFiles() || /\.int$/i.test(path)))
         return fetchCached(path);
 
     return uncachedFetch(path) as unknown as ILazyAssetHandle;
@@ -321,6 +339,8 @@ export async function fetchPackageSource(path: string): Promise<FileAssetSource>
     const file = getAssetFile(path) || await openAssetFile(path);
 
     if (file) return new FileAssetSource(file);
+
+    if (readsParts()) return new FileAssetSource(new PartsReader(await openSharedFile(path.split("/").map(encodeURIComponent).join("/"))));
 
     if (globalThis.isSecureContext && navigator.storage?.getDirectory && navigator.locks)
         return (await fetchCached(path)).getSource();
@@ -354,9 +374,11 @@ class FileAssetSource {
     protected key: number = undefined;
     protected contentOffset = 0;
     protected release: () => void;
+    protected readonly windowSize: number;
 
     public constructor(file: FileSystemSyncAccessHandle_T | File, release: () => void = null) {
         this.file = file;
+        this.windowSize = file instanceof PartsReader ? 262144 : 65536; // a request costs more than a disk read
         this.release = release;
         this.size = file instanceof File ? file.size : file.getSize();
         if (file instanceof File) this.reader = new (globalThis as any).FileReaderSync();
@@ -371,13 +393,13 @@ class FileAssetSource {
         if (offset < 0 || length < 0 || offset + length > this.size) throw new Error(`Asset read outside file: ${offset}+${length}/${this.size}`);
 
         if (offset < this.offset || offset + length > this.offset + this.buffer.byteLength) {
-            const nextOffset = Math.floor(offset / 65536) * 65536;
+            const nextOffset = Math.floor(offset / this.windowSize) * this.windowSize;
             const cacheKey = `${this.cachePrefix}${nextOffset}`;
             const cached = cacheWindows.get(cacheKey);
 
             cacheWindows.delete(cacheKey);
 
-            if (this.buffer.byteLength && this.buffer.byteLength <= 65536) {
+            if (this.buffer.byteLength && this.buffer.byteLength <= this.windowSize) {
                 const previousKey = `${this.cachePrefix}${this.offset}`;
 
                 cacheWindows.delete(previousKey);
@@ -389,7 +411,7 @@ class FileAssetSource {
 
             if (cached && offset + length <= nextOffset + cached.byteLength) this.buffer = cached;
             else {
-                const size = Math.min(this.size - this.offset, Math.max(65536, offset - this.offset + length));
+                const size = Math.min(this.size - this.offset, Math.max(this.windowSize, offset - this.offset + length));
                 this.buffer = this.file instanceof File ? this.reader.readAsArrayBuffer(this.file.slice(this.offset, this.offset + size)) : new ArrayBuffer(size);
                 const bytes = new Uint8Array(this.buffer);
 
