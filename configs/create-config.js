@@ -183,6 +183,10 @@ function createModuleConfig({ name, resolve, entry: _entry, library, isWorker })
                 ]
             }
         }, {
+            test: /@l2js[\\/]core[\\/]src[\\/]unreal[\\/]un-package\.ts$/,
+            enforce: "pre",
+            loader: require.resolve("./drop-map-asserts.js")
+        }, {
             test: /\.(js|jsx|ts|tsx)$/,
             exclude: /(node_modules[\\/](?!@l2js)|submodules|three-wasm)/, // @l2js/core ships TypeScript sources
             use: [
