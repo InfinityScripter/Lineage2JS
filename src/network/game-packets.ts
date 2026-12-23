@@ -1147,7 +1147,7 @@ export function readPledgeCrestLarge(packet: PacketReader): PledgeCrestLarge_T {
     return { clanId, crestId, data: packet.b(size) };
 }
 
-export type StorageItem_T = { type1: number, objectId: number, itemId: number, count: number, type2: number, customType1: number, bodyPart: number, enchantLevel: number, customType2: number };
+export type StorageItem_T = { type1: number, objectId: number, itemId: number, count: number, type2: number, customType1: number, bodyPart: number, enchantLevel: number, customType2: number, augmentationId: number };
 export type WarehouseList_T = { type: WarehouseType_T, adena: number, items: StorageItem_T[] };
 export type PackageSendableList_T = { targetId: number, adena: number, items: StorageItem_T[] };
 export type PackageTarget_T = { objectId: number, name: string };
@@ -1188,11 +1188,11 @@ function readStorageItem(packet: PacketReader, isAugmentable: boolean): StorageI
     packet.h();
 
     const customType2 = packet.h(), replyId = packet.d();
+    const augmentationId = isAugmentable ? packet.d() | packet.d() << 16 : 0; // two halves here, one number in the inventory
 
-    if (isAugmentable) packet.skip(8);
     if (objectId <= 0 || itemId <= 0 || count <= 0 || replyId !== objectId) throw new Error(`Invalid storage item '${itemId}'.`);
 
-    return { type1, objectId, itemId, count, type2, customType1, bodyPart, enchantLevel, customType2 };
+    return { type1, objectId, itemId, count, type2, customType1, bodyPart, enchantLevel, customType2, augmentationId };
 }
 
 export function readWarehouseList(packet: PacketReader): WarehouseList_T {

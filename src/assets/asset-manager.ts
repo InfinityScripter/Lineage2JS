@@ -359,7 +359,8 @@ export class AssetManager implements IEngineComponent<GameManager> {
             for (let y = sy - ring; y <= sy + ring; y++) {
                 const isCenter = x === sx && y === sy;
 
-                if (!isCenter && (!this.hasSector(`${x}_${y}`) || sectorDistance(position, x, y) > renderDistance)) continue;
+                // the world opens without a neighbour that failed to decode, it is tried again later
+                if (!isCenter && (!this.hasSector(`${x}_${y}`) || this.failedSectors.has(`${x}_${y}`) || sectorDistance(position, x, y) > renderDistance)) continue;
 
                 progress.total++;
                 const sector = isCenter ? renderManager.getSector(position) : renderManager.getSectorByCoords(x, y);

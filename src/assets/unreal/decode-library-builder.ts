@@ -567,8 +567,9 @@ export class DecodeLibraryBuilder {
                     break;
                 }
                 case "TerrainInfo": {
-                    if (this.settings.loadTerrain !== false)
-                        this.pullTerrainInfo(actor.loadSelf() as ATerrainInfo);
+                    const terrain = actor.loadSelf() as ATerrainInfo;
+
+                    if (this.settings.loadTerrain !== false && terrain.terrainMap) this.pullTerrainInfo(terrain);
                     break;
                 }
                 case "NSun":

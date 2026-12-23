@@ -801,6 +801,8 @@ export abstract class ATerrainInfo extends AInfo {
         for (const sector of this.sectors) {
             sector.loadSelf();
 
+            if (!this.terrainMap) continue; // 19_11 and 20_11 are empty maps with a terrain that has no height map
+
             if (
                 sector.offsetX > endX ||
                 sector.offsetY > endY ||
