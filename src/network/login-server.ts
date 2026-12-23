@@ -1,6 +1,7 @@
 declare const DEFAULT_LOGIN_SERVER: string;
 
 const params = new URLSearchParams(location.search);
-const loginServer = params.has("login") ? params.get("login") || `${location.protocol === "https:" ? "wss" : "ws"}://${location.hostname}:3106/` : DEFAULT_LOGIN_SERVER;
+// The page and the game share one address: see web/server.mjs.
+const loginServer = params.get("login") || DEFAULT_LOGIN_SERVER || `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/login`;
 
 export default loginServer;

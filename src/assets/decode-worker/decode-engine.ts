@@ -436,6 +436,9 @@ function resolveCharacterPartPaths(row: Record<string, any>, headParts: Characte
     ];
 }
 
+// Interlude has the textures of NWindow.u in Default.utx.
+function getUITextureSource(path: string): string { return path.replace(/^nwindow\.(icon\.)?/i, "Default.Icon."); }
+
 function decodeTextureRGBA(info: ITextureDecodeInfo, useIntrinsicAlpha = true): { width: number, height: number, buffer: ArrayBuffer } {
     let width = info.width, height = info.height, buffer: ArrayBuffer;
     let hasAlpha = info.isAlphaTexture || info.isMasked;
@@ -2107,14 +2110,14 @@ export class DecodeEngine {
 
         library.loadMipmaps = false;
 
-        const packages = new Set(paths.map(request => request.replace(/^\?/, "").split(".")[0].toLowerCase()));
+        const packages = new Set(paths.map(request => getUITextureSource(request.replace(/^\?/, "")).split(".")[0].toLowerCase()));
 
         await Promise.all([...packages].map(name => this.usingDecodePackage(this.assetLoader.getPackage(name, "Texture"))));
 
         for (const request of paths) { // NCButton's implicit '%s_over' is optional.
             const isOptional = request.startsWith("?");
             const path = isOptional ? request.slice(1) : request;
-            const parts = path.split(".");
+            const parts = getUITextureSource(path).split(".");
 
             if (parts.length < 2 || parts.length > 3) throw new Error(`UI texture path '${path}' is not Package[.Group].Name.`);
 
@@ -3708,7 +3711,7 @@ export class DecodeEngine {
 
         return Object.fromEntries(rows.map((row: any) => [
             row.id,
-            (row.sounds as string[]).map(sound => this.assetLoader.getPackage(sound, "Music").path)
+            (row.sounds as string[]).map(sound => sound.replace(/\0/g, "")).filter(sound => sound).map(sound => this.assetLoader.getPackage(sound, "Music").path)
         ]));
     }
 
@@ -3850,7 +3853,7 @@ export class DecodeEngine {
             alternateTextures: (row.tex2 as string[]).filter(path => path && path.toLowerCase() !== "none"),
             skillAttacks: skillAttacksByNpcId.get(row.tag as number) || [],
             enterEvent: enterEventsById.get(row.tag as number) || null,
-            questMark: row.quest_be > 0 ? { minLevel: row.levelLimLo as number, maxLevel: row.levelLimHi as number, classIds: row.class_limit as number[] } : null,
+            questMark: null, // Interlude has no quest mark limits in npcgrp
             // Engine.dll NpcDataLoad 0x73205d/0x7320ad and 0x732103..0x732159.
             sounds: {
                 defense: { sounds: (row.sound2 as string[]).slice(0, 5), volume: row.soundVolume as number, radius: row.soundRadius as number },

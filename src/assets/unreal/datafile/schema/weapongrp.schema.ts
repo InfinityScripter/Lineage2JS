@@ -56,7 +56,9 @@ export const SCHEMA_WEAPONGRP_DAT: ISchemaValue[] = [
     { type: new SizedContainerType("float", "wpn_mesh_cnt"), name: "enchantedEffectVelocityScale" },
     { type: new SizedContainerType("utf16", "wpn_mesh_cnt"), name: "enchantedMesh" },
     { type: new SizedContainerType(new SizedContainerType("float", 3), "wpn_mesh_cnt"), name: "enchantedMeshScale" },
-    { type: new SizedContainerType(new SizedContainerType("float", 3), "wpn_mesh_cnt"), name: "enchantedMeshOffset" }
+    { type: new SizedContainerType(new SizedContainerType("float", 3), "wpn_mesh_cnt"), name: "enchantedMeshOffset" },
+    { type: new SizedContainerType("int32", 4), name: "variation_effect" }, // Interlude: augmentation
+    { type: new SizedContainerType("utf16", 4), name: "variation_icon" }
 ];
 
 export default SCHEMA_WEAPONGRP_DAT;

@@ -1,6 +1,6 @@
 import type { ISchemaValue } from "./dat-schema";
 import { BufferValue } from "@l2js/core";
-import { NumberContainerType, UTF16ContainerType } from "./dat-container";
+import { ConditionalType, NumberContainerType, UTF16ContainerType } from "./dat-container";
 
 export const SCHEMA_NPCGRP_DAT: ISchemaValue[] = [
     { type: "uint32", name: "tag" },
@@ -14,10 +14,10 @@ export const SCHEMA_NPCGRP_DAT: ISchemaValue[] = [
     { type: new UTF16ContainerType(), name: "sound1" },
     { type: new UTF16ContainerType(), name: "sound2" },
     { type: new UTF16ContainerType(), name: "sound3" },
-    { type: "uint32", name: "quest_be" },
-    { type: new NumberContainerType(BufferValue.uint32), name: "class_limit" },
-    { type: "uint32", name: "levelLimLo" },
-    { type: "uint32", name: "levelLimHi" },
+    { type: "uint32", name: "raid_effect_on" }, // Interlude: glow around raid bosses
+    { type: new ConditionalType("utf16", "raid_effect_on", 1), name: "raid_effect" },
+    { type: new ConditionalType("float", "raid_effect_on", 1), name: "raid_effect_scale" },
+    { type: new NumberContainerType(BufferValue.uint32), name: "UNK_0" }, // C4 kept the quest mark limits here
     { type: "utf16", name: "effect" },
     { type: "uint32", name: "walkanimframe" },
     { type: "float", name: "soundRadius" },

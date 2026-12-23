@@ -106,7 +106,6 @@ function createModuleConfig({ name, resolve, entry: _entry, library, isWorker })
             plugins.push(new CopyWebpackPlugin({
                 patterns: [
                     { from: "../html", to: "" },
-                    { from: path.join(path.dirname(require.resolve("zlib-streams/package.json")), "LICENSE"), to: "zlib-streams.LICENSE" },
                     ...(httpAssets ? [{ from: "../asset-list.json", to: "asset-list.json" }] : []),
                     ...(copyServedAssets ? Object.values(servedAssets.files).map(file => ({ from: path.join(dirAssets, file), to: `assets/${file}`, toType: "file" })) : []),
                     // ...copyFiles
@@ -141,9 +140,6 @@ function createModuleConfig({ name, resolve, entry: _entry, library, isWorker })
         }
 
         const rules = [{
-            test: /zlib-streams[\\/]dist[\\/]zip-module\.wasm$/,
-            type: "asset/inline"
-        }, {
             test: /\.(sa|sc|c)ss$/,
             use: pluginsSASS,
             exclude: /(node_modules|submodules)/,
@@ -187,7 +183,7 @@ function createModuleConfig({ name, resolve, entry: _entry, library, isWorker })
             }
         }, {
             test: /\.(js|jsx|ts|tsx)$/,
-            exclude: /(node_modules|submodules|three-wasm)/,
+            exclude: /(node_modules[\\/](?!@l2js)|submodules|three-wasm)/, // @l2js/core ships TypeScript sources
             use: [
                 {
                     loader: "babel-loader",

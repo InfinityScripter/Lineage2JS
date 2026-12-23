@@ -15,7 +15,7 @@ import { loadCachedPackage, getCachedPackageFile, storeCachedPackage, isCacheEna
 type PackageEntry_T = { result: any, dependencies: string[], assets: Record<string, Record<string, any>> };
 type PackageData_T = { path: string, identity: string, complete: boolean, unsupported?: Record<string, number>, resolver?: any, sourcePixels?: { data: Uint8Array, paletteRed: Uint8Array }[], entries: Record<string, PackageEntry_T> };
 type Recording_T = { key: string, uuid: string, dependencies: Set<string>, before: Record<string, Set<string>> };
-const materialTypes = new Set(["Texture", "Cubemap", "WetTexture", "Shader", "Combiner", "FinalBlend", "ConstantColor", "FadeColor", "ColorModifier", "TexEnvMap", "TexRotator", "TexOscillator", "TexOscillatorTriggered", "TexCoordSource", "VertexColor", "TexPanner", "StaticMeshMaterial"]);
+const materialTypes = new Set(["Texture", "Cubemap", "WetTexture", "Shader", "Combiner", "FinalBlend", "ConstantColor", "FadeColor", "ColorModifier", "TexEnvMap", "TexRotator", "TexScaler", "MaterialSwitch", "MaterialSequence", "GlowModifier", "TexOscillator", "TexOscillatorTriggered", "TexCoordSource", "VertexColor", "TexPanner", "StaticMeshMaterial"]);
 const assetKeys = ["geometries", "geometryInstances", "materials", "materialModifiers", "sounds", "scriptClasses", "scriptFunctions", "scriptStates", "scriptObjects", "soundBlobCache"];
 
 function dictionary(library: any, key: string): Record<string, any> {

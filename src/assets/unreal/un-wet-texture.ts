@@ -1,3 +1,4 @@
+import type { APackage } from "@l2js/core";
 import UObject from "./un-object";
 import UTexture, { ETexClampMode, type ITextureDecodeInfo, type IDataTextureDecodeInfo } from "./un-texture";
 import { convertDDSTextureInfo } from "./dds/dxt-decode";
@@ -163,5 +164,12 @@ const DROP_TYPE_NAMES: Record<EDropType_T, string> = {
     [EDropType_T.DROP_LeakyTap]: "leakyTap",
     [EDropType_T.DROP_DrippyTap]: "drippyTap"
 };
+
+const FIRE_SPARK_BYTES = 8;
+
+// The fire is not simulated, its first frame is drawn as a plain texture.
+export abstract class UFireTexture extends UTexture {
+    protected loadTail(pkg: APackage): void { pkg.seek(pkg.read("compat32") * FIRE_SPARK_BYTES); }
+}
 
 export default UWetTexture;

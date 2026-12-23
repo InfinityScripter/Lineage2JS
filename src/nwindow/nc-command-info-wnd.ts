@@ -8,7 +8,7 @@ import SystemMessage_T from "./system-message";
 import SysString_T from "./sys-string";
 import NWindowStyle from "./nwindow-style";
 
-const TEX_BACK = "L2UI_CH3.PartyCommandWnd.Herochat_back";
+const TEX_BACK = "L2UI_CH3.PartyCommandWnd.herochat1_back";
 const TEX_TAB = "L2UI_CH3.PartyCommandWnd.herochat_tab2";
 const TEX_TAB_SELECTED = "L2UI_CH3.PartyCommandWnd.herochat_tab1";
 const TEX_TOGGLE = "L2UI_CH3.PartyCommandWnd.Herochat_btn1";

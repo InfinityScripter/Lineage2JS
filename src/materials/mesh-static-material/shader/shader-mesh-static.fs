@@ -455,7 +455,7 @@ uniform float opacity;
             struct TransformMaterial2Data {
                 mat3 matrix;
                 #if USE_MAP_MATERIAL2_TRANSFORM == PAN
-                    float rate;
+                    vec2 rate;
                 #elif USE_MAP_MATERIAL2_TRANSFORM == ROTATE
                     vec3 rotation;
                     float offsetU;
@@ -488,8 +488,13 @@ uniform float opacity;
             #ifdef USE_MAP_MATERIAL2
                 vec2 mapSize;
 
-                #ifdef USE_MAP_MATERIAL2_TRANSFORM
-                TransformMaterial2Data transform;
+                #if defined(USE_MAP_MATERIAL2_TRANSFORM) && USE_MAP_MATERIAL2_TRANSFORM != ENVMAP && USE_MAP_MATERIAL2_TRANSFORM != ENVMAPWORLD
+                    TransformMaterial2Data transform;
+
+                    #ifdef USE_MAP_MATERIAL2_TRANSFORM_CHAIN
+                        TransformStage innerTransforms[MAX_TRANSFORM_STAGES];
+                        int numInnerTransforms;
+                    #endif
                 #endif
             #endif
         };

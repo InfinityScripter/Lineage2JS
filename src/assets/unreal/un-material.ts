@@ -846,6 +846,64 @@ export abstract class UVertexColor extends UBaseModifier {
     }
 }
 
+// GlowModifier (Interlude) wraps the materials of ghost-like monsters: the glow is not drawn, the material itself is.
+export abstract class UGlowModifier extends UBaseModifier {
+    public getDecodeInfo(builder: DecodeLibraryBuilder): string {
+        return builder.pullMaterial(this.material);
+    }
+}
+
+// Only a script trigger switches the material, so the current one is shown.
+export abstract class UMaterialSwitch extends UGlowModifier { }
+
+export abstract class UMaterialSequenceItem extends UObject {
+    declare public readonly material: UBaseMaterial;
+
+    protected getPropertyMap() {
+        return Object.assign({}, super.getPropertyMap(), { "Material": "material" });
+    }
+}
+
+// Shows the first material of the sequence, without fading to the next ones.
+export abstract class UMaterialSequence extends UBaseModifier {
+    declare protected sequenceItems: UMaterialSequenceItem[];
+
+    protected getPropertyMap() {
+        return Object.assign({}, super.getPropertyMap(), { "SequenceItems": "sequenceItems" });
+    }
+
+    public getDecodeInfo(builder: DecodeLibraryBuilder): string {
+        return builder.pullMaterial(this.sequenceItems[0]?.material ?? this.material);
+    }
+
+    public getTextureSize(builder?: DecodeLibraryBuilder): { width: number; height: number; } | null {
+        const material = this.sequenceItems[0]?.material ?? this.material;
+
+        return builder ? builder.getMaterialTextureSize(material) : material?.loadSelf().getTextureSize() || null;
+    }
+}
+
+export abstract class UTexScaler extends UBaseModifier {
+    declare public readonly matrix: FMatrix; // 1 / UScale and 1 / VScale on the diagonal
+
+    public getDecodeInfo(builder: DecodeLibraryBuilder): IBaseMaterialDecodeInfo {
+        return {
+            name: this.uuid,
+            materialType: "modifier",
+            modifierType: "panTexture",
+            transform: {
+                matrix: this.matrix.getElements3x3(),
+                map: builder.pullMaterial(this.material),
+                rate: [0, 0]
+            }
+        } as any as ITexPannerDecodeInfo;
+    }
+
+    protected getPropertyMap() {
+        return Object.assign({}, super.getPropertyMap(), { "M": "matrix" });
+    }
+}
+
 export abstract class UTexPanner extends UBaseModifier {
     declare public readonly rate: number;
     declare public readonly z: number;

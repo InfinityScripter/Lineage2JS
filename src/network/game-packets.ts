@@ -3,7 +3,7 @@ import { PartyLootType_T } from "@l2js/engine/contracts/config";
 
 export { PartyLootType_T } from "@l2js/engine/contracts/config";
 
-export const PROTOCOL_REVISION = 660;
+export const PROTOCOL_REVISION = 746;
 export const NPC_ID_OFFSET = 1000000;
 
 export type SkillEntry_T = { id: number, level: number, isPassive: boolean };
