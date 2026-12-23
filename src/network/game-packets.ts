@@ -338,6 +338,7 @@ export enum GameServerExPacket_T {
     ExPCCafePointInfo = 0x31,
     ExSetCompassZoneCode = 0x32,
     ExShowScreenMessage = 0x38,
+    PledgeReceivePowerInfo = 0x3c,
     ExRedSky = 0x40,
     ExUseSharedGroupItem = 0x49,
     ExDuelAskStart = 0x4b,
@@ -345,6 +346,14 @@ export enum GameServerExPacket_T {
     ExDuelStart = 0x4d,
     ExDuelEnd = 0x4e,
     ExDuelUpdateUserInfo = 0x4f,
+    ExShowVariationMakeWindow = 0x50,
+    ExShowVariationCancelWindow = 0x51,
+    ExPutItemResultForVariationMake = 0x52,
+    ExPutIntensiveResultForVariationMake = 0x53,
+    ExPutCommissionResultForVariationMake = 0x54,
+    ExVariationResult = 0x55,
+    ExPutItemResultForVariationCancel = 0x56,
+    ExVariationCancelResult = 0x57,
     ExPluginEvent = 0x7f01
 }
 export enum GameClientExPacket_T {
@@ -367,8 +376,16 @@ export enum GameClientExPacket_T {
     RequestExSetPledgeCrestLarge = 0x11,
     RequestOlympiadObserverEnd = 0x12,
     RequestOlympiadMatchList = 0x13,
+    RequestPledgeMemberPowerInfo = 0x1b,
+    RequestPledgeSetMemberPowerGrade = 0x1c,
     RequestDuelStart = 0x27,
     RequestDuelAnswerStart = 0x28,
+    RequestConfirmTargetItem = 0x29,
+    RequestConfirmRefinerItem = 0x2a,
+    RequestConfirmGemStone = 0x2b,
+    RequestRefine = 0x2c,
+    RequestConfirmCancelItem = 0x2d,
+    RequestRefineCancel = 0x2e,
     RequestDuelSurrender = 0x30
 }
 

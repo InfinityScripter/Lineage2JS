@@ -55,12 +55,14 @@ const SLOT_LR_HAND = 0x4000;
 const SLOT_FULL_ARMOR = 0x8000;
 const SLOT_HAIR = 0x10000;
 const SLOT_ALLDRESS = 0x20000;
+const SLOT_HAIR2 = 0x40000;
+const SLOT_HAIRALL = 0x80000;
 
-export enum InventoryEquipmentSlot_T {
-    Underwear = 0,
+export enum InventoryEquipmentSlot_T { // cells of the Interlude window by place, interface.xdat EquipItem_*
+    Hair = 0,
     Head = 1,
-    Back = 2,
-    Hair = 3,
+    Hair2 = 2,
+    Underwear = 3,
     Neck = 4,
     RightHand = 5,
     Chest = 6,
@@ -74,13 +76,17 @@ export enum InventoryEquipmentSlot_T {
     LeftFinger = 14
 }
 
-export type InventoryEntry_T = { objectId: number, itemId: number, name: string, icon: string, count: number, enchant: number, itemClass: number, bodyPart: number, slot: number, isQuest: boolean, isMoney: boolean, info: ItemInfo_T, customType1?: number, customType2?: number, maxCount?: number };
-type ItemLine_T = { label: string, value: string, color?: number };
+export type InventoryEntry_T = { objectId: number, itemId: number, name: string, icon: string, count: number, enchant: number, itemClass: number, bodyPart: number, slot: number, isQuest: boolean, isMoney: boolean, info: ItemInfo_T, customType1?: number, customType2?: number, maxCount?: number, augmentationId?: number, mana?: number };
+type ItemLine_T = { label: string, value: string, color?: number, isGap?: boolean };
+type SetLine_T = { text: string, color: number, isWrapped: boolean };
 type ItemTooltip_T = { item: InventoryEntry_T, isDetailed: boolean, context: ItemTooltipContext_T, price: number, flags: ItemTooltipFlags_T, width: number, height: number };
 type InventoryInput_T = { pressed: number, hovered: number, selected: number, isArmed: boolean, isReleaseBlocked: boolean };
 
 export enum ItemTooltipContext_T { None = 0, HideEnchant = 0x1, HideCount = 0x2, Price = 0x4, UnitPrice = 0x8, ManufacturingCost = 0x20, Materials = 0x40, PurchaseLimit = 0x800 }
 export enum ItemTooltipFlags_T { WeightOnly = 0x1, Details = 0x2 }
+
+const TOOLTIP_GAP = 12;
+const arrRefineryColors = [0xffbbb58a, 0xffbbb58a, 0xff84aed8, 0xffc170ca, 0xffe16d6d]; // Tooltip.uc GetRefineryColor
 
 enum PetNameStatus_T { Unnamed = 0, Named = 1 }
 
@@ -635,8 +641,9 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
             if (item.slot >= 0) {
                 const arrSlots = item.bodyPart === SLOT_LR_HAND ? [InventoryEquipmentSlot_T.RightHand, InventoryEquipmentSlot_T.LeftHand]
                     : item.bodyPart === SLOT_FULL_ARMOR ? [InventoryEquipmentSlot_T.Chest, InventoryEquipmentSlot_T.Legs]
-                    : item.bodyPart === SLOT_ALLDRESS ? [InventoryEquipmentSlot_T.Chest, InventoryEquipmentSlot_T.Legs, InventoryEquipmentSlot_T.Gloves, InventoryEquipmentSlot_T.Feet] : [item.slot];
-                const arrIcons = arrSlots.length > 1 ? item.info.equipmentIcons : [];
+                    : item.bodyPart === SLOT_HAIRALL ? [InventoryEquipmentSlot_T.Hair, InventoryEquipmentSlot_T.Hair2]
+                    : item.bodyPart === SLOT_ALLDRESS ? [InventoryEquipmentSlot_T.Chest, InventoryEquipmentSlot_T.Head, InventoryEquipmentSlot_T.Gloves, InventoryEquipmentSlot_T.Legs, InventoryEquipmentSlot_T.Feet] : [item.slot];
+                const arrIcons = item.bodyPart === SLOT_ALLDRESS ? [item.icon, ...item.info.equipmentIcons] : item.bodyPart === SLOT_FULL_ARMOR ? [item.icon, item.info.equipmentIcons[1]] : arrSlots.length > 1 && item.bodyPart !== SLOT_HAIRALL ? item.info.equipmentIcons : []; // InventoryWnd.uc EquipItemUpdate
                 if (arrIcons.some(path => path && path.toLowerCase() !== "none" && !this.layer.hasTexture(path))) continue;
                 let icon = arrIcons[0] && arrIcons[0].toLowerCase() !== "none" ? arrIcons[0] : null;
 
@@ -657,7 +664,7 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
         this.arrBags.forEach((bag, tab) => bag.setContentHeight(Math.ceil(arrCounts[tab] / 6) * 35, preserveScroll));
         this.search.refresh();
 
-        const count = `(${this.items.filter(item => !item.isMoney).length}/${this.limit})`;
+        const count = `(${this.items.length}/${this.limit})`;
 
         this.layer.renderText(this.count, count, NWindowStyle.VALUE_COLOR);
         this.layer.place(this.count, Math.trunc(256 - this.layer.measureText(count) - 5), 162); // OnPaint 0x10095a7b: "(%d/%d)" at width - textWidth - 5.
@@ -941,7 +948,7 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
 
         if ((isDetailed || !(context & ItemTooltipContext_T.HideEnchant)) && item.enchant > 0 && item.itemClass < ItemType2_T.TYPE2_MONEY) runs.push([`+${item.enchant} `, NWindowStyle.VALUE_COLOR]);
 
-        runs.push([item.name, NWindowStyle.DEFAULT_COLOR]);
+        runs.push([item.augmentationId ? `${this.layer.getManager().strings.refineryName} ${item.name}` : item.name, NWindowStyle.DEFAULT_COLOR]);
 
         if (item.info.addName) runs.push([` ${item.info.addName}`, NWindowStyle.ITEM_ADD_NAME_COLOR]);
         if (item.info.crystalType > CrystalGrade_T.None) runs.push([" ", NWindowStyle.DEFAULT_COLOR], [`\`${getCrystalGradeSymbol(item.info.crystalType)}`, 0]);
@@ -963,7 +970,7 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
                     case SLOT_GLOVES: return manager.getSysString(SysString_T.Gloves);
                     case SLOT_FEET: return manager.getSysString(SysString_T.Boots);
                     case SLOT_BACK: return manager.getSysString(SysString_T.Cloak);
-                    case SLOT_HAIR: return manager.getSysString(SysString_T.HairAccessory);
+                    case SLOT_HAIR: case SLOT_HAIR2: case SLOT_HAIRALL: return manager.getSysString(SysString_T.HairAccessory);
                     case SLOT_CHEST: case SLOT_LEGS: case SLOT_FULL_ARMOR: {
                         const armorType = [0, SysString_T.LightArmor, SysString_T.HeavyArmor, SysString_T.Robe][item.info.armorType];
 
@@ -1016,6 +1023,8 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
 
                 if (weaponTypes[info.weaponType]) lines.push({ label: null, value: `${manager.getSysString(weaponTypes[info.weaponType])} / ${this.getSlotName(item)}` }); // 0x1006abe0
 
+                if (!isMultiSell) lines.push({ label: null, value: "", isGap: true }, { label: null, value: manager.getSysString(SysString_T.WeaponSpecifications), color: NWindowStyle.WHITE_COLOR });
+
                 line(SysString_T.PhysicalAttack, Math.trunc((table < 0 ? 0 : arrWeaponPAtk[table][info.crystalType]) * enchant + info.pAtk));
                 line(SysString_T.MagicAttack, Math.trunc((table < 0 ? 0 : arrWeaponMAtk[info.crystalType]) * enchant + info.mAtk));
                 line(SysString_T.AttackSpeed, manager.getSysString(speed));
@@ -1026,6 +1035,14 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
                 line(SysString_T.Weight, info.weight);
 
                 if (!isMultiSell && info.mpConsume) line(SysString_T.MPCost, info.mpConsume);
+                if (item.augmentationId) { // Tooltip.uc: two options, the colour comes from the second one
+                    const arrOptions = [item.augmentationId & 0xffff, item.augmentationId >>> 16].map(id => manager.strings.refineryOptions[id]);
+                    const color = arrRefineryColors[arrOptions[1]?.quality ?? 0];
+
+                    lines.push({ label: null, value: "", isGap: true }, { label: null, value: manager.getSysString(SysString_T.AugmentationEffects), color: NWindowStyle.WHITE_COLOR });
+                    for (const option of arrOptions) option?.lines.forEach(value => lines.push({ label: null, value, color }));
+                    lines.push({ label: null, value: manager.getSysString(SysString_T.UnableToTradeDrop), color });
+                }
                 break;
             }
             case ItemType2_T.TYPE2_SHIELD_ARMOR:
@@ -1083,6 +1100,27 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
                 break;
         }
 
+        if (item.mana >= 0 && info.durability > 0) {
+            lines.push({ label: null, value: "", isGap: true }, { label: null, value: manager.getSysString(SysString_T.ShadowItemInfo), color: NWindowStyle.WHITE_COLOR });
+            lines.push({ label: null, value: `${manager.getSysString(SysString_T.RemainingMana)} ${item.mana}/${info.durability}`, color: item.mana < 5 ? NWindowStyle.RED_COLOR : undefined });
+            lines.push({ label: null, value: manager.getSysString(SysString_T.UnableToTradeDrop), color: NWindowStyle.MUTED_LABEL_COLOR });
+        }
+
+        return lines;
+    }
+
+    protected getSetLines(item: InventoryEntry_T): SetLine_T[] { // Tooltip.uc: other pieces, what the set gives and the bonus of an enchanted set; brighter while worn.
+        const { itemNames, itemInfos } = this.layer.getManager().strings, { sets, setEnchant, setEnchantEffect } = item.info, lines: SetLine_T[] = [];
+        const equipped = this.items.filter(entry => entry.slot >= 0), isWorn = equipped.some(entry => entry.objectId === item.objectId);
+        const isEquipped = (id: number) => isWorn && equipped.some(entry => entry.itemId === id);
+        const mainIds = sets[0].itemIds, isComplete = mainIds.length > 0 && mainIds.every(id => mainIds.some(other => itemInfos[other].bodyPart === itemInfos[id].bodyPart && isEquipped(other)));
+
+        sets.forEach(({ itemIds, effect }, index) => {
+            for (const id of itemIds) if (id !== item.itemId && itemNames[id]) lines.push({ text: itemNames[id], color: isEquipped(id) ? 0xffb0b9cd : 0xff70737b, isWrapped: false });
+            if (effect) lines.push({ text: effect, color: isComplete && (index === 0 || itemIds.some(isEquipped)) ? 0xffb7b27a : 0xff807f67, isWrapped: true });
+        });
+        if (setEnchantEffect) lines.push({ text: setEnchantEffect, color: isComplete && equipped.every(entry => !mainIds.includes(entry.itemId) || entry.enchant >= setEnchant) ? 0xff6f92a9 : 0xff4a5c68, isWrapped: true });
+
         return lines;
     }
 
@@ -1109,7 +1147,7 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
             const previous = tooltip.item;
 
             if (previous.info === item.info && previous.name === item.name && previous.count === item.count && previous.maxCount === item.maxCount && previous.enchant === item.enchant &&
-                previous.itemClass === item.itemClass && previous.bodyPart === item.bodyPart && previous.customType1 === item.customType1 && previous.customType2 === item.customType2)
+                previous.itemClass === item.itemClass && previous.bodyPart === item.bodyPart && previous.customType1 === item.customType1 && previous.customType2 === item.customType2 && previous.augmentationId === item.augmentationId && previous.mana === item.mana && previous.slot === item.slot)
                 return this.placeTooltip(button);
         }
 
@@ -1123,7 +1161,10 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
         const descriptionText = isDetailed ? item.info.description.replace(/\\n/g, "\n") : "";
         const canvas = layer.getManager().canvas;
         const description = descriptionText ? canvas.wrapText(descriptionText, width) : [];
-        let height = isDetailed ? lines.length * (lineHeight + 6) + lineHeight : lineHeight;
+        const setLines = isDetailed ? this.getSetLines(item).flatMap(line => (line.isWrapped ? canvas.wrapText(line.text, width) : [line.text]).map(text => ({ text, color: line.color }))) : [];
+        const tails = [...description.map(text => ({ text, color: NWindowStyle.DESCRIPTION_COLOR })), ...setLines];
+        const hasTailGap = description.length > 0 && (item.augmentationId > 0 || item.mana >= 0 && item.info.durability > 0);
+        let height = lineHeight + lines.reduce((sum, line) => sum + (line.isGap ? TOOLTIP_GAP : lineHeight + 6), hasTailGap ? TOOLTIP_GAP : 0) + setLines.length * (lineHeight + 6);
 
         if (description.length) height += canvas.wrapText(descriptionText, baseWidth).length * (lineHeight + 6);
 
@@ -1142,8 +1183,11 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
         layer.tile(this.tooltip, w - 8, h - 8, 8, 8, 0, 0, 8, 8, tex9);
         this.drawRuns(title, 5, 5);
 
-        lines.forEach((line, index) => { // 0x1002f750: label #A3A3A3, " : " #DCDCDC, value #B09B79, one line per lineHeight + 6.
-            const y = 5 + (index + 1) * (lineHeight + 6);
+        let y = 5 + lineHeight + 6;
+
+        lines.forEach(line => { // 0x1002f750: label #A3A3A3, " : " #DCDCDC, value #B09B79, one line per lineHeight + 6.
+            if (line.isGap) { y += TOOLTIP_GAP; return; }
+
             let x = 5;
 
             if (line.label) {
@@ -1154,8 +1198,10 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
             }
 
             layer.text(this.tooltip, line.value, line.color ?? NWindowStyle.VALUE_COLOR, FontType_T.SMALL, x, y);
+            y += lineHeight + 6;
         });
-        description.forEach((text, index) => layer.text(this.tooltip, text, NWindowStyle.DESCRIPTION_COLOR, FontType_T.SMALL, 5, 5 + lines.length * (lineHeight + 6) + lineHeight + 6 + index * (lineHeight + 6)));
+        if (hasTailGap) y += TOOLTIP_GAP;
+        tails.forEach(({ text, color }, index) => layer.text(this.tooltip, text, color, FontType_T.SMALL, 5, y + index * (lineHeight + 6)));
 
         this.tooltipInfo = { item: { ...item }, isDetailed, context, price, flags, width: w, height: h };
         this.placeTooltip(button);

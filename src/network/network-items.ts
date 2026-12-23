@@ -585,6 +585,54 @@ export class NetworkItems {
         this.network.ui.setSecondaryAbnormalStatus(effects);
     }
 
+    public onRefineryTarget(packet: PacketReader) {
+        const objectId = packet.d();
+
+        packet.d(); // item id
+        if (packet.d()) this.network.ui.confirmRefineryTarget(objectId);
+    }
+
+    public onRefineryRefiner(packet: PacketReader) {
+        const objectId = packet.d();
+
+        packet.d(); // item id
+        this.network.ui.confirmRefineryRefiner(objectId, packet.d(), packet.d());
+        packet.d(); // result
+    }
+
+    public onRefineryGemstone(packet: PacketReader) {
+        const objectId = packet.d();
+
+        packet.d();
+        this.network.ui.confirmRefineryGemstone(objectId, packet.d());
+        packet.d();
+        packet.d(); // result
+    }
+
+    public onRefineryResult(packet: PacketReader) {
+        const option1 = packet.d(), option2 = packet.d();
+
+        this.network.ui.setRefineryResult(packet.d() === 1, option1, option2);
+    }
+
+    public onUnrefineryItem(packet: PacketReader) {
+        packet.d();
+        const objectId = packet.d();
+
+        packet.d();
+        packet.d();
+        const price = packet.d();
+
+        packet.d(); // high half of the price
+        packet.d(); // result
+        this.network.ui.confirmUnrefineryItem(objectId, price, [...this.inventory.values()].find(item => item.itemId === 57)?.count ?? 0);
+    }
+
+    public onUnrefineryResult(packet: PacketReader) {
+        packet.d(); // close the window
+        this.network.ui.setUnrefineryResult(packet.d() === 1);
+    }
+
     public onChooseInventoryItem(packet: PacketReader) {
         const itemId = packet.d();
 
@@ -655,6 +703,10 @@ export class NetworkItems {
 
     public useItem(objectId: number) { if (this.network.actors.inWorld) this.network.session.game.useItem(objectId, this.network.ui.getInputModifiers()[0]); }
 
+    public confirmRefinery(objectIds: number[], count?: number) { if (this.network.actors.inWorld) this.network.session.game.requestConfirmRefinery(objectIds, count); }
+    public refine(objectIds: number[], count: number) { if (this.network.actors.inWorld) this.network.session.game.requestRefine(objectIds, count); }
+    public confirmUnrefinery(objectId: number) { if (this.network.actors.inWorld) this.network.session.game.requestConfirmCancelItem(objectId); }
+    public unrefine(objectId: number) { if (this.network.actors.inWorld) this.network.session.game.requestRefineCancel(objectId); }
     public chooseInventoryItem(objectId: number) { if (this.network.actors.inWorld && (objectId === -1 || this.inventory.has(objectId))) this.network.session.game.requestEnchantItem(objectId); }
 
     protected readPetInventoryItem(packet: PacketReader, allowZeroCount: boolean = false): GamePackets.InventoryItem_T {

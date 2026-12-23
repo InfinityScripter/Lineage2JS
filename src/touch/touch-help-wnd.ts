@@ -37,9 +37,7 @@ export class TouchHelpWnd { // Shown once, when a player first enters the world 
             this.create();
         }
 
-        const { width, height } = layer.getManager().canvas;
-
-        layer.place(this.element, Math.trunc((width - WIDTH) / 2), Math.trunc((height - HEIGHT) / 2));
+        layer.place(this.element, 0, Math.trunc((layer.getManager().canvas.height - HEIGHT) / 2));
         this.element.hidden = false;
         layer.activate(this.element);
     }

@@ -637,6 +637,17 @@ export enum SysString_T {
     PrivateStoreSaleByBulk = 1273,
     ForcedPetition = 1274,
     ServerTransfer = 1275,
+    ManageRanks = 1348,
+    Augment = 1477,
+    RemoveAugmentation = 1478,
+    Remove = 1479,
+    RemovalFee = 1482,
+    GemstonesNeeded = 1483,
+    WeaponSpecifications = 1489,
+    AugmentationEffects = 1490,
+    UnableToTradeDrop = 1491,
+    ShadowItemInfo = 1492,
+    RemainingMana = 1493,
 }
 
 export default SysString_T;

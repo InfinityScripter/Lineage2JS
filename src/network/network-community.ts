@@ -771,6 +771,14 @@ export class NetworkCommunity {
         this.network.ui.setPledgePower(privs);
     }
 
+    public onPledgeReceivePowerInfo(packet: PacketReader) {
+        const grade = packet.d(), privs = new Uint8Array(32);
+
+        packet.S();
+        privs.set(packet.b(4));
+        this.network.ui.setPledgePower(privs, grade);
+    }
+
     public getHeroCrest(crestId: number, isAlly: boolean): HTMLCanvasElement {
         if (crestId <= 0) return null;
 
@@ -896,11 +904,13 @@ export class NetworkCommunity {
 
     public giveNickName(name: string, title: string) { if (this.network.actors.inWorld) this.network.session.game.requestGiveNickName(name, title); }
 
-    public requestPledgePower() { if (this.network.actors.inWorld) this.network.session.game.requestPledgePower(this.network.actors.userId); }
+    public requestPledgePower(grade: number) { if (this.network.actors.inWorld) this.network.session.game.requestPledgePower(grade); }
 
-    public requestMemberPledgePower(objectId: number) { if (this.network.actors.inWorld) this.network.session.game.requestMemberPledgePower(objectId); }
+    public requestMemberPledgePower(name: string) { if (this.network.actors.inWorld) this.network.session.game.requestMemberPledgePower(name); }
 
-    public setMemberPledgePower(objectId: number, privs: Uint8Array) { if (this.network.actors.inWorld) this.network.session.game.setMemberPledgePower(objectId, privs); }
+    public setMemberPledgeGrade(name: string, grade: number) { if (this.network.actors.inWorld) this.network.session.game.setMemberPledgeGrade(name, grade); }
+
+    public setPledgePower(grade: number, privs: Uint8Array) { if (this.network.actors.inWorld) this.network.session.game.setPledgePower(grade, privs); }
 
     public startPledgeWar(pledgeName: string) { if (this.network.actors.inWorld) this.network.session.game.requestStartPledgeWar(pledgeName); }
 

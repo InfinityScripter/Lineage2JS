@@ -1,45 +1,61 @@
 import type NDomLayer from "./ndom";
 import NCFrameCtrl from "./nc-frame-ctrl";
+import { NCSelectCtrl } from "./nc-pawn-create-wnd";
 import { FontType_T } from "./nwindow-canvas";
 import { SKIN_SLOTS } from "./skin-textures";
 import SysString_T from "./sys-string";
 import NWindowStyle from "./nwindow-style";
 
-const TEX_BACK = "L2UI_CH3.BloodHoodWnd.empower_back";
+const TEX_BACK = "L2UI_ch3.NpcWnd.Npc1_back";
+const WIDTH = 288;
 const TEX_BUTTON = SKIN_SLOTS.button;
 const TEX_BUTTON_DOWN = SKIN_SLOTS.buttonDown;
 const arrChecks = ["L2UI.Control.CheckBox", "L2UI.ActionWnd.CheckBox_checked", "L2UI.Control.CheckBox_unable", "L2UI.ActionWnd.CheckBox_checked_unable"];
-const arrControls = [[SysString_T.ClanRelatedPrivileges, 21, 87, 200, -1], [SysString_T.JoinAClan, 32, 107, 100, 0], [SysString_T.ClanWar, 142, 107, 200, 10], [SysString_T.GiveATitle, 32, 126, 200, 1], [SysString_T.ViewWarehouseContents, 32, 145, 200, 2], [SysString_T.ClanCrestManagement, 32, 164, 200, 3], [SysString_T.ClanHallRelatedPrivileges, 21, 191, 200, -1], [SysString_T.EntrancePrivileges, 32, 210, 200, 4], [SysString_T.OtherRights, 32, 229, 200, 5], [SysString_T.DismissPrivilege, 32, 248, 200, 6], [SysString_T.CastleRights, 21, 275, 200, -1], [SysString_T.OpeningADoor, 32, 294, 200, 7], [SysString_T.OtherRights, 32, 313, 200, 8], [SysString_T.DismissPrivilege, 32, 332, 200, 9]];
-const arrGroups = [[0, 1, 2, 3, 4, 5], [6, 7, 8, 9], [10, 11, 12, 13]];
+const arrGrades = [1406, 1407, 1408, 1409, 1410, 1411, 1412, 1413, 1414]; // GetStringByGradeID in ClanDrawerWnd.uc, grades 1..9
+const arrControls = [ // ClanAuthEditWnd in interface.xdat: system string, x, y, bit of the rights mask
+    [1377, 16, 41, -1], [330, 30, 59, 1], [1344, 30, 79, 2], [1346, 30, 99, 3], [1348, 30, 119, 4], [1210, 30, 139, 5], [338, 150, 59, 6], [1326, 150, 79, 7], [1347, 150, 99, 8], [1349, 150, 119, 9],
+    [1351, 16, 165, -1], [1352, 30, 185, 10], [1354, 30, 205, 11], [1356, 30, 225, 12], [1353, 150, 185, 13], [1355, 150, 205, 14],
+    [1357, 16, 252, -1], [1352, 30, 269, 15], [1358, 30, 289, 16], [1360, 30, 309, 17], [1354, 30, 329, 18], [1353, 150, 269, 19], [1359, 150, 289, 20], [1361, 150, 309, 21], [1355, 150, 329, 22]
+];
+const arrGroups = [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [10, 11, 12, 13, 14, 15], [16, 17, 18, 19, 20, 21, 22, 23, 24]];
 
 export enum PledgePowerMode_T { None = 0, ReadOnly = 1, Edit = 2 }
 
 export class NCPledgePowerWnd {
     public static getTextures(): string[] { return [TEX_BACK, TEX_BUTTON, TEX_BUTTON_DOWN, ...arrChecks, ...NCFrameCtrl.getTextures()]; }
     public readonly element: HTMLDivElement;
-    public onSave: (objectId: number, power: Uint8Array) => void = null;
+    public onSave: (memberName: string, grade: number, power: Uint8Array) => void = null;
+    public onGrade: (grade: number) => void = null;
     protected readonly name: HTMLDivElement;
     protected readonly controls: HTMLDivElement[] = [];
     protected readonly faces: HTMLDivElement[] = [];
     protected readonly labels: HTMLDivElement[] = [];
     protected readonly checked = arrControls.map(() => false);
     protected readonly power = new Uint8Array(32);
-    protected objectId = 0;
+    protected readonly gradeCtrl: NCSelectCtrl;
+    protected memberName = "";
+    protected grade = 0;
     protected mode = PledgePowerMode_T.None;
 
     public constructor(protected readonly layer: NDomLayer) {
         const manager = layer.getManager();
 
-        this.element = layer.createWindow(0, Math.trunc(layer.root.clientHeight * 0.5 - 252), 256, 401);
+        this.element = layer.createWindow(0, Math.trunc(layer.root.clientHeight * 0.5 - 252), WIDTH, 401);
         this.element.hidden = true;
         this.element.tabIndex = -1;
         this.element.dataset.window = "pledge-power";
-        NCFrameCtrl.createDOM(layer, this.element, 256, manager.getSysString(SysString_T.PrivilegeSettings), false, () => this.setVisible(false));
-        layer.tile(this.element, 0, 20, 256, 381, 0, 0, 256, 381, TEX_BACK);
-        this.name = layer.createWindow(0, 0, 256, 78, this.element);
+        NCFrameCtrl.createDOM(layer, this.element, WIDTH, manager.getSysString(SysString_T.PrivilegeSettings), false, () => this.setVisible(false));
+        layer.tile(this.element, 0, 20, WIDTH, 381, 0, 0, WIDTH, 381, TEX_BACK);
+        this.name = layer.createWindow(0, 0, 140, 50, this.element);
         this.name.style.pointerEvents = "none";
-        arrControls.forEach(([label, x, y, width], index) => {
-            const control = layer.createWindow(x, y, width, 12, this.element);
+        this.gradeCtrl = new NCSelectCtrl(layer, this.element, 146, 28, 130, 17);
+        this.gradeCtrl.setOptions(arrGrades);
+        this.gradeCtrl.onChange = index => {
+            this.grade = index + 1;
+            if (this.onGrade) this.onGrade(this.grade);
+        };
+        arrControls.forEach(([label, x, y], index) => {
+            const control = layer.createWindow(x, y + 14, 120, 12, this.element);
 
             control.setAttribute("role", "checkbox");
             control.setAttribute("aria-label", manager.getSysString(label));
@@ -58,20 +74,20 @@ export class NCPledgePowerWnd {
                 this.paintChecks();
             });
         });
-        layer.button(this.element, 51, 372, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, manager.getSysString(SysString_T.OK), () => {
-            if (this.objectId > 0 && this.mode === PledgePowerMode_T.Edit) {
+        layer.button(this.element, 60, 372, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, manager.getSysString(SysString_T.OK), () => {
+            if (this.grade > 0 && this.mode === PledgePowerMode_T.Edit) {
                 const power = new Uint8Array(32);
 
                 arrControls.forEach((control, index) => {
-                    const bit = control[4];
+                    const bit = control[3];
 
                     if (bit >= 0 && this.checked[index]) power[bit >> 3] |= 1 << (bit & 7);
                 });
-                if (this.onSave) this.onSave(this.objectId, power);
+                if (this.onSave) this.onSave(this.memberName, this.grade, power);
             }
             this.setVisible(false);
         });
-        layer.button(this.element, 131, 372, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, manager.getSysString(SysString_T.Cancel), () => this.setVisible(false));
+        layer.button(this.element, 152, 372, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, manager.getSysString(SysString_T.Cancel), () => this.setVisible(false));
         this.paintChecks();
     }
 
@@ -80,7 +96,8 @@ export class NCPledgePowerWnd {
     public setVisible(visible: boolean) {
         this.element.hidden = !visible;
         if (!visible) {
-            this.objectId = 0;
+            this.memberName = "";
+            this.setGrade(0);
             this.mode = PledgePowerMode_T.None;
             this.power.fill(0);
             this.checked.fill(false);
@@ -89,17 +106,22 @@ export class NCPledgePowerWnd {
         this.paintChecks();
     }
 
-    public showFor(objectId: number, mode: PledgePowerMode_T, memberName: string) {
+    public showFor(memberName: string, mode: PledgePowerMode_T) { // an empty name edits the ranks themselves
+        const manager = this.layer.getManager();
+
         this.setVisible(false);
-        this.objectId = objectId | 0;
+        this.memberName = memberName;
         this.mode = mode;
-        if (memberName.length) {
-            this.layer.text(this.name, memberName, NWindowStyle.YELLOW_COLOR, FontType_T.SMALL, 23, 54);
-            this.layer.text(this.name, this.layer.getManager().getSysString(SysString_T.PrivilegesForMember), NWindowStyle.DEFAULT_COLOR, FontType_T.SMALL, 23 + this.layer.measureText(memberName), 54);
-        }
+        this.layer.text(this.name, memberName || manager.getSysString(SysString_T.ManageRanks), NWindowStyle.YELLOW_COLOR, FontType_T.SMALL, 16, 30);
+        this.gradeCtrl.setEnabled(mode === PledgePowerMode_T.Edit);
         this.setVisible(true);
         this.layer.activate(this.element);
         this.element.focus();
+    }
+
+    public setGrade(grade: number) {
+        this.grade = grade;
+        this.gradeCtrl.setIndex(grade - 1);
     }
 
     public setPower(power: Uint8Array) {
@@ -108,11 +130,11 @@ export class NCPledgePowerWnd {
         this.power.set(power);
         this.checked.fill(false);
         arrControls.forEach((control, index) => {
-            const bit = control[4];
+            const bit = control[3];
 
             if (bit >= 0) this.checked[index] = !!(power[bit >> 3] & (1 << (bit & 7)));
         });
-        arrGroups.forEach(group => { this.checked[group[0]] = group.slice(1).some(index => this.checked[index]); });
+        arrGroups.forEach(group => { this.checked[group[0]] = group.slice(1).every(index => this.checked[index]); });
         this.paintChecks();
     }
 

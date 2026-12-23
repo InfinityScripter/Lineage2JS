@@ -404,12 +404,13 @@ export class GameClient {
     public requestWithdrawalPledge() { this.send(this.write(GamePackets.GameClientPacket_T.RequestWithdrawalPledge)); }
     public requestOustPledgeMember(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.RequestOustPledgeMember).S(name)); }
     public requestGiveNickName(name: string, title: string) { this.send(this.write(GamePackets.GameClientPacket_T.RequestGiveNickName).S(name).S(title)); }
-    public requestPledgePower(objectId: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestPledgePower).d(objectId).d(1)); }
-    public requestMemberPledgePower(objectId: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestPledgePower).d(objectId).d(2)); }
-    public setMemberPledgePower(objectId: number, privs: Uint8Array) {
+    public requestPledgePower(grade: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestPledgePower).d(grade).d(1)); }
+    public requestMemberPledgePower(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestPledgeMemberPowerInfo).d(0).S(name)); }
+    public setMemberPledgeGrade(name: string, grade: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestPledgeSetMemberPowerGrade).S(name).d(grade)); }
+    public setPledgePower(grade: number, privs: Uint8Array) {
         if (privs.length !== 32) throw new Error(`Invalid pledge power size ${privs.length}.`);
 
-        this.send(this.write(GamePackets.GameClientPacket_T.RequestPledgePower).d(objectId).d(3).b(privs.subarray(0, 4)));
+        this.send(this.write(GamePackets.GameClientPacket_T.RequestPledgePower).d(grade).d(2).b(privs.subarray(0, 4)));
     }
     public requestStartPledgeWar(pledgeName: string) { this.send(this.write(GamePackets.GameClientPacket_T.RequestStartPledgeWar).S(pledgeName)); }
     public requestReplyStartPledgeWar(name: string, isAccepted: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestReplyStartPledgeWar).S(name).d(isAccepted ? 1 : 0)); }
@@ -697,6 +698,17 @@ export class GameClient {
     public requestChangePartyLeader(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestChangePartyLeader).S(name)); }
     public requestExEnchantSkillInfo(id: number, level: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestExEnchantSkillInfo).d(id).d(level)); }
     public requestExEnchantSkill(id: number, level: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestExEnchantSkill).d(id).d(level)); }
+    public requestConfirmRefinery(objectIds: number[], count?: number) {
+        const ids = [GamePackets.GameClientExPacket_T.RequestConfirmTargetItem, GamePackets.GameClientExPacket_T.RequestConfirmRefinerItem, GamePackets.GameClientExPacket_T.RequestConfirmGemStone];
+        const packet = this.write(GamePackets.GameClientPacket_T.Extended).h(ids[objectIds.length - 1]);
+
+        for (const objectId of objectIds) packet.d(objectId);
+        if (count !== undefined) packet.d(count);
+        this.send(packet);
+    }
+    public requestRefine([target, refiner, gemstone]: number[], count: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestRefine).d(target).d(refiner).d(gemstone).d(count)); }
+    public requestConfirmCancelItem(objectId: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestConfirmCancelItem).d(objectId)); }
+    public requestRefineCancel(objectId: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestRefineCancel).d(objectId)); }
     public requestManorList() { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestManorList)); }
     public requestWriteHeroWords(words: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestWriteHeroWords).S(words)); }
     public requestExAskJoinMPCC(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestExAskJoinMPCC).S(name)); }

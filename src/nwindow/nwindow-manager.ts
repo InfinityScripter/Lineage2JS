@@ -101,6 +101,8 @@ export class NWindowManager {
 
     public playPanelSound(panel: "charstat" | "inventory" | "map" | "system", isOpen: boolean): void { void this.asset.getParent().getComponent("audio").playInterfaceSound(`InterfaceSound.${panel}_${isOpen ? "open" : "close"}_01`); } // 0x10074e60(11..18), sound table 0x10242368.
 
+    public playSmeltingSound(name: string): void { void this.asset.getParent().getComponent("audio").playInterfaceSound(`ItemSound2.smelting.${name}`); } // RefineryWnd.uc
+
     public playTrashSound(): void { void this.asset.getParent().getComponent("audio").playInterfaceSound("itemsound.trash_basket"); } // 0x10074e60(4), sound table 0x10242368.
 
     public playWindowSound(): void { void this.asset.getParent().getComponent("audio").playInterfaceSound("itemsound.window_open"); } // 0x10074e60(5), sound table 0x10242368.

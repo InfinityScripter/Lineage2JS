@@ -108,7 +108,7 @@ export class NCClanWnd {
             const button = layer.button(this.element, 11 + index % 3 * 80, [202, 227, 252, 281, 306][Math.floor(index / 3)], 76, 23, "L2UI_CH3.BUTTON.Btn1_normal", "L2UI_CH3.BUTTON.Btn1_normalOn", "L2UI_CH3.BUTTON.Btn1_normal", this.strings.sysStrings[arrLabels[index]], () => {
                 const row = this.rows[this.selectedIndex];
 
-                if (this.onAction) this.onAction(action, row ? { name: row.name, level: row.level, classId: row.dataClassId, objectId: row.dataObjectId, isOnline: row.isOnline } : null);
+                if (this.onAction) this.onAction(action, row ? { ...row, classId: row.dataClassId, objectId: row.dataObjectId } : null);
             });
 
             button.dataset.clanAction = action;
@@ -311,10 +311,13 @@ export class NCClanWnd {
             [0, 1, 3, 5, 6, 7, 9, 12, 13].forEach(index => this.enabled[index] = false);
             [4, 8, 11, 14].forEach(index => this.enabled[index] = true);
         }
-        if (user.pledgePrivileges[0] & 1) this.enabled[0] = true;
-        if (user.pledgePrivileges[0] & 2) this.enabled[1] = true;
-        if (user.pledgePrivileges[0] & 8) this.enabled[9] = true;
-        if (user.pledgePrivileges[1] & 4) this.enabled[6] = this.enabled[7] = true;
+        const rights = user.pledgePrivileges[0]; // bits of ClanAccess in the Interlude server
+
+        if (rights & 1 << 1) this.enabled[0] = true;
+        if (rights & 1 << 2) this.enabled[1] = true;
+        if (rights & 1 << 5) this.enabled[6] = this.enabled[7] = true;
+        if (rights & 1 << 6) this.enabled[3] = true;
+        if (rights & 1 << 7) this.enabled[9] = this.enabled[12] = this.enabled[13] = true;
         if (user.clanId <= 0) this.enabled.fill(false);
         if (user.isNoble) this.enabled[1] = this.enabled[2] = true;
         this.buttons.forEach((button, index) => {

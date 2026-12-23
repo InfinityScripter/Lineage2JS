@@ -196,6 +196,14 @@ export enum SystemMessage_T {
     FishExhausted = 1665,
     ReelingMasteryPenalty = 1671,
     PumpingMasteryPenalty = 1672,
+    NotEnoughAdena = 279,
+    SelectAugmentationTarget = 1957,
+    SelectAugmentationCatalyst = 1958,
+    RequiresGemstones = 1959,
+    AugmentationSuccessful = 1962,
+    SelectAugmentationRemoval = 1963,
+    AugmentationRemoved = 1965,
+    PressAugmentToBegin = 1984,
 }
 
 export default SystemMessage_T;

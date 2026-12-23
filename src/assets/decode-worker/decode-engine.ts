@@ -387,11 +387,10 @@ function resolveCharacterPartPaths(row: Record<string, any>, headParts: Characte
     if (armor.underwear) {
         const underwear = armorRows.find(row => row.id === armor.underwear);
 
-        if (!underwear || underwear.body_part !== SchemasC4.CHARACTER_UNDERWEAR_SLOT)
-            throw new Error(`Armor '${armor.underwear}' does not fit 'underwear'.`);
+        if (!underwear) throw new Error(`Armor '${armor.underwear}' does not exist.`);
 
-        // Underwear pairs use the chargrp body order: upper, lower, hands, feet.
-        getCharacterUnderwearPaths(row, underwear).forEach((part, i) => {
+        // Underwear pairs use the chargrp body order: upper, lower, hands, feet. Tattoos are worn here too and show nothing.
+        if (underwear.body_part === SchemasC4.CHARACTER_UNDERWEAR_SLOT) getCharacterUnderwearPaths(row, underwear).forEach((part, i) => {
             if (part[0] && part[1]) bodyParts[i] = [part];
         });
     }
@@ -2195,7 +2194,7 @@ export class DecodeEngine {
         const cacheSettings = { cache: settings.cache };
         const cached = await DecodeCache.loadCachedLibrary("game_strings", cacheSettings);
 
-        if (cached && cached.staticObjectNames) return cached;
+        if (cached && cached.refineryOptions) return cached;
 
         const strings = await this.buildGameStrings();
 
@@ -2214,7 +2213,7 @@ export class DecodeEngine {
         await localization.decode();
         await localization.load();
 
-        const [messages, sysStrings, servers, actions, logon, classes, tables, items, weapons, armor, etcItems, symbols, commands, npcNames, , quests, residences, recipes, hennas, zoneNames, zoneNameMasks, npcGroups, staticObjectNames] = await Promise.all([
+        const [messages, sysStrings, servers, actions, logon, classes, tables, items, weapons, armor, etcItems, symbols, commands, npcNames, , quests, residences, recipes, hennas, zoneNames, zoneNameMasks, npcGroups, staticObjectNames, options, variations] = await Promise.all([
             (new UDataFile(SchemasC4.SCHEMA_SYSTEMMSG_E_DAT, "assets/system/systemmsg-e.dat").asReadable()).decode(),
             (new UDataFile(SchemasC4.SCHEMA_SYSSTRING_E_DAT, "assets/system/sysstring-e.dat").asReadable()).decode(),
             (new UDataFile(SchemasC4.SCHEMA_SERVERNAME_E_DAT, "assets/system/servername-e.dat").asReadable()).decode(),
@@ -2237,7 +2236,9 @@ export class DecodeEngine {
             (new UDataFile(SchemasC4.SCHEMA_ZONENAME_E_DAT, "assets/system/zonename-e.dat").asReadable()).decode(),
             this.decodeZoneNameMasks(),
             (new UDataFile(SchemasC4.SCHEMA_NPCGRP_DAT, "assets/system/Npcgrp.dat").asReadable()).decode(),
-            (new UDataFile(SchemasC4.SCHEMA_STATICOBJECT_E_DAT, "assets/system/staticobject-e.dat").asReadable()).decode()
+            (new UDataFile(SchemasC4.SCHEMA_STATICOBJECT_E_DAT, "assets/system/staticobject-e.dat").asReadable()).decode(),
+            (new UDataFile(SchemasC4.SCHEMA_OPTIONDATA_CLIENT_E_DAT, "assets/system/optiondata_client-e.dat").asReadable()).decode(),
+            (new UDataFile(SchemasC4.SCHEMA_VARIATIONEFFECTGRP_E_DAT, "assets/system/variationeffectgrp-e.dat").asReadable()).decode()
         ]);
         const itemInfos: Record<number, ItemInfo_T> = {};
 
@@ -2271,7 +2272,11 @@ export class DecodeEngine {
             bodyPart: 0,
             pDef: 0,
             mDef: 0,
-            mpBonus: 0
+            mpBonus: 0,
+            durability: 0,
+            sets: [[row.set_ids, row.set_bonus], [row.set_extra_id, row.set_extra_bonus], [row.set_extra_id_2, row.set_extra_bonus_2]].map(([ids, effect]) => ({ itemIds: ids.split(",").map(Number).filter(Boolean), effect })),
+            setEnchant: row.set_enchant,
+            setEnchantEffect: row.set_enchant_bonus
         }; // NWindow 0x1006b130 turns the literal "\n" into line breaks.
 
         for (const row of weapons) Object.assign(itemInfos[row.id], {
@@ -2290,7 +2295,8 @@ export class DecodeEngine {
             mpConsume: row.mp_consume,
             shieldPDef: row.shield_pdef,
             shieldRate: row.shield_rate,
-            avoidModify: row.avoid_mod
+            avoidModify: row.avoid_mod,
+            durability: row.durability
         });
         for (const row of armor) Object.assign(itemInfos[row.id], {
             templateClass: "armor",
@@ -2303,7 +2309,8 @@ export class DecodeEngine {
             bodyPart: row.body_part,
             pDef: row.physical_defence,
             mDef: row.magical_defence,
-            mpBonus: row.mp_bonus
+            mpBonus: row.mp_bonus,
+            durability: row.durability
         });
         for (const row of etcItems) Object.assign(itemInfos[row.id], {
             templateClass: "etc",
@@ -2398,6 +2405,8 @@ export class DecodeEngine {
             obsceneWords: [], // obscene.datarows.map((row: any) => row.text), // don't care tbh
             residences: Object.fromEntries(residences.datarows.slice().reverse().filter((row: any) => row.tag).map((row: any) => [row.id, row.castle_name])),
             recipes: recipes.datarows.map((row: any) => ({ id: row.id_mk, itemId: row.id_recipe, level: row.level, productId: row.id_item, count: row.count, mpCost: row.mp_cost, successRate: row.success_rate, materials: row.materials })),
+            refineryName: variations.datarows[0].name,
+            refineryOptions: Object.fromEntries(options.datarows.map((row: any) => [row.id, { quality: row.quality, lines: [row.desc_1, row.desc_2, row.desc_3].filter(Boolean) }])),
             hennas: Object.fromEntries(hennas.datarows.map((row: any) => [row.id, { dyeItemId: row.dye_id, name: row.name, icon: row.icon, addName: row.symbol_add_name, description: row.symbol_add_desc.replace(/\\n/g, "\n") }])),
             quests: quests.datarows.map((row: any) => ({
                 tag: row.tag,

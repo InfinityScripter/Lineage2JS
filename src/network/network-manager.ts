@@ -1247,6 +1247,14 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                         this.items.enchantSkillInfo = GamePackets.readEnchantSkillInfo(packet);
                         this.ui.showEnchantSkillInfo(this.items.enchantSkillInfo);
                         break;
+                    case GamePackets.GameServerExPacket_T.ExShowVariationMakeWindow: this.ui.showRefineryWnd(false); break;
+                    case GamePackets.GameServerExPacket_T.ExShowVariationCancelWindow: this.ui.showRefineryWnd(true); break;
+                    case GamePackets.GameServerExPacket_T.ExPutItemResultForVariationMake: this.items.onRefineryTarget(packet); break;
+                    case GamePackets.GameServerExPacket_T.ExPutIntensiveResultForVariationMake: this.items.onRefineryRefiner(packet); break;
+                    case GamePackets.GameServerExPacket_T.ExPutCommissionResultForVariationMake: this.items.onRefineryGemstone(packet); break;
+                    case GamePackets.GameServerExPacket_T.ExVariationResult: this.items.onRefineryResult(packet); break;
+                    case GamePackets.GameServerExPacket_T.ExPutItemResultForVariationCancel: this.items.onUnrefineryItem(packet); break;
+                    case GamePackets.GameServerExPacket_T.ExVariationCancelResult: this.items.onUnrefineryResult(packet); break;
                     case GamePackets.GameServerExPacket_T.ExQuestInfo: if (packet.getRemaining()) throw new Error("Invalid ExQuestInfo payload."); this.ui.showQuestInfo(); break;
                     case GamePackets.GameServerExPacket_T.ExShowQuestMark: this.community.onShowQuestMark(packet); break;
                     case GamePackets.GameServerExPacket_T.ExSendManorList: this.items.manors = GamePackets.readManorList(packet); break;
@@ -1311,6 +1319,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                         if (packet.getRemaining()) throw new Error("Invalid ExPCCafePointInfo payload.");
                         break; // NWindow 0x10065670 -> RequestServerList on the closed login connection.
                     case GamePackets.GameServerExPacket_T.ExSetCompassZoneCode: packet.d(); break; // shortcut: read only, the compass does not show the kind of zone yet
+                    case GamePackets.GameServerExPacket_T.PledgeReceivePowerInfo: this.community.onPledgeReceivePowerInfo(packet); break;
                     case GamePackets.GameServerExPacket_T.ExShowScreenMessage: this.ui.showScreenMessage(GamePackets.readScreenMessage(packet)); break;
                     case GamePackets.GameServerExPacket_T.ExDuelAskStart: {
                         const name = packet.S(), isParty = packet.d() === 1, game = this.session.game;
@@ -1511,6 +1520,10 @@ export class NetworkManager implements IEngineComponent<GameManager> {
     public requestShortCutUse(page: number, slot: number, ctrl: boolean = false, shift: boolean = false) { return this.items.requestShortCutUse(page, slot, ctrl, shift); }
     public requestItemList() { return this.items.requestItemList(); }
     public useItem(objectId: number) { return this.items.useItem(objectId); }
+    public confirmRefinery(objectIds: number[], count?: number) { this.items.confirmRefinery(objectIds, count); }
+    public refine(objectIds: number[], count: number) { this.items.refine(objectIds, count); }
+    public confirmUnrefinery(objectId: number) { this.items.confirmUnrefinery(objectId); }
+    public unrefine(objectId: number) { this.items.unrefine(objectId); }
     public chooseInventoryItem(objectId: number) { return this.items.chooseInventoryItem(objectId); }
     public toggleShortCut(page: number, slot: number) {
         const shortcut = this.items.shortcuts.get(page * GamePackets.SHORTCUT_SLOTS_PER_PAGE + slot);
@@ -1632,9 +1645,10 @@ export class NetworkManager implements IEngineComponent<GameManager> {
     public withdrawPledge() { return this.community.withdrawPledge(); }
     public oustPledgeMember(name: string) { return this.community.oustPledgeMember(name); }
     public giveNickName(name: string, title: string) { return this.community.giveNickName(name, title); }
-    public requestPledgePower() { return this.community.requestPledgePower(); }
-    public requestMemberPledgePower(objectId: number) { return this.community.requestMemberPledgePower(objectId); }
-    public setMemberPledgePower(objectId: number, privs: Uint8Array) { return this.community.setMemberPledgePower(objectId, privs); }
+    public requestPledgePower(grade: number) { return this.community.requestPledgePower(grade); }
+    public requestMemberPledgePower(name: string) { return this.community.requestMemberPledgePower(name); }
+    public setMemberPledgeGrade(name: string, grade: number) { return this.community.setMemberPledgeGrade(name, grade); }
+    public setPledgePower(grade: number, privs: Uint8Array) { return this.community.setPledgePower(grade, privs); }
     public startPledgeWar(pledgeName: string) { return this.community.startPledgeWar(pledgeName); }
     public stopPledgeWar(pledgeName: string) { return this.community.stopPledgeWar(pledgeName); }
     public surrenderPledgeWar(pledgeName: string) { return this.community.surrenderPledgeWar(pledgeName); }
