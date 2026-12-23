@@ -210,6 +210,9 @@ export class NetworkManager implements IEngineComponent<GameManager> {
             case CommandType_T.walk: case CommandType_T.run: this.session.game.changeMoveType(type === CommandType_T.run); break;
             case CommandType_T.attack: case CommandType_T.attackforce: case CommandType_T.attackstand: this.useAction(ActionType_T.attack, type === CommandType_T.attackforce || type === CommandType_T.attack && isCtrl, type === CommandType_T.attackstand || type === CommandType_T.attack && isFixed); break;
             case CommandType_T.trade: this.useAction(ActionType_T.trade); break;
+            case CommandType_T.duel: this.useAction(ActionType_T.duel); break;
+            case CommandType_T.withdraw: this.useAction(ActionType_T.withdraw); break;
+            case CommandType_T.partyduel: this.useAction(ActionType_T.partyduel); break;
             case CommandType_T.targetnext: this.useAction(ActionType_T.targetnext, false, isShift); break;
             case CommandType_T.pickup: this.useAction(ActionType_T.Pickup, false, isShift); break;
             case CommandType_T.assist: this.useAction(ActionType_T.assist, false, isShift); break;
@@ -1309,6 +1312,16 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                         break; // NWindow 0x10065670 -> RequestServerList on the closed login connection.
                     case GamePackets.GameServerExPacket_T.ExSetCompassZoneCode: packet.d(); break; // shortcut: read only, the compass does not show the kind of zone yet
                     case GamePackets.GameServerExPacket_T.ExShowScreenMessage: this.ui.showScreenMessage(GamePackets.readScreenMessage(packet)); break;
+                    case GamePackets.GameServerExPacket_T.ExDuelAskStart: {
+                        const name = packet.S(), isParty = packet.d() === 1, game = this.session.game;
+
+                        this.ui.showDuelInvite(name, isParty, isAccepted => { if (this.session.game === game) game.answerDuel(isParty, isAccepted); });
+                        break;
+                    }
+                    case GamePackets.GameServerExPacket_T.ExDuelReady:
+                    case GamePackets.GameServerExPacket_T.ExDuelStart: packet.d(); break; // the server tells the rest with system messages
+                    case GamePackets.GameServerExPacket_T.ExDuelEnd: packet.d(); this.ui.setDuelOpponent(null); break;
+                    case GamePackets.GameServerExPacket_T.ExDuelUpdateUserInfo: this.ui.setDuelOpponent(GamePackets.readDuelUserInfo(packet)); break;
                     case GamePackets.GameServerExPacket_T.ExRedSky: packet.d(); break; // shortcut: read only, the sky keeps its colour
                     case GamePackets.GameServerExPacket_T.ExUseSharedGroupItem: { // potions and other items with a common reuse time, seconds
                         const itemId = packet.d();
@@ -1420,6 +1433,14 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                 break;
             }
             case ActionType_T.partyleave: this.community.withdrawParty(); break;
+            case ActionType_T.duel: case ActionType_T.partyduel: {
+                const target = this.actors.objects.get(this.getTargetId());
+
+                if (target && target.kind === "player") this.session.game.requestDuel(target.name, id === ActionType_T.partyduel);
+                else this.ui.addSystemMessage(this.ui.getStrings().systemMessages[SystemMessage_T.NoDuelOpponent], 0xffb09b79);
+                break;
+            }
+            case ActionType_T.withdraw: this.session.game.surrenderDuel(); break;
             case ActionType_T.vendor: this.items.requestPrivateStoreManageSell(); break;
             case ActionType_T.partymatching: this.ui.openPartyMatch(); break;
             case ActionType_T.petpickup: {

@@ -236,6 +236,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     protected olympiadControlWnd: OlympiadControlWndView_T = null;
     protected isOlympiadObserver = false;
     protected olympiadPlayerWnds: OlympiadPlayerWndView_T[] = [];
+    protected duelWnd: OlympiadPlayerWndView_T = null; // the opponent of an Interlude duel
     protected olympiadAbnormalWnds: AbnormalStatusWndView_T[] = [];
     protected olympiadTargetWnd: OlympiadTargetWndView_T = null;
     protected windowGroup = WindowGroup_T.Game;
@@ -735,6 +736,8 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         };
         this.chatWnd.onHideOptions = () => this.chatFilterWnd.setVisible(false);
         this.chatFilterWnd.onApply = (index, filter) => this.chatWnd.setFilter(index, filter);
+        this.duelWnd = this.skin.createOlympiadPlayerWnd(this.layer, GamePackets.OlympiadSide_T.PlayerTwo);
+        this.duelWnd.element.style.pointerEvents = "none";
         this.olympiadPlayerWnds = [this.skin.createOlympiadPlayerWnd(this.layer, GamePackets.OlympiadSide_T.PlayerOne), this.skin.createOlympiadPlayerWnd(this.layer, GamePackets.OlympiadSide_T.PlayerTwo)];
         this.olympiadAbnormalWnds = [this.skin.createAbnormalStatusWnd(this.layer), this.skin.createAbnormalStatusWnd(this.layer)];
         this.olympiadTargetWnd = this.skin.createOlympiadTargetWnd(this.layer);
@@ -1861,6 +1864,18 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             [SystemMessage_T.PartyInvitationFindersKeepers, SystemMessage_T.PartyInvitationRandom, SystemMessage_T.PartyInvitationRandomIncludingSpoil, SystemMessage_T.PartyInvitationByTurn, SystemMessage_T.PartyInvitationByTurnIncludingSpoil][itemDistribution]
         );
     }
+    public showDuelInvite(name: string, isParty: boolean, onAnswer: (isAccepted: boolean) => void) {
+        const message = isParty ? SystemMessage_T.PartyDuelInvitation : SystemMessage_T.DuelInvitation;
+
+        this.yesNoDialogBox.show(this.formatSystemMessage(message, name), DialogType_T.YES_NO, onAnswer, true, 10000, message);
+    }
+    public setDuelOpponent(info: GamePackets.OlympiadUserInfo_T) {
+        this.duelWnd.setVisible(!!info);
+        if (!info) return;
+
+        this.duelWnd.setInfo(info);
+        this.layer.place(this.duelWnd.element, Math.trunc((this.nwindow.canvas.width - 348) / 2), 48); // under the target window
+    }
     public showTradeInvite(name: string, onAnswer: (isAccepted: boolean) => void) { this.yesNoDialogBox.show(this.formatSystemMessage(SystemMessage_T.TradeInvitation, name), DialogType_T.YES_NO, onAnswer, true, 10000, SystemMessage_T.TradeInvitation); }
     public showAllyInvite(requestor: string, allyName: string, onAnswer: (isAccepted: boolean) => void) { this.yesNoDialogBox.show(this.formatSystemMessage(SystemMessage_T.AllianceInvitation, requestor, allyName), DialogType_T.YES_NO, onAnswer, true, 10000, SystemMessage_T.AllianceInvitation); }
     public showPledgeInvite(requestor: string, pledgeName: string, onAnswer: (isAccepted: boolean) => void) { this.yesNoDialogBox.show(this.formatSystemMessage(SystemMessage_T.ClanInvitation, requestor, pledgeName), DialogType_T.YES_NO, onAnswer, true, 10000, SystemMessage_T.ClanInvitation); }
@@ -2444,6 +2459,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.recordMark.setVisible(false);
         this.zoneTitleWnd.clear();
         this.screenMessageWnd.clear();
+        this.duelWnd.setVisible(false);
         this.dialogBox.hide();
         this.yesNoDialogBox.hide();
         this.gauges.clear();

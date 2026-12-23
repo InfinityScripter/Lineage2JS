@@ -340,6 +340,11 @@ export enum GameServerExPacket_T {
     ExShowScreenMessage = 0x38,
     ExRedSky = 0x40,
     ExUseSharedGroupItem = 0x49,
+    ExDuelAskStart = 0x4b,
+    ExDuelReady = 0x4c,
+    ExDuelStart = 0x4d,
+    ExDuelEnd = 0x4e,
+    ExDuelUpdateUserInfo = 0x4f,
     ExPluginEvent = 0x7f01
 }
 export enum GameClientExPacket_T {
@@ -361,7 +366,10 @@ export enum GameClientExPacket_T {
     RequestExPledgeCrestLarge = 0x10,
     RequestExSetPledgeCrestLarge = 0x11,
     RequestOlympiadObserverEnd = 0x12,
-    RequestOlympiadMatchList = 0x13
+    RequestOlympiadMatchList = 0x13,
+    RequestDuelStart = 0x27,
+    RequestDuelAnswerStart = 0x28,
+    RequestDuelSurrender = 0x30
 }
 
 export enum GameClientPacket_T {
@@ -2079,6 +2087,18 @@ export function readEnchantSkillInfo(packet: PacketReader): EnchantSkillInfo_T {
     if (id <= 0 || level <= 0 || packet.getRemaining()) throw new Error(`Invalid ExEnchantSkillInfo for skill ${id}.`);
 
     return { id, level, spCost, expCost, rate, requirements };
+}
+
+export function readDuelUserInfo(packet: PacketReader): OlympiadUserInfo_T {
+    const name = packet.S(), objectId = packet.d(), classId = packet.d();
+
+    packet.d();
+    const curHp = packet.d(), maxHp = packet.d();
+
+    packet.d();
+    packet.d();
+
+    return { side: OlympiadSide_T.PlayerTwo, objectId, name, classId, curHp, maxHp, curCp: packet.d(), maxCp: packet.d() };
 }
 
 export function readScreenMessage(packet: PacketReader) { // Interlude: the text itself, or a system message with its parameters.

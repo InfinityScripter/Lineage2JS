@@ -4,7 +4,7 @@ const process = require("process");
 
 const argOutdir = process.argv.findIndex(x => x === "--outdir");
 const isSmall = process.env.SMALL === "1"; // for phones on a slow network
-const dirOutput = argOutdir === -1 ? isSmall ? path.resolve(__dirname, "../bin-small") : null : path.resolve(__dirname, process.argv[argOutdir + 1]);
+const dirOutput = process.env.OUT ? path.resolve(process.env.OUT) : argOutdir === -1 ? isSmall ? path.resolve(__dirname, "../bin-small") : null : path.resolve(__dirname, process.argv[argOutdir + 1]);
 
 const bundleConfigs = {
     mode: "development",

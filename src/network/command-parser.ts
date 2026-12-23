@@ -109,6 +109,9 @@ export enum CommandType_T { // CommandName-e.dat IDs used by FL2GameData::GetCom
     summonmove = 107,
     unsummon = 108,
     "View Current Results" = 109,
+    duel = 111,
+    withdraw = 112,
+    partyduel = 113,
 }
 
 export enum ActionType_T { // ActionName-e.dat macro command IDs.
@@ -143,6 +146,9 @@ export enum ActionType_T { // ActionName-e.dat macro command IDs.
     petmove = 54,
     recstartstop = 55,
     invitechannel = 56,
+    duel = 58,
+    withdraw = 59,
+    partyduel = 60,
 }
 
 export function getSkillCommandId(commands: Record<string, number>, name: string): number {

@@ -315,6 +315,9 @@ export class GameClient {
     public answerJoinPledge(isAccepted: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestAnswerJoinPledge).d(isAccepted ? 1 : 0)); }
     public requestJoinParty(name: string, itemDistribution: GamePackets.PartyLootType_T) { this.send(this.write(GamePackets.GameClientPacket_T.RequestJoinParty).S(name).d(itemDistribution)); }
     public answerJoinParty(isAccepted: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestAnswerJoinParty).d(isAccepted ? 1 : 0)); }
+    public requestDuel(name: string, isParty: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestDuelStart).S(name).d(isParty ? 1 : 0)); }
+    public answerDuel(isParty: boolean, isAccepted: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestDuelAnswerStart).d(isParty ? 1 : 0).d(0).d(isAccepted ? 1 : 0)); }
+    public surrenderDuel() { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestDuelSurrender)); }
     public requestFriendInvite(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.RequestFriendInvite).S(name)); }
     public answerFriendInvite(isAccepted: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestAnswerFriendInvite).d(isAccepted ? 1 : 0)); }
     public sendBypassBuildCmd(command: string) { this.send(this.write(GamePackets.GameClientPacket_T.SendBypassBuildCmd).S(command)); } // UNetworkHandler::SendBypassBuildCmd, Engine.dll 0x6c8fd0: "cS", 0x5b.
