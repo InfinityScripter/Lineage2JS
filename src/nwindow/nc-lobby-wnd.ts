@@ -1,4 +1,5 @@
 import EXPERIENCE_TABLE from "../game/experience";
+import { hasTouchLayout } from "../touch/touch-mode";
 import NCComboBox from "./nc-combo-box";
 import { DigitFont_T, FontType_T } from "./nwindow-canvas";
 import type { NDomLayer, NDomButton_T } from "./ndom";
@@ -210,7 +211,7 @@ export class NCLobbyWnd { // NCLobbyWnd OnCreate 0x1009cff0, OnPaint 0x1009c7e0:
         const width = screenWidth, height = screenHeight - BOTTOM_STRIP;
 
         this.layer.place(this.element, 0, 0, width, height);
-        this.layer.place(this.startWnd.element, Math.trunc(width / 2 - 140 / 2), height - 49 - 10);
+        this.layer.place(this.startWnd.element, hasTouchLayout() ? width - 120 - 34 - 140 - 10 : Math.trunc(width / 2 - 140 / 2), height - 49 - 10); // a small screen shows the character closer to the bottom
         this.layer.place(this.functionWnd.element, width - 120 - 34, height - 138 - 10);
     }
 

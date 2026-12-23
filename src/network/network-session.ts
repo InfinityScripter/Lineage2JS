@@ -85,7 +85,7 @@ export class NetworkSession {
 
         this.lobby.showLogin();
         setLoadingProgress(0.9, loadingTexts.loginLighting(), true);
-        while (!render.isSectorWarm(render.getLevel())) await new Promise(resolve => setTimeout(resolve, 50));
+        while (render.getLevel() && !render.isSectorWarm(render.getLevel())) await new Promise(resolve => setTimeout(resolve, 50));
         this.network.ui.showLogin();
         if (firstLogin) void asset.precacheCharacters();
     }
@@ -194,6 +194,12 @@ export class NetworkSession {
         if (this.gmTransfer) this.gmTransfer.selectedSlot = index;
         this.lobby.select(index);
         this.network.ui.setSelectedCharacter(index);
+    }
+
+    public async showCreate() {
+        if (this.lobby.hasPicture()) setLoadingProgress(0.5, loadingTexts.loginScreens(0, 1, ["character creation"]), true);
+        await this.lobby.showCreate();
+        this.network.ui.showCreateCharacter(this.templates);
     }
 
     public cancelCreate() {

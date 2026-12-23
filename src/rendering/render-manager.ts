@@ -36,6 +36,7 @@ import EnvInfo from "./env-info";
 import type AudioManager from "../audio/audio-manager";
 import ReverbEnvironment from "../audio/reverb-environment";
 import { getMintedSoundUri } from "../assets/sound-uris";
+import ScreenPicture, { type PictureLight_T } from "./screen-picture";
 import { retainSharedTextureBuffer } from "../assets/decoders/texture-decoder";
 import { setUseTrilinear, setTextureDetail } from "../materials/texture-settings";
 import InstancedSpriteBatcher from "../objects/emitters/instanced-sprite-batcher";
@@ -70,7 +71,7 @@ import ActorOwnershipComponent from "../objects/components/actor-ownership-compo
 import { setScriptObjectProperty } from "../objects/actor-properties";
 import type PawnAttackComponent from "../objects/components/pawn-attack-component";
 import type SkillVisualEffect from "@l2js/engine/skills/skill-visual-effect";
-import NPawnLightComponent from "./components/pawn-light-component";
+import NPawnLightComponent, { type PawnLight_T } from "./components/pawn-light-component";
 import AmbientSoundComponent from "../audio/components/ambient-sound-component";
 import type HairSimulationComponent from "../objects/components/hair-simulation-component";
 import type { INpcDefinition, INpcEquipment } from "@l2js/engine/contracts/pawn";
@@ -200,6 +201,8 @@ export class RenderManager implements IEngineComponent<GameManager> {
     public readonly objectGroup = new Object3D();
     public readonly mixer = new SkeletalAnimationMixer(this.scene);
     public readonly skyRenderer = new SkyRenderer();
+    protected picture: ScreenPicture = null;
+    protected pictureLight: PictureLight_T = null;
     public get globalSky() { return this.skyRenderer.globalSky; }
     public readonly skillLightProbe = new SkillLightProbe();
 
@@ -883,6 +886,16 @@ export class RenderManager implements IEngineComponent<GameManager> {
         this.renderer.setSize(width, height, updateStyle);
 
         this.lastSize.set(width, height);
+    }
+
+    /** A picture behind the pawns instead of a level. Its light falls on them, as they stand in no zone. */
+    public setPicture(url: string | null, horizontalFov?: number, light: PictureLight_T = null): void {
+        this.picture?.dispose();
+        this.picture = url ? new ScreenPicture(url, horizontalFov, () => { this.needsUpdate = true; }) : null;
+        this.pictureLight = light;
+        this.camera.clearViewOffset();
+        this.crowd.isPicture = !!url;
+        this.needsUpdate = true;
     }
 
     public setHorizontalFov(fov = DEFAULT_HORIZONTAL_FOV, maxAspect = Infinity) {
@@ -1621,7 +1634,10 @@ export class RenderManager implements IEngineComponent<GameManager> {
         const state = this.resolvePawnLocation(actor);
         const sector = state.sector;
 
-        if (!sector) return;
+        if (!sector) {
+            if (this.pictureLight) this.lightActorMeshes(actor, this.pictureLight, [], sunAmbient, this.pictureLight.lights, (actor as BaseActor).getRenderSphere());
+            return;
+        }
 
         const zoneInfo = state.zoneIndex === null ? null : sector.bspZones[state.zoneIndex]?.zoneInfo;
         const renderable = (actor as BaseActor).isActor ? (actor as BaseActor).findComponent<PawnRenderableComponent>("pawnRenderable") : null;
@@ -1687,6 +1703,19 @@ export class RenderManager implements IEngineComponent<GameManager> {
 
         if (pawnLights) pawnLights.updateLighting(lightingSphere);
 
+        this.lightActorMeshes(actor, ambientZone || zoneInfo, state.lights, sunAmbient, skillLights ? skillLights.getLights() : pawnLights ? pawnLights.getLights() : undefined, lightingSphere);
+
+        state.lightingRootPosition.copy(lightingSphere ? lightingSphere.center : center);
+        state.envVersion = envVersion;
+        state.ambientZoneVersion = ambientZoneVersion;
+        state.pawnLightVersion = pawnLightVersion;
+        state.skillLightVersion = skillLightVersion;
+        state.ambientR = sunAmbient.r;
+        state.ambientG = sunAmbient.g;
+        state.ambientB = sunAmbient.b;
+    }
+
+    protected lightActorMeshes(actor: THREE.Object3D, zone: any, lights: DynamicLight[], sunAmbient: ColorByte, pawnLights: readonly PawnLight_T[] | undefined, sphere: Sphere): void {
         arrLightingObjects.length = 0;
         arrLightingObjects.push(actor);
 
@@ -1697,17 +1726,8 @@ export class RenderManager implements IEngineComponent<GameManager> {
             for (const child of object.children) if (!(child as BaseActor).isActor) arrLightingObjects.push(child);
 
             if (object.layers.mask !== 0 && (object as LitSkinnedMesh).isLitSkinnedMesh)
-                (object as LitSkinnedMesh).updateActorLighting(ambientZone || zoneInfo, state.lights, sunAmbient, skillLights ? skillLights.getLights() : pawnLights ? pawnLights.getLights() : undefined, lightingSphere);
+                (object as LitSkinnedMesh).updateActorLighting(zone, lights, sunAmbient, pawnLights, sphere);
         }
-
-        state.lightingRootPosition.copy(lightingSphere ? lightingSphere.center : center);
-        state.envVersion = envVersion;
-        state.ambientZoneVersion = ambientZoneVersion;
-        state.pawnLightVersion = pawnLightVersion;
-        state.skillLightVersion = skillLightVersion;
-        state.ambientR = sunAmbient.r;
-        state.ambientG = sunAmbient.g;
-        state.ambientB = sunAmbient.b;
     }
 
     protected updateViewBillboards(camera: PerspectiveCamera) {
@@ -2269,7 +2289,8 @@ export class RenderManager implements IEngineComponent<GameManager> {
         // Render Sky (Background)
         this.renderer.clear();
 
-        this.skyRenderer.render(this.renderer);
+        if (this.picture) this.picture.render(this.renderer, this.camera);
+        else this.skyRenderer.render(this.renderer);
         if (this.fogInfoVolumes && this.environmentPresentation.outdoorFog)
             this.fogInfoVolumes.draw(this.renderer, this.camera, this.frustum, this.arrSceneSectors, this.environment.getTimeOfDay(), this.manUI.fogPreset);
 

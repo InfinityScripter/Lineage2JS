@@ -801,8 +801,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                 break;
             case GamePackets.GameServerPacket_T.CharTemplates:
                 this.session.templates = GamePackets.readCharTemplates(packet);
-                this.ui.showCreateCharacter(this.session.templates);
-                this.session.lobby.showCreate();
+                void this.session.showCreate();
                 break;
             case GamePackets.GameServerPacket_T.CharCreateOk: this.session.onCharCreateOk(packet); break;
             case GamePackets.GameServerPacket_T.NewCharacterFail:

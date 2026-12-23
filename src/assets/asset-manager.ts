@@ -23,6 +23,7 @@ import DecodeWorkerClient, { setETC2Textures } from "./decode-worker/decode-work
 import { ETC2_PUNCH_FORMAT } from "./dds/etc-transcode";
 import type { ClientConfig_T, GameStrings_T, MatineeScene_T, PlayerSkillInfo_T, UITexture_T } from "./decode-worker/decode-protocol";
 import { hasCachedLibrary } from "./decode-worker/decode-cache";
+import { findCacheFile } from "./decode-worker/cache-storage";
 import { refreshSoundBlobUris, revokeSoundUri } from "./sound-uris";
 import { AnimationClip, MathUtils, Matrix4, Vector3 } from "three";
 import type { SectorObject } from "../objects/zone-object";
@@ -86,6 +87,7 @@ const tmpCameraMovement = new Vector3();
 
 type PendingStaticMeshBuild_T = { sector: SectorObject, library: DecodeLibrary, steps: Generator<void, void> };
 type BuildSteps_T = { steps: Generator<void, unknown>, resolve: (value: any) => void, reject: (error: unknown) => void };
+export type LobbyPictures_T = { login: string, select: string, camera: { position: [number, number, number], quaternion: [number, number, number, number] } };
 export type AssetList_T = { supported: Record<string, string>, unsupported: string[] };
 
 type StartupStage_T = "settings" | "character data" | "environment" | "music" | "player model" | "player scripts" | "effects" | "sky" | "game text";
@@ -290,6 +292,7 @@ export class AssetManager implements IEngineComponent<GameManager> {
     protected charGroups: ICharacterGroup[] = [];
     protected characterPrecache: Promise<void> = null;
     protected startupLevelLibrary: Promise<DecodeLibrary> = null;
+    public lobbyPictures: LobbyPictures_T = null;
     protected effectLibrary: DecodeLibrary = null;
     protected gameplayEffectsLoad: Promise<void> = null;
     protected arrCursors: string[] = [];
@@ -391,6 +394,18 @@ export class AssetManager implements IEngineComponent<GameManager> {
 
         this.decodeWorker = this.createDecodeWorker();
         this.decodeWorker.waitFrame = () => this.isStreaming && this.gameManager.getCurrentTime() > 0 ? this.waitFrameBudget() : null;
+    }
+
+    /** Pictures of the login and character screens made on a computer: a phone has no memory for the 3D scene. Null when the page server has none. */
+    protected async loadLobbyPictures(): Promise<LobbyPictures_T | null> {
+        const read = (name: string) => findCacheFile(this.loadSettings, async dir => (await dir.getFileHandle(name)).getFile());
+        const [login, select, camera] = await Promise.all([read("lobby-login.jpg"), read("lobby-select.jpg"), read("lobby-select.json")]);
+
+        if (!login || !select || !camera) return null;
+
+        const [loginUrl, selectUrl] = await Promise.all([login, select].map(async file => URL.createObjectURL(new Blob([await file.arrayBuffer()], { type: "image/jpeg" }))));
+
+        return { login: loginUrl, select: selectUrl, camera: JSON.parse(new TextDecoder().decode(await camera.arrayBuffer())) };
     }
 
     protected createDecodeWorker(): DecodeWorkerClient { return new DecodeWorkerClient(this.decodeWorkerPoolSize); }
@@ -502,7 +517,8 @@ export class AssetManager implements IEngineComponent<GameManager> {
         ]);
         updateProgress(progress);
 
-        if (isLogin) {
+        if (isLogin && isTouchMode()) this.lobbyPictures = await this.loadLobbyPictures();
+        if (isLogin && !this.lobbyPictures) {
             this.startupLevelLibrary = this.decodeWorker.decodeSector("lobby", this.loadSettings, true);
             // Surface an early lobby decode failure while the other startup loads are pending.
             await Promise.race([startup, this.startupLevelLibrary]);
