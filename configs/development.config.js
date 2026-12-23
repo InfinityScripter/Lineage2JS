@@ -3,12 +3,13 @@ const path = require("path");
 const process = require("process");
 
 const argOutdir = process.argv.findIndex(x => x === "--outdir");
-const dirOutput = argOutdir === -1 ? null : path.resolve(__dirname, process.argv[argOutdir + 1]);
+const isSmall = process.env.SMALL === "1"; // for phones on a slow network
+const dirOutput = argOutdir === -1 ? isSmall ? path.resolve(__dirname, "../bin-small") : null : path.resolve(__dirname, process.argv[argOutdir + 1]);
 
 const bundleConfigs = {
     mode: "development",
-    devtool: "source-map",
-    minimize: false,
+    devtool: isSmall ? false : "source-map",
+    minimize: isSmall,
     httpAssets: process.env.HTTP_ASSETS === "1",
     copyServedAssets: true,
     defaultLoginServer: process.env.LOGIN_SERVER ?? "",

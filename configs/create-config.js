@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const TerserPlugin = require("terser-webpack-plugin");
 const webpack = require("webpack");
 const CopyWebpackPlugin = require("copy-webpack-plugin");
 const { initChunkerMiddleware } = require("./chunker-middleware");
@@ -220,7 +221,8 @@ function createModuleConfig({ name, resolve, entry: _entry, library, isWorker })
             target: isWorker ? "webworker" : "web",
             resolve: !isWorker ? { ...resolve, alias: { ...resolve.alias, "three$": path.resolve(__dirname, "../node_modules/three/src/Three.js"), "three": path.resolve(__dirname, "../node_modules/three") } } : resolve,
             optimization: {
-                minimize
+                minimize,
+                minimizer: [new TerserPlugin({ extractComments: false, terserOptions: { keep_classnames: true, keep_fnames: true } })] // the code asks objects for constructor.name
             },
             module: { rules },
             plugins,

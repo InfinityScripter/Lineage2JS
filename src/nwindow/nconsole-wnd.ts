@@ -1696,7 +1696,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     }
 
     protected spreadTouch(wnd: HTMLElement) { // Windows open at the same place, and on a small screen the new one would cover the old one: put it where it covers least.
-        const isOrdinary = (wnd: HTMLElement) => wnd.parentElement === this.layer.consoleRoot && this.isTouchWindow(wnd) && !wnd.matches(".ndom-opaque, [aria-modal]");
+        const isOrdinary = (wnd: HTMLElement) => wnd.parentElement === this.layer.consoleRoot && this.isTouchWindow(wnd) && (wnd === this.touchHelpWnd.element || !wnd.matches(".ndom-opaque, [aria-modal]"));
 
         if (!isOrdinary(wnd)) return;
 
