@@ -652,7 +652,7 @@ export class NetworkCombat {
         const type = packet.d() as GamePackets.PlaySoundType_T;
         const name = packet.S();
 
-        packet.skip(20); // OnPlaySound 0x751275..0x7512ac ignores the five positional fields.
+        packet.skip(packet.getRemaining()); // OnPlaySound 0x751275..0x7512ac ignores the positional fields.
 
         const audio = this.network.getParent().getComponent("audio");
 

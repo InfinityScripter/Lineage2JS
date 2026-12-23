@@ -19,6 +19,9 @@ const PACKET_LOG_SIZE = 256;
 
 export type CharacterCreate_T = { name: string, race: number, sex: number, classId: number, INT: number, STR: number, CON: number, MEN: number, DEX: number, WIT: number, hairStyle: number, hairColor: number, face: number };
 
+// Interlude tails that nothing needs: a second position, a zero.
+const UNUSED_TAIL: Record<number, number> = { 0x05: 12, 0x12: 4, 0x2a: 4, 0x48: 12, 0xa6: 4 };
+
 export class GameClient {
     protected readonly socket = new L2Socket(url => new GameSocket(url));
     protected crypt = new GameCrypt();
@@ -91,7 +94,7 @@ export class GameClient {
     protected checkUnreadBytes(opcode: number, body: Uint8Array, unread: number) {
         const id = opcode === GamePackets.GameServerPacket_T.Extended ? 0xfe00 | body[1] : opcode;
 
-        if (!unread || this.reportedUnread.has(id)) return;
+        if (!unread || unread === UNUSED_TAIL[id] || this.reportedUnread.has(id)) return;
         this.reportedUnread.add(id);
         console.warn(`[packets] 0x${id.toString(16)} (${GamePackets.GameServerPacket_T[opcode]}): ${unread} of ${body.length} bytes were not read.`);
     }

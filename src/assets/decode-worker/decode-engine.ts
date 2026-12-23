@@ -1469,13 +1469,16 @@ export class DecodeEngine {
 
             if (meshIndices.has(meshPath)) continue;
 
-            const mesh = await this.fetchSkeletalMesh(npc.mesh, builder);
             let info: ISkinnedMeshObjectDecodeInfo;
 
             try {
-                info = builder.pullSkeletalMesh(mesh, true);
+                info = builder.pullSkeletalMesh(await this.fetchSkeletalMesh(npc.mesh, builder), true);
             } catch (e) {
-                throw new Error(`NPC mesh '${npc.mesh}' failed to decode: ${(e as Error).message}`);
+                const message = `NPC mesh '${npc.mesh}' failed to decode: ${(e as Error).message}`;
+
+                if (npcId !== null) throw new Error(message);
+                console.warn(message); // One broken model must not take the whole package with it.
+                continue;
             }
 
             if (Object.keys(info.animations).length > 0) info.animationSet = `${bundleName}_${meshPath}`;
@@ -1518,6 +1521,9 @@ export class DecodeEngine {
 
         for (const npc of definitions) {
             const meshIndex = meshIndices.get(npc.mesh.toLowerCase());
+
+            if (meshIndex === undefined) continue;
+
             const meshInfo = library.pawnActors[meshIndex];
             const materialKey = `${meshInfo.materials}|${npc.textures.map(path => path.toLowerCase()).join("|")}`;
             let materials = meshInfo.materials;
@@ -1535,7 +1541,12 @@ export class DecodeEngine {
                         let material = textureIds.get(key);
 
                         if (!material) {
-                            material = builder.pullMaterial(await this.fetchCharacterMaterial(path, builder));
+                            try {
+                                material = builder.pullMaterial(await this.fetchCharacterMaterial(path, builder));
+                            } catch (e) {
+                                console.warn(`NPC '${npc.id}' keeps its own skin: ${(e as Error).message}`);
+                                material = materialNames[i] as string;
+                            }
                             textureIds.set(key, material);
                         }
 
