@@ -1,7 +1,9 @@
 // systemmsg-e.dat
 export enum SystemMessage_T {
     DisconnectedFromServer = 0,
+    YouHitForDamage = 35,
     AttackAvoided = 42,
+    YouHaveMissed = 43,
     CriticalHit = 44,
     UseSkill = 46,
     TargetNotFound = 50,
@@ -153,6 +155,7 @@ export enum SystemMessage_T {
     ConfirmDismissAlliance = 1251,
     WriteNameAfterCommand = 1256,
     PetSkillCannotBeMacro = 1257,
+    MagicCriticalHit = 1280,
     MinimumFrameOn = 1283,
     MinimumFrameOff = 1284,
     PredictedSealWinner = 1288,

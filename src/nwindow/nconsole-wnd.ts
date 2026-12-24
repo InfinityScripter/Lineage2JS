@@ -49,6 +49,7 @@ import { ItemConsumeType_T, ItemEtcType_T, SystemMessageGroup_T, type GameString
 import type { IEngineComponent } from "../game/components";
 import type { ClanAction_T } from "./nc-clan-wnd";
 import { saveLastStore } from "./last-store";
+import DamageText from "./damage-text";
 import NCStoresWnd from "./nc-stores-wnd";
 import NCAtlasWnd from "./nc-atlas-wnd";
 import NCGuideWnd from "./nc-guide-wnd";
@@ -220,6 +221,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     protected extraShortCutWnds: ShortCutWndView_T[] = [];
     protected atlasWnd: NCAtlasWnd = null;
     protected storesWnd: NCStoresWnd = null;
+    protected damageText: DamageText = null;
     protected whisperFrom = "";
     protected guideWnd: NCGuideWnd = null;
     protected chatWnd: ChatWndView_T = null;
@@ -454,7 +456,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         const render = this.manGame.getComponent("render");
 
         this.manNetwork = network;
-        this.options = { ...asset.userConfig, game: { ...asset.userConfig.game, extendedShadows: false, extendedGroundDetail: false, enhancedFog: false, invertMouseWheel: false, forceAttackKey: "ctrl", fixedAttackKey: "shift", corpseSelectKey: "shift", windowKeyBindings: getDefaultWindowKeyBindings(), titleStatus: true, titleStatusCp: false, titleStatusHp: true, titleStatusMp: true, chatTime: true, whisperAlert: true, buffAlert: true }, audio: { ...asset.userConfig.audio, backgroundAudio: "notices", enhancedAudio: false }, display: { ...asset.userConfig.display } };
+        this.options = { ...asset.userConfig, game: { ...asset.userConfig.game, extendedShadows: false, extendedGroundDetail: false, enhancedFog: false, invertMouseWheel: false, forceAttackKey: "ctrl", fixedAttackKey: "shift", corpseSelectKey: "shift", windowKeyBindings: getDefaultWindowKeyBindings(), titleStatus: true, titleStatusCp: false, titleStatusHp: true, titleStatusMp: true, chatTime: true, whisperAlert: true, buffAlert: true, damageText: true }, audio: { ...asset.userConfig.audio, backgroundAudio: "notices", enhancedAudio: false }, display: { ...asset.userConfig.display } };
         this.manRender = render;
         this.nwindow = new NWindowManager(asset, this.skin.textures);
         this.nwindow.canvas.onSkinImageError = text => this.reportPluginError(text);
@@ -902,6 +904,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             };
             wnd.onAutoSoulShot = (page, slot) => network.toggleShortCut(page, slot);
         }
+        this.damageText = new DamageText(this.layer);
         this.storesWnd = new NCStoresWnd(this.layer);
         this.storesWnd.getStores = () => network.items.getNearStores();
         this.storesWnd.getTargetId = () => network.getTargetId();
@@ -2513,6 +2516,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         }
         if (this.screen !== "world") return;
 
+        this.damageText.anchor = null;
         const camera = this.manRender.camera, canvas = this.nwindow.canvas, renderer = this.manRender.renderer;
         const pixels = Math.max(1, Math.floor(renderer.getPixelRatio()));
         const width = renderer.domElement.width / pixels, height = renderer.domElement.height / pixels;
@@ -2576,6 +2580,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
 
             const sx = Math.trunc((tmpNameplateAnchor.x + 1) * 0.5 * width), sy = Math.trunc((1 - tmpNameplateAnchor.y) * 0.5 * height);
             const game = this.options.game;
+            if (plate.isTarget) this.damageText.anchor = [sx / width * canvas.width, sy / height * canvas.height];
             const priority = plate.isTarget || plate.isMouseTarget || plate.isSelf;
             const showName = plate.isTarget || plate.isMouseTarget || (plate.isNpc ? !plate.isAttackable || game.npcName : plate.isSelf ? game.myName : game.groupName && (plate.isPartyMember && game.partyMemberName || plate.isPledgeMember && game.pledgeMemberName || !plate.isPartyMember && !plate.isPledgeMember && game.otherPCName)); // UCanvas::DrawTargetName 0x7eda0f..0x7edac6, 0x7ee49b..0x7ee4b2.
 
@@ -3529,6 +3534,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
                 case "chatTime":
                 case "whisperAlert":
                 case "buffAlert":
+                case "damageText":
                 case "myName":
                 case "npcName":
                 case "groupName":
@@ -3570,7 +3576,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
 
         const asset = this.manNetwork.getParent().getComponent("asset");
 
-        this.options.game = { ...asset.userConfig.game, staticMeshLod: asset.userConfig.game.staticMeshLod ?? false, skillEffectLighting: "pawnOnly", extendedShadows: false, extendedGroundDetail: false, enhancedFog: false, invertMouseWheel: false, forceAttackKey: "ctrl", fixedAttackKey: options.forceAttackKey === "shift" ? "ctrl" : "shift", corpseSelectKey: "shift", titleStatus: true, titleStatusCp: false, titleStatusHp: true, titleStatusMp: true, chatTime: true, whisperAlert: true, buffAlert: true, ...options, windowKeyBindings: options.windowKeyBindings === undefined ? getDefaultWindowKeyBindings() : validateWindowKeyBindings(options.windowKeyBindings) };
+        this.options.game = { ...asset.userConfig.game, staticMeshLod: asset.userConfig.game.staticMeshLod ?? false, skillEffectLighting: "pawnOnly", extendedShadows: false, extendedGroundDetail: false, enhancedFog: false, invertMouseWheel: false, forceAttackKey: "ctrl", fixedAttackKey: options.forceAttackKey === "shift" ? "ctrl" : "shift", corpseSelectKey: "shift", titleStatus: true, titleStatusCp: false, titleStatusHp: true, titleStatusMp: true, chatTime: true, whisperAlert: true, buffAlert: true, damageText: true, ...options, windowKeyBindings: options.windowKeyBindings === undefined ? getDefaultWindowKeyBindings() : validateWindowKeyBindings(options.windowKeyBindings) };
         this.nwindow.setWindowKeyBindings(this.options.game.windowKeyBindings);
 
         for (const wnd of [this.inventoryWnd, this.menuWnd, this.mainWnd, this.systemMenuWnd]) {
@@ -3963,6 +3969,8 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             if (type === GamePackets.Say2_T.PARTYROOM_COMMANDER && !this.chatWnd.getHidesCommander()) this.showCommanderMessage(`${name}: ${text}`);
         }
     }
+
+    public showDamageText(id: SystemMessage_T, damage: string) { if (this.options.game.damageText) this.damageText.onSystemMessage(id, damage); }
 
     protected alertWhisper(name: string) {
         if (!this.options.game.whisperAlert) return;

@@ -113,3 +113,22 @@
 .stores-1, .stores-8 { color: #e79ae7; }
 .stores-3 { color: #e8d44d; }
 .stores-5 { color: #ffa35c; }
+
+// The damage of the hero over the target.
+.ndom-layer > .damage-text {
+    position: absolute;
+    color: #f0e6c8;
+    font: bold 15px Arial, sans-serif;
+    text-shadow: 0 0 2px #000, 1px 1px 2px #000;
+    pointer-events: none;
+    transform: translate(-50%, 0);
+    animation: damage-text 1.2s ease-out forwards;
+
+    &.critical { color: #ffb43c; font-size: 21px; }
+    &.miss { color: #a0a0a0; font-size: 13px; }
+}
+
+@keyframes damage-text {
+    60% { opacity: 1; }
+    100% { transform: translate(-50%, -50px); opacity: 0; }
+}

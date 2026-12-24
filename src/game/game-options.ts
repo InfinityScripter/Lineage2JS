@@ -18,4 +18,5 @@ export type GameOptions_T = GameConfig_T & {
     chatTime: boolean;
     whisperAlert: boolean;
     buffAlert: boolean;
+    damageText: boolean;
 };
