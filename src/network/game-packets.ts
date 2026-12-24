@@ -1347,7 +1347,7 @@ function readPrivateStoreBuyItem(packet: PacketReader, isStoreList: boolean, has
     const bodyPart = packet.d(), type2 = packet.h(), price = hasPrice ? packet.d() : 0, limit = hasPrice ? packet.d() : 0;
     const maxCount = isStoreList ? limit : count; // The last number of the owner's list is the shop price again.
 
-    if (isStoreList && objectId <= 0 || itemId <= 0 || count < 0 || price < 0) throw new Error(`Invalid private store buy item '${itemId}'.`);
+    if (isStoreList && objectId <= 0 && count > 0 || itemId <= 0 || count < 0 || price < 0) throw new Error(`Invalid private store buy item '${itemId}'.`);
 
     return { objectId, itemId, enchantLevel, count, referencePrice, bodyPart, type2, price, maxCount };
 }
