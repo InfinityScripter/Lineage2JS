@@ -121,6 +121,7 @@ export class NCQuestWnd {
     }
 
     public setStrings(strings: GameStrings_T) { this.strings = strings; }
+    public selectQuest(id: number) { this.cachedQuestId = id; } // QuestTreeWnd HandleQuestSetCurrentID: unfolded when the list comes
     public getLocation() { return this.location; }
     public getLocationChecked() { return this.isLocationChecked; }
 

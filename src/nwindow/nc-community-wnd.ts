@@ -155,10 +155,10 @@ export class NCCommunityWnd {
         }
     }
 
-    public openClan() {
-        this.submit(arrActions[3]);
+    public openTab(index: number) {
+        this.submit(arrActions[index]);
         this.show();
-        this.selectTab(3);
+        this.selectTab(index);
     }
 
     public async setBoard(actions: string[], content: string) {

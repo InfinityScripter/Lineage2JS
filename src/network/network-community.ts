@@ -74,8 +74,6 @@ export class NetworkCommunity {
     public gmHennaStatus: GamePackets.HennaStatus_T = null;
     public readonly snoops = new Map<number, GamePackets.Snoop_T[]>();
     public eventMatchMessageType = -1;
-    public questMarkId = 0;
-    public hasNewMail = false;
     public heroes: GamePackets.HeroEntry_T[] = [];
     public partyRoomMode = GamePackets.PartyRoomRole_T.Closed;
     public readonly partyRoomMembers = new Map<number, GamePackets.PartyRoomMember_T>();
@@ -1241,7 +1239,7 @@ export class NetworkCommunity {
 
         if (questId <= 0) throw new Error("Invalid ExShowQuestMark payload.");
 
-        this.questMarkId = questId;
+        this.network.ui.showQuestMark(questId);
     }
 
     public onOpenMPCC() {
@@ -1286,10 +1284,7 @@ export class NetworkCommunity {
         this.network.ui.resetOlympiadMatch();
     }
 
-    public onMailArrived() {
-
-        this.hasNewMail = true;
-    }
+    public onMailArrived() { this.network.ui.showNewMail(); }
 
     public oustFromPartyRoom(objectId: number) { if (this.network.actors.inWorld && this.partyRoomMembers.has(objectId)) this.network.session.game.requestOustFromPartyRoom(objectId); }
 

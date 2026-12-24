@@ -610,7 +610,7 @@ export class NCHtmlViewer { // NCHtmlViewer (vtable 0x101a8a18) on NCScrollWnd: 
         const strings = this.layer.getManager().strings;
         const names: Record<string, Record<number, string>> = { "#": strings.itemNames, "@": strings.npcNames, "^": strings.skillNames, "$": strings.sysStrings };
 
-        return html.replace(/&([#@^$])(\d+)(?:\.\d+)?;/g, (code, kind, id) => code === "&#10;" || code === "&#160;" ? code : names[kind][id] ?? code);
+        return html.replace(/&(?:amp;)?([#@^$])(\d+)(?:\.\d+)?;/g, (code, kind, id) => code === "&#10;" || code === "&#160;" ? code : names[kind][id] ?? code);
     }
 
     public async setHtml(html: string) { // Load from string 0x100419d0: tokenize, build, layout, create controls.
@@ -1136,17 +1136,15 @@ export class NCHtmlViewer { // NCHtmlViewer (vtable 0x101a8a18) on NCScrollWnd: 
 
             if (value === null) return 0;
 
-            let arg4 = "-", arg5 = "-";
+            let arg4 = "-", arg5 = "-"; // NWindow.dll 0x1013d3f3: pages 4, 5 and 7 send a dash, every other page sends its field
 
-            if (tokens[0] === "4" || tokens[0] === "5" || tokens[0] === "7") {
+            if (tokens[0] !== "4" && tokens[0] !== "5" && tokens[0] !== "7") {
                 if (tokens.length < 5) return 0;
 
                 arg4 = this.getVariable(tokens[4]);
                 if (arg4 === null) return 0;
             }
-            if (tokens[0] === "4" || tokens[0] === "7") {
-                if (tokens.length < 6) return 0;
-
+            if (tokens[0] !== "4" && tokens[0] !== "7" && tokens.length > 5) {
                 arg5 = this.getVariable(tokens[5]);
                 if (arg5 === null) return 0;
             }
