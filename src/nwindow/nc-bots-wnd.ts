@@ -47,10 +47,10 @@ const TABS: [string, (string | Row_T)[]][] = [
     ["Автоохота", [
         { label: "Открыть настройки", note: "Команда .play: что делать, кого бить, когда пить зелье", text: ".play" },
         { label: "Начать", note: "Герой сам ищет мобов, бьёт и подбирает добычу", text: ".play start" },
-        { label: "Остановить", note: "", text: ".play stop" },
+        { label: "Остановить", note: "Герой остаётся на месте", text: ".play stop" },
         { label: "Умения", note: "Какие умения применять самому", text: ".playskills" },
         { label: "Банки: включить", note: "Пьёт HP, MP и CP из сумки, когда меньше 70%", text: ".apon" },
-        { label: "Банки: выключить", note: "", text: ".apoff" },
+        { label: "Банки: выключить", note: "Дальше лечись сам", text: ".apoff" },
         "Воину отметь Auto Attack. Маг сам не бьёт: выбери ему атакующее умение в Skills.",
         "Лечащее умение в Skills пока не включай: герой лечится без остановки. Здоровье держат банки.",
         "Respectful Hunting не даёт бить чужих мобов. В городе охота не работает, а за мобами герой уходит далеко, так что место выбирай по уровню."
@@ -191,7 +191,7 @@ export class NCBotsWnd { // Our own window: living bots can be called and led, a
             if (row.window) this.onWindow(row.window);
             else this.onSay(row.text.replace("{level}", String(this.getLevel())), row.type ?? ALL);
         });
-        createElement(line, "atlas-name", row.note).title = row.note;
+        createElement(line, "bots-note", row.note);
     }
 
     protected showCall() {
@@ -237,7 +237,7 @@ export class NCBotsWnd { // Our own window: living bots can be called and led, a
                 const line = createElement(list, "bots-row");
 
                 this.createButton(line, "Пригласить", () => this.onInvite(name));
-                createElement(line, "atlas-name", name);
+                createElement(line, "bots-note", name);
             }
         } else if (performance.now() - this.callTime < CALL_TIME) createElement(list, "bots-text", "Крикнул. Боты подходят по одному и шепчут тебе, а здесь появятся кнопки «Пригласить».");
         createElement(list, "bots-text", "1. Нажми на роль, чтобы добавить бойца. 2. Нажми «Позвать»: герой крикнет в общий чат. 3. Пригласи каждого, кто подошёл. Без приглашения бот уйдёт через две с половиной минуты.");

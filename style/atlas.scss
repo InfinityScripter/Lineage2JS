@@ -118,6 +118,7 @@
 .bots { padding: 6px; }
 .bots-text { padding: 5px 2px; color: #b8b2a4; }
 .bots-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; > .atlas-button { flex: none; width: 132px; } }
+.bots-note { flex: 1; min-width: 0; }
 .bots-roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .bots-role { display: flex; gap: 2px; > :first-child { flex: 1; } &.active > .atlas-button { color: #ffd76a; border-color: #b59a5b; } }
 .bots-call { width: 100%; margin: 6px 0; padding: 6px; color: #ffd76a; }

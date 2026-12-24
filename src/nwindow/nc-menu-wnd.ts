@@ -6,7 +6,7 @@ const arrBack = ["L2UI_CH3.SmallWnd.Smallwindow_back1", "L2UI_CH3.SmallWnd.Small
 const arrGrip = ["L2UI_CH3.FrameCtrl.smallbar1", "L2UI_CH3.FrameCtrl.smallbar2", "L2UI_CH3.FrameCtrl.smallbar3"];
 export type MenuButton_T = "bots" | "stores" | "shop" | "characterStatus" | "inventory" | "map" | "system";
 const arrButtons: { id: MenuButton_T, label: SysString_T | string, texture: string, icon?: string }[] = [
-    { id: "bots", label: "Боты и фишки (Alt+E)", texture: TEX_OUTLINE, icon: "icon.action007" }, // our own three stand on the left: the original four keep their places on the screen
+    { id: "bots", label: "Боты и фишки (Alt+E)", texture: TEX_OUTLINE, icon: "icon.action019" }, // our own three stand on the left: the original four keep their places on the screen
     { id: "stores", label: "Лавки рядом (Alt+S)", texture: TEX_OUTLINE, icon: "icon.etc_adena_i00" },
     { id: "shop", label: "GM-шоп", texture: TEX_OUTLINE, icon: "icon.etc_treasure_box_i08" },
     { id: "characterStatus", label: SysString_T.CharacterStatusAltI, texture: "L2UI_CH3.MenuIcon.MenuButton1" },

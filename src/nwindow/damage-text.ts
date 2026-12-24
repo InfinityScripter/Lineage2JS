@@ -7,6 +7,8 @@ type Place_T = "target" | "self";
 const LANES = [0, -46, 46, -23, 23]; // neighbours in time stand side by side instead of one over another
 const PROFESSION_LEVELS = [20, 40, 76];
 
+function formatCount(value: string) { return Number(value).toLocaleString("ru"); }
+
 export class DamageText { // Our own addition: the numbers of a fight rise over the heads, the chat keeps the same lines.
     public readonly anchors: Record<Place_T, [number, number]> = { target: null, self: null }; // the names of the target and the hero, null while they are off the screen
     protected critical = "";
@@ -26,8 +28,8 @@ export class DamageText { // Our own addition: the numbers of a fight rise over 
             case SystemMessage_T.AttackAvoided: this.show("self", "Dodge", " miss"); break;
             case SystemMessage_T.HpRestored: this.show("self", `+${params[0]}`, " heal"); break;
             case SystemMessage_T.HpRestoredBy: this.show("self", `+${params[1]}`, " heal"); break;
-            case SystemMessage_T.EarnedExperience: case SystemMessage_T.EarnedExperienceAndSp: this.show("self", `+${params[0]} EXP`, " exp", 0, -34); break;
-            case SystemMessage_T.EarnedAdena: this.show("self", `+${params[0]} adena`, " adena", 0, -14); break;
+            case SystemMessage_T.EarnedExperience: case SystemMessage_T.EarnedExperienceAndSp: this.show("self", `+${formatCount(params[0])} EXP`, " exp", 0, -34); break;
+            case SystemMessage_T.EarnedAdena: this.show("self", `+${formatCount(params[0])} adena`, " adena", 0, -14); break;
         }
     }
 
@@ -38,7 +40,8 @@ export class DamageText { // Our own addition: the numbers of a fight rise over 
     }
 
     protected show(place: Place_T, text: string, kind: string, x = LANES[this.lane++ % LANES.length], y = 0) {
-        const anchor = this.anchors[place];
+        const { width, height } = this.layer.getManager().canvas;
+        const anchor = this.anchors[place] ?? (place === "self" ? [width / 2, height / 2] : null); // the own name is off the screen when the camera is close
 
         if (!anchor || document.hidden || text === "+0") return; // a hidden page slows the timer below down
         const element = this.append(text, `damage-text${kind}`, 2300);
@@ -52,7 +55,7 @@ export class DamageText { // Our own addition: the numbers of a fight rise over 
 
         element.className = className;
         element.textContent = text;
-        this.layer.root.appendChild(element);
+        this.layer.root.prepend(element); // under the windows
         setTimeout(() => element.remove(), time); // the animation never ends while Alt+H hides the interface
 
         return element;

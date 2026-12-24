@@ -34,7 +34,7 @@ export class HuntStats { // Our own addition: what the hunt has brought and when
         const perHour = (value: number) => Math.round(value * 3600000 / this.time).toLocaleString("ru"), left = EXPERIENCE_TABLE[level + 1] - exp;
         const next = this.exp && left > 0 ? ` До ${level + 1} уровня примерно ${formatTime(left * this.time / this.exp)}` : "";
 
-        return `За ${formatTime(this.time)} в час: ${perHour(this.exp)} опыта, ${perHour(this.adena)} адены.${next}`;
+        return `Охота ${formatTime(this.time)}. В час: ${perHour(this.exp)} опыта, ${perHour(this.adena)} адены.${next}`;
     }
 }
 
