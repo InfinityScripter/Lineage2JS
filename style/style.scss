@@ -82,6 +82,7 @@ body {
     }
 
     .browser-notice { color: #e8c36a; }
+    .loading-progress .storage-warning { white-space: normal; max-width: 100%; }
 
     .loading-error, viewport.sector-precache pre, viewport.asset-source pre {
         max-height: 240px;

@@ -82,6 +82,7 @@ export function hideLoadingProgress() {
     window.clearInterval(timer);
     timer = 0;
     document.querySelector<HTMLElement>(".loading-progress").hidden = true;
+    document.querySelector<HTMLElement>(".storage-warning").hidden = true; // once is enough
     document.querySelector(".loading-error").textContent = "";
 }
 

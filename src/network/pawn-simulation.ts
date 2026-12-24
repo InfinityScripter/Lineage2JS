@@ -119,6 +119,11 @@ export class PawnSimulation {
                         allyCrestId: 0,
                         largeCrestId: 0,
                         clanRelation: 0,
+                        pledgeClass: 0,
+                        pledgeType: 0,
+                        titleColor: 0xffff77,
+                        cursedWeaponLevel: 0,
+                        vehicleId: 0,
                         team: 0
                     };
                     const object = network.actors.spawnSimulatedPlayer(info);

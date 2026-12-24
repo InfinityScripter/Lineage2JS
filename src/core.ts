@@ -25,8 +25,9 @@ export async function startCore(interactive: boolean = true): Promise<RenderMana
 
     if (globalThis.isSecureContext && "storage" in navigator && !await navigator.storage.persisted()) {
         setLoadingProgress(null, loadingTexts.persistentStorage(), true, false);
-        document.querySelector<HTMLElement>(".storage-warning").hidden = await navigator.storage.persist() || isTouchMode(); // it would cover the loading picture of a phone
+        const isPersistent = await navigator.storage.persist();
         hideLoadingProgress();
+        document.querySelector<HTMLElement>(".storage-warning").hidden = isPersistent || isTouchMode(); // it would cover the loading picture of a phone
     }
 
     const startTime = performance.now();

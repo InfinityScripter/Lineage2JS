@@ -8,6 +8,7 @@ import { isFirefox } from "../../browser";
 import { CACHE_TTL_MS, isCacheEnabled, isCacheWritable, getCacheVersion, hashSettings, getCacheDir, getWritableCacheDir, findCacheFile, getSharedCacheMode, writeCacheBytes } from "./cache-storage";
 
 const ASSET_CATALOGS = ["npc_runtime", "skill_visuals", "effect_templates", "character_effects", "character_sounds", "character_equipment", "character_parts"];
+const COPY_SIZE = 32 * 1024 * 1024;
 
 function isAssetCatalog(sectorName: string): boolean { return ASSET_CATALOGS.includes(sectorName); }
 
@@ -70,7 +71,7 @@ export async function openCachedLibrary(sectorName: string, settings: LoadSettin
             if (isAssetCatalog(sectorName) && file instanceof File) {
                 const dir = await getCacheDir(false);
 
-                await dir.removeEntry(cacheFileName(sectorName, settings));
+                try { await dir.removeEntry(cacheFileName(sectorName, settings)); } catch (e) { }
             }
             console.warn(`[decode-cache] failed to open cached sector '${sectorName}', re-decoding:`, e);
             return null;
@@ -109,7 +110,8 @@ export async function storeCachedLibraryDurable(sectorName: string, settings: Lo
             return await requestWebLock(cacheFileName(sectorName, settings), async () => {
                 if (isShared && !(await handle.getFile()).size) {
                     const writable = await handle.createWritable();
-                    await writable.write(await seekable.file.arrayBuffer());
+                    for (let start = 0; start < seekable.file.size; start += COPY_SIZE)
+                        await writable.write(await seekable.file.slice(start, start + COPY_SIZE).arrayBuffer());
                     await writable.close();
                 }
                 return storeAssetCatalog(handle, library.entries, seekable);
@@ -117,7 +119,7 @@ export async function storeCachedLibraryDurable(sectorName: string, settings: Lo
         }
 
         return await requestWebLock(cacheFileName(sectorName, settings), async () => {
-            if (sectorName === "npc_npcs" || sectorName === "npc_monsters" || /^character_\d+_/.test(sectorName)) {
+            if (/^(npc_|character_\d+_)/.test(sectorName)) {
                 const file = await getCachedFile(sectorName, settings);
 
                 if (file) {

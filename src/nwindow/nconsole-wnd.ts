@@ -2065,7 +2065,6 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     public showLoading(isTeleport = false) {
         setLoadingProgress(0, isTeleport ? loadingTexts.destination() : loadingTexts.worldData());
         this.prepareWorld();
-        this.loadingWnd.setBlack(isTeleport);
         this.show("loading");
     }
 

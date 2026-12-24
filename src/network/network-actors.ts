@@ -102,6 +102,7 @@ const CHAT_BALLOON_TIME = 6000; // NCConsole 0x1005f070: 1 s timer, the balloon 
 const NETWORK_BOW_RANGE = 2000;
 
 const NPC_SPAWN_CONCURRENCY = 8;
+const CHARACTERS_WAIT_MS = 3000; // the rest of a crowded town appears when the player already walks
 
 const tmpNpcSpawnPosition = new Vector3();
 const tmpNpcSpawnQuery: CollisionQuery_T = { location: new Vector3(), delta: new Vector3(), extent: new Vector3(), sourceIsPlayer: false, traceWorld: true, ignorePawns: true };
@@ -616,10 +617,13 @@ export class NetworkActors {
         setLoadingProgress(0.3, loadingTexts.skills());
         await this.network.items.skillListLoad;
 
+        let areaLoadedAt = 0;
+
         while (this.inWorld && generation === this.teleportGeneration) {
             const isAreaLoaded = asset.isAreaLoaded(render, render.player.position);
 
-            if (isAreaLoaded && render.areProgramsReady() && this.npcSpawnCount === 0 && this.npcSpawnWaiters.length === 0) break;
+            if (isAreaLoaded && !areaLoadedAt) areaLoadedAt = performance.now();
+            if (isAreaLoaded && render.areProgramsReady() && !this.isWaitingForCharacters(areaLoadedAt)) break;
 
             setLoadingProgress(isAreaLoaded ? 0.9 : 0.5, isAreaLoaded ? loadingTexts.nearbyCharacters(this.npcSpawnCount + this.npcSpawnWaiters.length) : loadingTexts.area());
             await new Promise(resolve => setTimeout(resolve, 100));
@@ -635,6 +639,10 @@ export class NetworkActors {
         render.setZoneMusicEnabled(true);
         this.network.items.requestManorList(); // NConsole 0x1006fa20 -> 0x1006db90 on the switch into the game console
         if (!this.network.session.replayLoading) this.network.ui.showWorld();
+    }
+
+    public isWaitingForCharacters(since: number): boolean {
+        return (this.npcSpawnCount > 0 || this.npcSpawnWaiters.length > 0) && performance.now() - since < CHARACTERS_WAIT_MS;
     }
 
     public onCharInfo(packet: PacketReader) {

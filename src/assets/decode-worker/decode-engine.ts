@@ -122,6 +122,29 @@ function copyLibraryAssets(target: DecodeLibrary, source: DecodeLibrary): void {
         if (!target.soundBlobCache.has(name)) target.soundBlobCache.set(name, Object.assign({}, sound));
 }
 
+const COMMON_KEYS = ["geometries", "materials", "materialModifiers", "effectTemplates", "actorTemplates", "scriptMeshes", "scriptMaterials", "sounds"] as const;
+
+/** Leaves only what the common assets do not have. withCommonAssets puts it back. */
+function withoutCommonAssets(library: DecodeLibrary, common: DecodeLibrary): DecodeLibrary {
+    const own: any = Object.assign(new DecodeLibrary(), library);
+
+    for (const key of COMMON_KEYS) own[key] = Object.fromEntries(Object.entries(library[key]).filter(([id]) => !(id in common[key])));
+    for (const key of SCRIPT_KEYS)
+        own[key] = Object.fromEntries(Object.entries(library[key]).filter(([id, value]) => !(id in common[key]) || getSharedScriptKey(key, id, common[key][id]) !== getSharedScriptKey(key, id, value)));
+    own.soundBlobCache = new Map(Array.from(library.soundBlobCache).filter(([name]) => !common.soundBlobCache.has(name)));
+
+    return own;
+}
+
+function withCommonAssets(library: DecodeLibrary, common: DecodeLibrary): DecodeLibrary {
+    const full: any = Object.assign(new DecodeLibrary(), library);
+
+    for (const key of [...COMMON_KEYS, ...SCRIPT_KEYS]) full[key] = Object.assign({}, common[key], library[key]);
+    full.soundBlobCache = new Map([...common.soundBlobCache, ...library.soundBlobCache]);
+
+    return full;
+}
+
 function characterBundleCacheName(charIndex: number, name: string): string {
     return `character_${charIndex}_${name}`.replace(/[^\w.-]/g, "_");
 }
@@ -526,7 +549,7 @@ export class DecodeEngine {
     protected cacheCharacterHairPieces = new Map<number, CharacterHairPieces_T>();
     protected cacheCharacterHairTables = new Map<string, Record<string, any>[]>();
     protected cacheNpcBundles = new Map<string, CachedBundle_T>();
-    protected readonly cachePawnCombatEffects = new Map<string, Promise<DecodeLibrary>>();
+    protected readonly cacheSharedAssets = new Map<string, Promise<DecodeLibrary>>();
     protected readonly sentScriptIds = { scriptClasses: new Set<string>(), scriptFunctions: new Set<string>(), scriptStates: new Set<string>(), scriptObjects: new Set<string>() };
     protected readonly sentSoundIds = new Set<string>();
     protected readonly cacheTextureBuffers = new Map<string, ArrayBuffer>();
@@ -1621,17 +1644,19 @@ export class DecodeEngine {
     }
 
     protected async decodeNpc(settings: LoadSettings_T, npcId: number, includeAnimations: boolean, equipment: INpcEquipment | null): Promise<DecodeLibrary> {
-        const library = await this.getStoredAssets(
+        const common = await this.getSharedAssets("npc_common", settings, () => this.decodeNpcCommonAssets(settings));
+        const own = await this.getStoredAssets(
             "npc_runtime",
             JSON.stringify([npcId, equipment]),
             settings,
-            () => this.decodeNpcAssets(settings, npcId, equipment),
+            async () => withoutCommonAssets(await this.decodeNpcAssets(settings, npcId, equipment), common),
             source => Object.assign(
                 new DecodeLibrary(),
                 source,
                 { pawnActors: source.pawnActors.map(info => Object.assign({}, info, { animations: includeAnimations ? info.animations : {}, animationSequences: includeAnimations ? info.animationSequences : {}, animationNotifies: includeAnimations ? info.animationNotifies : {} })) }
             )
         );
+        const library = withCommonAssets(own, common);
         const groups = Object.entries(library.materials).filter(([, material]) => material.materialType === "group" && (material as IMaterialGroupDecodeInfo).materials.includes(null));
 
         if (!groups.length) return library;
@@ -1659,6 +1684,22 @@ export class DecodeEngine {
         library.materials = Object.assign({}, library.materials, defaults.materials);
         for (const [id, info] of groups)
             library.materials[id] = Object.assign({}, info, { materials: (info as IMaterialGroupDecodeInfo).materials.map(id => id === null ? material : id) });
+
+        return library;
+    }
+
+    /** The scripts and effects of every creature: kept once instead of in each of them. */
+    protected async decodeNpcCommonAssets(settings: LoadSettings_T): Promise<DecodeLibrary> {
+        const library = new DecodeLibrary();
+        const builder = this.createDecodeBuilder(library, settings);
+        const classes = await Promise.all(["Engine.Controller", "LineageWarrior.LineagePawn"].map(path => this.fetchScriptClass(path)));
+
+        builder.pullScriptClasses(classes.map(([, cls]) => cls));
+        await this.pullPawnCombatEffects(library, settings);
+        await this.pullScriptEffectTemplates(library, builder);
+        await this.pullScriptActorTemplates(library, builder);
+        prepareLibraryForTransfer(library, this.collectPackageBuffers(), SCRIPT_KEYS.map(key => library[key]));
+        if (settings.rgbaTextures !== false) convertDDSMaterialsToRGBA(library);
 
         return library;
     }
@@ -2739,7 +2780,7 @@ export class DecodeEngine {
         }
 
         this.cacheNpcBundles.clear();
-        this.cachePawnCombatEffects.clear();
+        this.cacheSharedAssets.clear();
         if (isFirefox) this.cacheCharacterBundles.clear();
     }
 
@@ -2974,27 +3015,32 @@ export class DecodeEngine {
         copyLibraryAssets(library, await this.getPawnCombatEffects(settings));
     }
 
-    protected async getPawnCombatEffects(settings: LoadSettings_T, damageEffect: string = null): Promise<DecodeLibrary> {
+    protected getPawnCombatEffects(settings: LoadSettings_T, damageEffect: string = null): Promise<DecodeLibrary> {
         const name = damageEffect ? `pawn_damage_${encodeURIComponent(damageEffect)}` : "pawn_attack_impacts";
-        const key = `${getAssetSourceId()}:${name}:${getCacheVersion(settings)}:${hashSettings(settings)}`;
-        let effects = this.cachePawnCombatEffects.get(key);
 
-        if (!effects) {
-            effects = isCacheEnabled(settings) ? requestWebLock(`build:${key}`, async () => {
+        return this.getSharedAssets(name, settings, () => this.decodePawnCombatEffects(settings, damageEffect));
+    }
+
+    protected async getSharedAssets(name: string, settings: LoadSettings_T, decode: () => Promise<DecodeLibrary>): Promise<DecodeLibrary> {
+        const key = `${getAssetSourceId()}:${name}:${getCacheVersion(settings)}:${hashSettings(settings)}`;
+        let assets = this.cacheSharedAssets.get(key);
+
+        if (!assets) {
+            assets = isCacheEnabled(settings) ? requestWebLock(`build:${key}`, async () => {
                 const cached = await DecodeCache.loadCachedLibrary(name, settings);
                 if (cached) return cached;
 
-                const library = await this.decodePawnCombatEffects(settings, damageEffect);
+                const library = await decode();
                 await DecodeCache.storeCachedLibraryDurable(name, settings, library);
                 return library;
-            }) : this.decodePawnCombatEffects(settings, damageEffect);
-            this.cachePawnCombatEffects.set(key, effects);
+            }) : decode();
+            this.cacheSharedAssets.set(key, assets);
         }
 
         try {
-            return await effects;
+            return await assets;
         } catch (error) {
-            if (this.cachePawnCombatEffects.get(key) === effects) this.cachePawnCombatEffects.delete(key);
+            if (this.cacheSharedAssets.get(key) === assets) this.cacheSharedAssets.delete(key);
             throw error;
         }
     }

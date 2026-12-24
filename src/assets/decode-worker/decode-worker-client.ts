@@ -8,7 +8,7 @@ import { deserializeLibraryAsync } from "./library-serializer";
 import { hasCachedLibrary } from "./decode-cache";
 import { isCacheEnabled } from "./cache-storage";
 import { refreshSoundBlobUris } from "../sound-uris";
-import getNpcBundleName from "./npc-bundle";
+import getNpcBundleName, { NPC_BUNDLE_SCRIPTS } from "./npc-bundle";
 import requestWebLock from "../web-lock";
 import { getAssetSourceId, getAssetFiles, getServedAssets } from "../asset-source";
 import { beginLoadingProfile, assignLoadingProfile, updateLoadingProfile, finishLoadingProfile, printLoadingProfile } from "../../loading-profile";
@@ -888,9 +888,7 @@ export class DecodeWorkerClient {
         if (await hasCachedLibrary(bundleName, settings)) return;
 
         await this.precacheAssets(async worker => {
-            const paths = bundleName === "npc_monsters" ? ["system/LineageMonster.u", "system/LineageMonster2.u"] : ["system/LineageNpc.u", "system/LineageDeco.u"];
-
-            await Promise.all(paths.map(path => worker.preparePackageDependencies({ type: "packageDependencies", path, settings }, settings)));
+            await Promise.all(NPC_BUNDLE_SCRIPTS[bundleName].map(path => worker.preparePackageDependencies({ type: "packageDependencies", path, settings }, settings)));
             await worker.queueSector({ type: "precacheNpcBundle", settings, packageName }, false);
         });
     }
