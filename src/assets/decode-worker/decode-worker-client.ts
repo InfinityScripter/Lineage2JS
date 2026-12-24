@@ -503,7 +503,7 @@ export class DecodeWorkerClient {
         return this.queueSector({ type: "decode", sectorName, settings }, !isWorldLoading, isStreaming);
     }
 
-    public getLoadingWorkerPoolSize(): number { return isTouchMode() ? 1 : Math.max(1, Math.floor((navigator.hardwareConcurrency || 6) / 2)); }
+    public getLoadingWorkerPoolSize(): number { return isTouchMode() ? 1 : 2; } // all workers and the page share 4 GB of heap: six died on the first entry, two enter as fast
 
     public setWorldLoading(isLoading: boolean): void {
         this.isWorldLoading = isLoading;
