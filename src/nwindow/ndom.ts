@@ -45,7 +45,7 @@ function glyphHtml(x: number, y: number, w: number, h: number, u: number, v: num
 export type NDomCheckBox_T = HTMLDivElement & { setChecked(checked: boolean): void, getChecked(): boolean };
 export type NDomButton_T = HTMLDivElement & { setLabel(label: string): void, setEnabled(isEnabled: boolean): void, setTextures(normal: string, down: string, over?: string): void };
 export type NDomScrollPane_T = HTMLDivElement & { content: HTMLDivElement, setContentHeight(height: number, preserveScroll?: boolean): void, setHeight(height: number): void, setScroll(position: number, isClamped?: boolean): void, getScroll(): number };
-export type NDomEdit_T = HTMLDivElement & { input: HTMLInputElement, getValue(): string, setValue(value: string): void, appendValue(value: string): void, setEnabled(isEnabled: boolean): void, setWidthLimit(width: number): void, focus(): void };
+export type NDomEdit_T = HTMLDivElement & { input: HTMLInputElement, getValue(): string, setValue(value: string): void, appendValue(value: string): void, setEnabled(isEnabled: boolean): void, setWidthLimit(width: number): void, focus(): void, onNumber?: () => void };
 
 export class NDomLayer {
     protected readonly tooltips = new NCTooltip();
@@ -904,6 +904,7 @@ export class NDomLayer {
 
             input.value = value;
             input.setSelectionRange(newCaret, newCaret);
+            element.onNumber?.();
         }
 
         element.className = "ndom-edit";

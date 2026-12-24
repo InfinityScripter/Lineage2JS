@@ -111,6 +111,15 @@ function getTitleColor(plate: Nameplate_T): number { // DrawTargetName 0x1051e74
     return plate.titleColor ? (0xff000000 | plate.titleColor) >>> 0 : NWindowStyle.CHARACTER_TITLE_COLOR;
 }
 
+const WINDOW_PLACES: Record<string, [point: number, x: number, y: number]> = { // interface.xdat: 1 top left, 2 top centre … 9 bottom right, offset; the inventory, enchant and symbol windows leave the 46 px shortcut bar free
+    InventoryWnd: [6, -46, -70], MapWnd: [4, 0, 0], TownMapWnd: [4, 0, 0], MacroWnd: [4, 0, -56], CommunityWnd: [5, 0, 0], HelpHtmlViewer: [4, 0, -97],
+    TradeWnd: [5, 0, 0], ShopWnd: [4, 0, 0], ManorShopWnd: [4, 0, 0], StoreWnd: [4, 0, 0], DeliverWnd: [4, 0, -50], SelectDeliverWnd: [1, 0, 100], PrivateShopWnd: [4, 0, 0], PrivateBuyWnd: [4, 0, 0], VIPShopWnd: [4, 0, -70],
+    RecipeBookWnd: [6, -558, -52], RecipeTreeWnd: [6, -558, -51], RecipeManufactureWnd: [6, -302, -51], RecipeBuyManufactureWnd: [6, -302, -51], RecipeBuyListWnd: [6, -46, -51], RecipeShopWnd: [5, 0, 0],
+    HennaListWnd: [6, -46, 0], HennaInfoWnd: [6, -46, 0], SSQMainBoard: [5, 0, 0], ItemEnchantWnd: [6, -302, -70], RefineryWnd: [5, 0, 0], UnrefineryWnd: [5, 200, 0], TrainWnd: [5, 0, 0], HeroTowerWnd: [5, 0, 0],
+    FishViewportWnd: [1, 300, 100], CalcWnd: [5, 0, 0], QuestListInfoWnd: [5, 0, 0], SiegeInfoMainWnd: [4, 0, 0], PetStatusWnd: [1, 0, 84], SummonedStatusWnd: [1, 0, 84], AbnormalStatusWnd: [1, 176, 0],
+    OlympiadControlWnd: [2, 0, 0], OlympiadTargetWnd: [1, 0, 152], GMWnd: [9, 0, -51], GMMagicSkillWnd: [1, 0, 100], GMQuestWnd: [1, 0, 100], GMDetailStatusWnd: [1, 0, 100], GMClanWnd: [1, 0, 100]
+};
+
 type Screen_T = "login" | "replay" | "servers" | "lobby" | "create" | "loading" | "world";
 type SkillPointerDrag_T = { type: "skill" | "action", id: number, pointerId: number, icon: string, button: HTMLElement, isDragging: boolean };
 enum WindowGroup_T { Game = 0, BroadcastObserver = 1, OlympiadObserver = 2 }
@@ -1622,7 +1631,16 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         const width = this.nwindow.canvas.width, height = this.nwindow.canvas.height;
 
         for (const wnd of this.getDOMWindows()) wnd.placeOnScreen(width, height);
-        for (const [name, element] of this.getSavedWindows()) this.layer.restoreWindow(element, name);
+        for (const [name, element] of this.getSavedWindows()) {
+            const place = WINDOW_PLACES[name];
+
+            if (place) {
+                const [point, x, y] = place, column = (point - 1) % 3 / 2, row = Math.trunc((point - 1) / 3) / 2;
+
+                this.layer.place(element, Math.trunc(column * (width - parseFloat(element.style.width))) + x, Math.trunc(row * (height - parseFloat(element.style.height))) + y);
+            }
+            this.layer.restoreWindow(element, name);
+        }
         this.inventoryWnd.placeFoldedOnScreen?.(isReset);
         this.manRender.radar.uiScale = this.nwindow.canvas.cssScale;
         if (this.isTouch) this.placeTouch();
@@ -1935,7 +1953,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     public showDuelInvite(name: string, isParty: boolean, onAnswer: (isAccepted: boolean) => void) {
         const message = isParty ? SystemMessage_T.PartyDuelInvitation : SystemMessage_T.DuelInvitation;
 
-        this.yesNoDialogBox.show(this.formatSystemMessage(message, name), DialogType_T.YES_NO, onAnswer, true, 10000, message);
+        this.yesNoDialogBox.show(this.formatSystemMessage(message, name), DialogType_T.PROGRESS, onAnswer, true, 10000, message);
     }
     public showPartyRoomInvite(name: string, onAnswer: (isAccepted: boolean) => void) { this.yesNoDialogBox.show(this.formatSystemMessage(SystemMessage_T.PartyRoomInvitation, name), DialogType_T.YES_NO, onAnswer, true, 10000, SystemMessage_T.PartyRoomInvitation); }
     public setDuelOpponent(info: GamePackets.OlympiadUserInfo_T) {
@@ -1945,7 +1963,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.duelWnd.setInfo(info);
         this.layer.place(this.duelWnd.element, Math.trunc((this.nwindow.canvas.width - 348) / 2), 48); // under the target window
     }
-    public showTradeInvite(name: string, onAnswer: (isAccepted: boolean) => void) { this.yesNoDialogBox.show(this.formatSystemMessage(SystemMessage_T.TradeInvitation, name), DialogType_T.YES_NO, onAnswer, true, 10000, SystemMessage_T.TradeInvitation); }
+    public showTradeInvite(name: string, onAnswer: (isAccepted: boolean) => void) { this.yesNoDialogBox.show(this.formatSystemMessage(SystemMessage_T.TradeInvitation, name), DialogType_T.PROGRESS, onAnswer, true, 10000, SystemMessage_T.TradeInvitation); }
     public showAllyInvite(requestor: string, allyName: string, onAnswer: (isAccepted: boolean) => void) { this.yesNoDialogBox.show(this.formatSystemMessage(SystemMessage_T.AllianceInvitation, allyName, requestor), DialogType_T.YES_NO, onAnswer, true, 10000, SystemMessage_T.AllianceInvitation); }
     public showPledgeInvite(requestor: string, pledgeName: string, onAnswer: (isAccepted: boolean) => void) { this.yesNoDialogBox.show(this.formatSystemMessage(SystemMessage_T.ClanInvitation, requestor, pledgeName), DialogType_T.YES_NO, onAnswer, true, 10000, SystemMessage_T.ClanInvitation); }
     public toggleFriends() {

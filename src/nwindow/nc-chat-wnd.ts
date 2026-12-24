@@ -303,7 +303,7 @@ export class NCChatWnd { // NCChatWnd (vtable 0x101acbc8): NCConsole 0x10062948 
         this.addChat(routed === Say2_T.CRITICAL_ANNOUNCE ? text : `${sender}: ${text}`, color, routed);
     }
 
-    public addSystemMessage(text: string, color: number, group = SystemMessageGroup_T.Default) { this.addChat(text, color, Say2_T.GM, group); } // NWindow 0x10081af2 -> 0x1005c2b0 forwards record+0x10.
+    public addSystemMessage(text: string, color: number, group = SystemMessageGroup_T.Default) { this.addChat(text.replace(/\\n/g, "\n"), color, Say2_T.GM, group); } // NWindow 0x10081af2 -> 0x1005c2b0 forwards record+0x10.
 
     protected addChat(text: string, color: number, type: number, group = SystemMessageGroup_T.Default) { // AddChat 0x10052f40, case table 0x10053920 / 0x100538f4; 11..16 and > 18 are dropped.
         switch (type) {

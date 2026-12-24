@@ -271,6 +271,8 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
         });
         layer.tile(this.element, 98, 355, 16, 12, 0, 0, 16, 12, TEX_ADENA);
         this.adena = layer.text(this.element, "0", NWindowStyle.DEFAULT_COLOR, FontType_T.SMALL, 199, 356);
+        this.adena.style.pointerEvents = "auto";
+        layer.tooltip(this.element, this.adena, () => layer.getManager().getAdenaText(Number(this.adena.dataset.value)));
         this.count = layer.text(this.element, "", NWindowStyle.VALUE_COLOR, FontType_T.SMALL, 0, 162);
         layer.tile(this.element, 98, 372, 16, 12, 0, 0, 16, 12, TEX_WEIGHT);
 
@@ -671,6 +673,7 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
 
         const text = money.toLocaleString("en-US");
 
+        this.adena.dataset.value = String(money);
         this.layer.renderText(this.adena, text, NWindowStyle.DEFAULT_COLOR);
         this.layer.place(this.adena, 199 - this.layer.measureText(text), 356);
 

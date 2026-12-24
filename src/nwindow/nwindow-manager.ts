@@ -277,6 +277,13 @@ export class NWindowManager {
     public setWindowKeyBindings(bindings: WindowKeyBindings_T) { this.windowKeyBindings = { ...bindings }; }
     public formatWindowKeyText(text: string) { return replaceWindowKeyBindings(text, this.windowKeyBindings); }
     public getSysString(id: SysString_T): string { return this.formatWindowKeyText(this.strings.sysStrings[id] ?? ""); } // GL2GameData+0x9871c+id*12 in NWindow is the sysstring-e.dat table.
+    public getNumberText(value: number): string { // "12 Million 345 Thousand 678", NWndUtil::ConvertNumToText 0x100676e0
+        const units = this.getSysString(SysString_T.NumberUnits).split(", ");
+        const words = [3, 2, 1, 0].map(power => [Math.trunc(value / 1000 ** power) % 1000, units[power - 1]] as const).filter(([part]) => part);
+
+        return words.map(([part, unit]) => unit ? `${part} ${unit}` : part).join(" ") || "0";
+    }
+    public getAdenaText(value: number): string { return `${this.getNumberText(value)} ${this.getSysString(SysString_T.AdenaUnit)}`; }
     public getSystemMessage(id: SystemMessage_T): string { return this.strings.systemMessages[id] ?? ""; }
 
     public filterText(value: string) {

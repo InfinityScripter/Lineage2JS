@@ -50,7 +50,7 @@ export class NCPetitionBeginWnd {
         });
     }
 
-    public placeOnScreen(width: number, height: number) { this.layer.place(this.element, Math.trunc(width * 0.5 - 128), Math.trunc(height * 0.5 - 200)); }
+    public placeOnScreen(_width: number, height: number) { this.layer.place(this.element, 0, Math.trunc(height * 0.5 - 200)); }
     public isVisible() { return !this.element.hidden; }
     public setVisible(isVisible: boolean) {
         this.category.setOpen(false);

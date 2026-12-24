@@ -109,7 +109,7 @@ export class NCHennaInfoWnd {
             layer.text(this.content, this.symbolName, gray, FontType_T.SMALL, 58, 136);
             this.paintLines(this.symbolDescription, 58, 150);
         }
-        layer.text(this.content, `${manager.getSysString(SysString_T.SymbolFee)} ${this.price}`, gray, FontType_T.SMALL, 58, this.isRemove ? 164 : 74);
+        layer.text(this.content, `${manager.getSysString(SysString_T.SymbolFee)} ${this.price.toLocaleString("en-US")}`, gray, FontType_T.SMALL, 58, this.isRemove ? 164 : 74);
         layer.text(this.content, manager.getSysString(SysString_T.ChangeOfBasicAbility), gray, FontType_T.SMALL, 18, 201);
         [[1, 4, 2], [0, 5, 3]].forEach((indices, column) => {
             indices.forEach((index, row) => {
@@ -121,7 +121,7 @@ export class NCHennaInfoWnd {
                 layer.text(this.content, after, NWindowStyle.VALUE_COLOR, FontType_T.SMALL, 97 + column * 118 - Math.floor(layer.measureText(after) / 2), y);
             });
         });
-        const adena = String(this.adena);
+        const adena = this.adena.toLocaleString("en-US");
 
         layer.text(this.content, adena, gray, FontType_T.SMALL, 229 - layer.measureText(adena), 309);
     }
