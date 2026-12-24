@@ -21,7 +21,7 @@ import { createSectorStaticMeshDecodeJob, decodeAnimations, decodeObject3D, deco
 import decodeEnv from "./decoders/env-decoder";
 import DecodeWorkerClient, { setETC2Textures } from "./decode-worker/decode-worker-client";
 import { ETC2_PUNCH_FORMAT } from "./dds/etc-transcode";
-import type { ClientConfig_T, GameStrings_T, MatineeScene_T, PlayerSkillInfo_T, UITexture_T } from "./decode-worker/decode-protocol";
+import type { ClientConfig_T, GameStrings_T, WorldGuide_T, MatineeScene_T, PlayerSkillInfo_T, UITexture_T } from "./decode-worker/decode-protocol";
 import { hasCachedLibrary } from "./decode-worker/decode-cache";
 import { findCacheFile } from "./decode-worker/cache-storage";
 import { refreshSoundBlobUris, revokeSoundUri } from "./sound-uris";
@@ -1248,6 +1248,7 @@ export class AssetManager implements IEngineComponent<GameManager> {
 
         return this.gameStrings;
     }
+    public getWorldGuide(): Promise<WorldGuide_T> { return this.decodeWorker.getWorldGuide(); }
     public decodeUITextures(paths: string[], useIntrinsicAlpha = true): Promise<UITexture_T[]> { return this.decodeWorker.decodeUITextures(this.loadSettings, paths, useIntrinsicAlpha); }
     public decodeMatineeScenes(levelName: string): Promise<MatineeScene_T[]> { return this.decodeWorker.decodeMatineeScenes(levelName); }
 

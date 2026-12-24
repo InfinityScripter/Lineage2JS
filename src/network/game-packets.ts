@@ -170,6 +170,7 @@ export enum GameServerPacket_T {
     TradeUpdate = 0x74,
     MagicSkillLaunched = 0x76,
     FriendAddRequestResult = 0x77,
+    TradeOtherDone = 0x7c,
     AskJoinFriend = 0x7d,
     LeaveWorld = 0x7e,
     MagicEffectIcons = 0x7f,
@@ -224,10 +225,10 @@ export enum GameServerPacket_T {
     PrivateStoreManageListBuy = 0xb7,
     PrivateStoreListBuy = 0xb8,
     PrivateStoreMsgBuy = 0xb9,
-    VehicleStarted = 0xba,
     RequestTimeCheckPacket = 0xbb,
     StartAllianceWar = 0xbc,
     StopAllianceWar = 0xbe,
+    VehicleStarted = 0xc0,
     SkillCoolTime = 0xc1,
     PackageToList = 0xc2,
     PackageSendableList = 0xc3,
@@ -340,6 +341,7 @@ export enum GameServerExPacket_T {
     ExMultiPartyCommandChannelInfo = 0x30,
     ExPCCafePointInfo = 0x31,
     ExSetCompassZoneCode = 0x32,
+    ExGetBossRecord = 0x33,
     ExAskJoinPartyRoom = 0x34,
     ExListPartyMatchingWaitingRoom = 0x35,
     ExShowScreenMessage = 0x38,
@@ -393,6 +395,7 @@ export enum GameClientExPacket_T {
     AnswerJoinPartyRoom = 0x15,
     RequestListPartyMatchingWaitingRoom = 0x16,
     RequestExitPartyMatchingWaitingRoom = 0x17,
+    RequestGetBossRecord = 0x18,
     RequestPledgeSetAcademyMaster = 0x19,
     RequestPledgePowerGradeList = 0x1a,
     RequestPledgeMemberPowerInfo = 0x1b,
@@ -2236,6 +2239,21 @@ export function readPartyRoomMembers(packet: PacketReader): PartyRoomMembers_T {
 
 
     return { mode, members };
+}
+
+export type BossRecord_T = { ranking: number, points: number, bosses: Record<number, number> };
+
+export function readBossRecord(packet: PacketReader): BossRecord_T {
+    const ranking = packet.d(), points = packet.d(), count = readListCount(packet, 12, "ExGetBossRecord"), bosses: Record<number, number> = {};
+
+    for (let i = 0; i < count; i++) {
+        const npcId = packet.d();
+
+        bosses[npcId] = packet.d();
+        packet.d();
+    }
+
+    return { ranking, points, bosses };
 }
 
 export function readPartyWaitingList(packet: PacketReader): PartyWaitingList_T {

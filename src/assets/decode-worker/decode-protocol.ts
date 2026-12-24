@@ -64,6 +64,10 @@ export type ZoneName_T = { id: number; color: number; sectorX: number; sectorY: 
 export type ZoneNameMask_T = { width: number; height: number; pixels: Uint8Array; };
 export type BitmapFontSource_T = { texture: string; glyph: string; };
 export type GameStrings_T = { petitionCategories: { titleId: number; link: string; }[]; trueFonts: Record<string, TrueFont_T>; bitmapFonts: { small: BitmapFontSource_T; large: BitmapFontSource_T; }; zoneNames: ZoneName_T[]; zoneNameMasks: Record<string, ZoneNameMask_T>; socialSounds: Record<number, { sound: string; volume: number; radius: number; }[]>; systemMessages: Record<number, string>; systemMessageColors: Record<number, number>; systemMessageGroups: Record<number, SystemMessageGroup_T>; systemMessageSounds: Record<number, string>; systemMessageVoices: Record<number, string>; sysStrings: Record<number, string>; serverNames: Record<number, string>; npcNames: Record<number, string>; staticObjectNames: Record<number, string>; npcPassiveSkills: Record<number, number[]>; npcHpShowable: Record<number, boolean>; npcTitles: Record<number, string>; npcTitleColors: Record<number, number>; obsceneWords: string[]; residences: Record<number, string>; quests: QuestInfo_T[]; recipes: RecipeInfo_T[]; hennas: Record<number, HennaInfo_T>; skillIcons: Record<number, string>; skillCastStyles: Record<string, number>; skillRecords: Record<string, NpcSkillAttack_T>; skillInfos: Record<string, SkillInfo_T>; actions: Record<number, { name: string, icon: string, type: number, category: ActionCategory_T, allowedNpcIds: number[], command: string, macroCommand: string, requiresMount: boolean }>; logonSpots: [number, number, number, number][]; classNames: Record<number, string>; skillNames: Record<number, string>; skillCommands: Record<string, number>; commands: Record<number, string>; itemNames: Record<number, string>; itemIcons: Record<number, string>; itemInfos: Record<number, ItemInfo_T>; refineryOptions: Record<number, RefineryOption_T>; refineryName: string; symbols: Record<string, string>; };
+export type GuidePlace_T = { id: number; territory: number; x: number; y: number; z: number; };
+export type GuideZone_T = GuidePlace_T & { type: number; minLevel: number; maxLevel: number; name: string; };
+export type GuideRaid_T = GuidePlace_T & { npcId: number; level: number; };
+export type WorldGuide_T = { zones: GuideZone_T[]; raids: GuideRaid_T[]; questTerritories: Record<number, number>; };
 export type PlayerSkillInfo_T = { id: number; level: number; name: string; animationCategory: string; hitTime: number; castRange: number; previewTarget?: "self"; };
 
 export type DecodeCharacterSoundsAndEffectsMessage_T = { type: "decodeCharacterSoundsAndEffects"; requestId: number; settings: LoadSettings_T; charIndex: number; armor: ICharacterArmorSelection; equipment: ICharacterEquipment | null; };
@@ -113,6 +117,7 @@ export type ResolveNpcMessage_T = { type: "resolveNpc"; requestId: number; selec
 export type ListNpcsMessage_T = { type: "listNpcs"; requestId: number; settings: LoadSettings_T; };
 export type ListPlayerSkillsMessage_T = { type: "listPlayerSkills"; requestId: number; includeAssetVariants?: boolean; };
 export type GameStringsMessage_T = { type: "gameStrings"; requestId: number; settings: LoadSettings_T; };
+export type WorldGuideMessage_T = { type: "worldGuide"; requestId: number; };
 export type MatineeScenesMessage_T = { type: "matineeScenes"; requestId: number; levelName: string; };
 export type DecodeUITexturesMessage_T = { type: "decodeUITextures"; requestId: number; settings: LoadSettings_T; paths: string[]; useIntrinsicAlpha?: boolean; };
 export type PrecacheCharactersMessage_T = { type: "precacheCharacters"; requestId: number; settings: LoadSettings_T; charIndex: number; name: string; };
@@ -124,6 +129,7 @@ export type NpcResolvedMessage_T = { type: "npcResolved"; requestId: number; npc
 export type NpcsListedMessage_T = { type: "npcsListed"; requestId: number; npcs: INpcDefinition[]; };
 export type PlayerSkillsListedMessage_T = { type: "playerSkillsListed"; requestId: number; skills: PlayerSkillInfo_T[]; };
 export type GameStringsDecodedMessage_T = { type: "gameStringsDecoded"; requestId: number; strings: GameStrings_T; };
+export type WorldGuideDecodedMessage_T = { type: "worldGuideDecoded"; requestId: number; guide: WorldGuide_T; };
 export type MatineeScenesDecodedMessage_T = { type: "matineeScenesDecoded"; requestId: number; scenes: MatineeScene_T[]; };
 export type UITexturesDecodedMessage_T = { type: "uiTexturesDecoded"; requestId: number; textures: UITexture_T[]; };
 export type MusicInfoMessage_T = { type: "musicInfo"; requestId: number; }
@@ -163,6 +169,7 @@ export type MainToWorkerMessage_T =
     | ListNpcsMessage_T
     | ListPlayerSkillsMessage_T
     | GameStringsMessage_T
+    | WorldGuideMessage_T
     | MatineeScenesMessage_T
     | DecodeUITexturesMessage_T
     | PrecacheCharactersMessage_T
@@ -224,6 +231,7 @@ export type WorkerToMainMessage_T =
     | NpcsListedMessage_T
     | PlayerSkillsListedMessage_T
     | GameStringsDecodedMessage_T
+    | WorldGuideDecodedMessage_T
     | MatineeScenesDecodedMessage_T
     | UITexturesDecodedMessage_T
     | CharactersPrecachedMessage_T

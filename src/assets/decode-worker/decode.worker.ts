@@ -279,6 +279,15 @@ async function handleMessage(msg: MainToWorkerMessage_T) {
             }
             break;
         }
+        case "worldGuide": {
+            try {
+                post({ type: "worldGuideDecoded", requestId: msg.requestId, guide: await engine.decodeWorldGuide() });
+            } catch (e) {
+                console.error("[decode-worker] failed to decode the world guide:", e);
+                post({ type: "decodeError", requestId: msg.requestId, message: (e as Error)?.message ?? String(e), stack: (e as Error)?.stack });
+            }
+            break;
+        }
         case "gameStrings": {
             try {
                 const strings = await engine.decodeGameStrings(msg.settings);

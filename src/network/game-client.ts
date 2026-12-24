@@ -728,6 +728,7 @@ export class GameClient {
     public requestExAcceptJoinMPCC(isAccepted: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestExAcceptJoinMPCC).d(isAccepted ? 1 : 0)); }
     public requestExOustFromMPCC(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestExOustFromMPCC).S(name)); }
     public requestExMPCCShowPartyMembersInfo(leaderId: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestExMPCCShowPartyMembersInfo).d(leaderId)); }
+    public requestBossRecord() { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestGetBossRecord).d(0)); }
     public requestCursedWeaponLocation() { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestCursedWeaponLocation)); }
     public requestOlympiadObserverEnd() { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestOlympiadObserverEnd)); }
     public requestOlympiadMatchList() { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestOlympiadMatchList)); }

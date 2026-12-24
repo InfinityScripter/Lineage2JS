@@ -71,6 +71,7 @@ export class NCMapWnd {
     public readonly element: HTMLDivElement;
     public onShow: () => void = null;
     public onAtlas: () => void = null;
+    public onGuide: () => void = null;
     protected readonly layer: NDomLayer;
     protected readonly minimized: NCMinimizedWnd;
     protected readonly viewport: HTMLDivElement;
@@ -209,6 +210,8 @@ export class NCMapWnd {
         const current = layer.button(this.element, 249, 355, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, label, center);
 
         layer.button(this.element, 9, 355, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, "Мобы", () => this.onAtlas?.());
+
+        layer.button(this.element, 252, 25, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, layer.getManager().getSysString(SysString_T.WorldInfo), () => this.onGuide?.());
 
         const partyLabel = layer.getManager().getSysString(SysString_T.PartyMember);
         const party = layer.button(this.element, 89, 355, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, partyLabel, () => this.cyclePartyMember());
@@ -664,6 +667,11 @@ export class NCMapWnd {
         this.setPosition(x, y, false, z);
         this.setMapId(this.getMapId(x, y, z));
         this.centerPosition();
+    }
+
+    public showTarget(location: { x: number, y: number, z: number }) {
+        this.setTargetLocations([location]);
+        this.centerLocation(location.x, location.y, location.z);
     }
 
     protected centerLocation(x: number, y: number, z: number) {

@@ -730,7 +730,10 @@ export class PawnAttackComponent extends ObjectComponent<BaseActor> {
                 tmpArrowWorld.copy(arrow.matrixWorld);
 
                 if (target.isActor && (param?.isSpirit || !param?.isShieldDefense)) {
-                    if (!target.attachObjectToBone(arrow, target.getUnrealScriptProperty("EffectSpawnBoneIdx") as number)) throw new Error(`Pawn '${target.name}' cannot attach its hit arrow.`);
+                    if (!target.attachObjectToBone(arrow, target.getUnrealScriptProperty("EffectSpawnBoneIdx") as number)) { // some monsters have no such bone
+                        properties.set("LifeSpan", 0.1);
+                        return true;
+                    }
 
                     arrow.parent.updateWorldMatrix(true, false);
                     tmpArrowRelative.copy(arrow.parent.matrixWorld).invert().multiply(tmpArrowWorld);

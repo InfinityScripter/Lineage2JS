@@ -234,6 +234,7 @@ export class NCRefineryWnd extends NCSmeltingWnd {
         this.step = 4;
         this.play([arrLoading], 5, -30, 256, REFINE_TIME, true, () => {
             for (const box of this.boxes) box.element.hidden = true;
+            this.close.setEnabled(true); // the server does not answer when an item is gone
             this.onRefine(this.boxes.map(box => box.item.objectId), this.gemstoneCount);
         });
     }
@@ -305,7 +306,7 @@ export class NCUnrefineryWnd extends NCSmeltingWnd {
         this.close.setEnabled(false);
         this.setInstruction("");
         this.playSound("smelting_loding");
-        this.play([arrResults[0]], 69, 33, 128, CANCEL_TIME, true, () => this.onRemove(this.box.item.objectId));
+        this.play([arrResults[0]], 69, 33, 128, CANCEL_TIME, true, () => { this.close.setEnabled(true); this.onRemove(this.box.item.objectId); });
     }
 
     protected reset() {

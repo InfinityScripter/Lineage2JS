@@ -124,7 +124,9 @@ export async function startCore(interactive: boolean = true): Promise<RenderMana
     (global as any).renderManager = renderManager;
 
     (global as any).shareCatalogs = () => shareCatalogs(loadSettings);
-    setInterval(() => { void shareCatalogs(loadSettings); }, 120000);
+    const shareLater = () => setTimeout(() => shareCatalogs(loadSettings).catch(error => console.warn("[core] failed to share the catalogs:", error)).finally(shareLater), 120000);
+
+    shareLater();
 
     const objectGroup = renderManager.objectGroup;
 

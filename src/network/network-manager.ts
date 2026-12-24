@@ -662,7 +662,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
         this.items.shopBuyItems.length = 0;
         this.items.storageMaxCount = null;
         this.items.etcStatus = null;
-        this.community.signsSky = 0;
+        this.community.resetSky();
         this.actors.petStatusType = GamePackets.PetStatusType_T.Unset;
         this.actors.deletedPetId = 0;
         Object.assign(this.actors.petInfo, { objectId: -1, name: "", field60: 0, isMountable: false });
@@ -892,6 +892,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
             case GamePackets.GameServerPacket_T.TradeOwnAdd: this.items.onTradeOwnAdd(packet); break;
             case GamePackets.GameServerPacket_T.TradeOtherAdd: this.items.onTradeOtherAdd(packet); break;
             case GamePackets.GameServerPacket_T.SendTradeDone: this.items.onSendTradeDone(packet); break;
+            case GamePackets.GameServerPacket_T.TradeOtherDone: this.ui.confirmOtherTrade(); break;
             case GamePackets.GameServerPacket_T.SendTradeRequest: this.items.onSendTradeRequest(packet); break;
             case GamePackets.GameServerPacket_T.TradeUpdate: this.items.onTradeUpdate(packet); break;
             case GamePackets.GameServerPacket_T.SkillList: this.items.onSkillList(packet); break;
@@ -1317,6 +1318,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                     case GamePackets.GameServerExPacket_T.PledgeReceiveMemberInfo: this.ui.setClanMemberInfo(GamePackets.readPledgeMemberInfo(packet)); break;
                     case GamePackets.GameServerExPacket_T.PledgeReceiveWarList: this.ui.setClanWars(GamePackets.readPledgeWarList(packet)); break;
                     case GamePackets.GameServerExPacket_T.PledgeReceiveSubPledgeCreated: this.ui.setClanUnit(GamePackets.readPledgeUnit(packet)); break;
+                    case GamePackets.GameServerExPacket_T.ExGetBossRecord: this.ui.showBossRecord(GamePackets.readBossRecord(packet)); break;
                     case GamePackets.GameServerExPacket_T.ExShowScreenMessage: this.ui.showScreenMessage(GamePackets.readScreenMessage(packet)); break;
                     case GamePackets.GameServerExPacket_T.ExDuelAskStart: {
                         const name = packet.S(), isParty = packet.d() === 1, game = this.session.game;

@@ -18,7 +18,7 @@ import prepareLibraryForTransfer, { collectTransferables } from "./collect-trans
 import * as DecodeCache from "./decode-cache";
 import { serializeLibrary, serializeLibraryBlob, openLibraryFile, hydrateLibraryFile, getLibraryChunkBlob, type SeekableLibrary_T } from "./library-serializer";
 import { dumpObjectClass, dumpObjectScriptProperties } from "@l2js/engine/script-dump-loader";
-import { ItemConsumeType_T, ItemEtcType_T, ItemArmorType_T, CrystalGrade_T, getSharedScriptKey, type GameStrings_T, type SkillInfo_T, type ItemInfo_T, type MatineeScene_T, type MatineeAction_T, type UITexture_T, type PlayerSkillInfo_T, type PrecacheResult_T, type WorkerMemoryStats_T, type ClientConfig_T, type ConfirmSharedScriptMessage_T } from "./decode-protocol";
+import { ItemConsumeType_T, ItemEtcType_T, ItemArmorType_T, CrystalGrade_T, getSharedScriptKey, type GameStrings_T, type WorldGuide_T, type SkillInfo_T, type ItemInfo_T, type MatineeScene_T, type MatineeAction_T, type UITexture_T, type PlayerSkillInfo_T, type PrecacheResult_T, type WorkerMemoryStats_T, type ClientConfig_T, type ConfirmSharedScriptMessage_T } from "./decode-protocol";
 import DecodeLibrary, { mergeLibraryScripts } from "@l2js/engine/decode-library";
 import DecodeLibraryBuilder from "@l2js/engine/decode-library-builder";
 import getNpcBundleName, { isNpcMeshPackage } from "./npc-bundle";
@@ -2243,6 +2243,20 @@ export class DecodeEngine {
 
         await DecodeCache.storeCachedLibraryDurable("game_strings", cacheSettings, strings);
         return strings;
+    }
+
+    public async decodeWorldGuide(): Promise<WorldGuide_T> {
+        const [zones, raids, quests] = await Promise.all([
+            (new UDataFile(SchemasC4.SCHEMA_HUNTINGZONE_E_DAT, "assets/system/huntingzone-e.dat").asReadable()).decode(),
+            (new UDataFile(SchemasC4.SCHEMA_RAIDDATA_E_DAT, "assets/system/raiddata-e.dat").asReadable()).decode(),
+            (new UDataFile(SchemasC4.SCHEMA_QUESTNAME_E_DAT, "assets/system/questname-e.dat").asReadable()).decode()
+        ]);
+
+        return {
+            zones: zones.datarows.map((row: any) => ({ id: row.id, territory: row.territory, x: row.x, y: row.y, z: row.z, type: row.zone_type, minLevel: row.min_level, maxLevel: row.max_level, name: row.name })),
+            raids: raids.datarows.map((row: any) => ({ id: row.id, territory: row.territory, x: row.x, y: row.y, z: row.z, npcId: row.npc_id, level: row.level })),
+            questTerritories: Object.fromEntries(quests.datarows.filter((row: any) => row.quest_prog === 1).map((row: any) => [row.quest_id, row.area_id]))
+        };
     }
 
     protected async buildGameStrings(): Promise<GameStrings_T> {

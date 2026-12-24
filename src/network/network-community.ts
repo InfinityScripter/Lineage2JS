@@ -163,11 +163,18 @@ export class NetworkCommunity {
     }
 
     public onRedSky(packet: PacketReader) { // UGameEngine::OnRedSky 0x1048d540: ChangeEnv to TimeEnv3 for the given seconds.
-        const environment = this.network.getParent().getComponent("render").getEnvironment();
+        const render = this.network.getParent().getComponent("render");
+        const setSky = (index: 0 | 1 | 2 | 3) => { render.getEnvironment().setActiveEnv(index); render.needsUpdate = true; };
 
         clearTimeout(this.redSkyTimer);
-        environment.setActiveEnv(3);
-        this.redSkyTimer = setTimeout(() => environment.setActiveEnv((this.signsSky & 255) as 0 | 1 | 2), packet.d() * 1000);
+        setSky(3);
+        this.redSkyTimer = setTimeout(() => setSky((this.signsSky & 255) as 0 | 1 | 2), packet.d() * 1000);
+    }
+
+    public resetSky() {
+        clearTimeout(this.redSkyTimer);
+        this.signsSky = 0;
+        this.network.getParent().getComponent("render").getEnvironment()?.setActiveEnv(0);
     }
 
     public onShowBoard(packet: PacketReader) {

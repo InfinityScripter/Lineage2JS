@@ -1,6 +1,6 @@
 import { isTouchMode } from "../../touch/touch-mode";
 import DecodeLibrary from "@l2js/engine/decode-library";
-import { getSharedScriptKey, type GameStrings_T, type MatineeScene_T, type UITexture_T, type PlayerSkillInfo_T, type WorkerToMainMessage_T, type PrecacheResult_T, type ClientConfig_T, type WorkerMemoryStats_T, type ConfirmSharedScriptMessage_T } from "./decode-protocol";
+import { getSharedScriptKey, type GameStrings_T, type WorldGuide_T, type MatineeScene_T, type UITexture_T, type PlayerSkillInfo_T, type WorkerToMainMessage_T, type PrecacheResult_T, type ClientConfig_T, type WorkerMemoryStats_T, type ConfirmSharedScriptMessage_T } from "./decode-protocol";
 import type { LocalizationProperty_T, LoadSettings_T } from "@l2js/engine/contracts/config";
 import type { ICharacterArmorSelection, INpcDefinition, ICharacterGroup, ICharacterEquipment, INpcEquipment } from "@l2js/engine/contracts/pawn";
 import type DecodeEngine from "./decode-engine";
@@ -839,6 +839,16 @@ export class DecodeWorkerClient {
         return this.dispatch(workerIndex, { type: "gameStrings", settings });
     }
 
+    public getWorldGuide(): Promise<WorldGuide_T> {
+        if (this.mainThreadEngine) return this.mainThreadEngine.decodeWorldGuide();
+
+        const workerIndex = this.pickWorker();
+
+        if (workerIndex < 0) return Promise.reject(new Error("Decode worker is dead"));
+
+        return this.dispatch(workerIndex, { type: "worldGuide" });
+    }
+
     public resolveNpc(selector: string | number, settings: LoadSettings_T): Promise<INpcDefinition> {
         if (typeof selector === "number" && this.cacheNpcDefinitions.has(selector)) return Promise.resolve(this.cacheNpcDefinitions.get(selector));
         if (this.mainThreadEngine) return this.mainThreadEngine.resolveNpc(selector, settings);
@@ -1239,6 +1249,13 @@ export class DecodeWorkerClient {
                 if (!request) break;
 
                 request.resolve(msg.scenes);
+                break;
+            }
+            case "worldGuideDecoded": {
+                const request = this.settlePending(msg.requestId);
+                if (!request) break;
+
+                request.resolve(msg.guide);
                 break;
             }
             case "gameStringsDecoded": {
