@@ -10,6 +10,8 @@ import NWindowStyle from "../nwindow/nwindow-style";
 
 export type EquippedItem_T = { id: number, objectId: number, count: number, grade: string, etcType: string, weaponType: string };
 
+const STORE_SIGN_LENGTH = 29; // the server disconnects a player for a longer one
+
 export class NetworkItems {
     public readonly shortcuts = new Map<number, GamePackets.ShortCut_T>();
     public readonly autoSoulShots = new Set<number>();
@@ -1069,6 +1071,7 @@ export class NetworkItems {
     public setPrivateStoreMsgSell(message: string) {
         if (!this.network.actors.inWorld) return;
 
+        message = message.slice(0, STORE_SIGN_LENGTH);
         this.privateStoreSellMsgs.set(this.network.actors.userId, message);
         this.network.session.game.setPrivateStoreMsgSell(message);
     }
@@ -1088,6 +1091,7 @@ export class NetworkItems {
     public setPrivateStoreMsgBuy(message: string) {
         if (!this.network.actors.inWorld) return;
 
+        message = message.slice(0, STORE_SIGN_LENGTH);
         this.privateStoreBuyMsgs.set(this.network.actors.userId, message);
         this.network.session.game.setPrivateStoreMsgBuy(message);
     }
@@ -1191,6 +1195,7 @@ export class NetworkItems {
     public setRecipeShopMessage(name: string) {
         if (!this.network.actors.inWorld) return;
 
+        name = name.slice(0, STORE_SIGN_LENGTH);
         this.recipeShopMessages.set(this.network.actors.userId, name); // the server sends the sign back only when the shop opens
         this.network.session.game.requestRecipeShopMessageSet(name);
     }
