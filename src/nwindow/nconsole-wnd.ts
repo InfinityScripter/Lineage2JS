@@ -220,6 +220,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     protected extraShortCutWnds: ShortCutWndView_T[] = [];
     protected atlasWnd: NCAtlasWnd = null;
     protected storesWnd: NCStoresWnd = null;
+    protected whisperFrom = "";
     protected guideWnd: NCGuideWnd = null;
     protected chatWnd: ChatWndView_T = null;
     protected messengerWnd: MessengerWndView_T = null;
@@ -453,7 +454,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         const render = this.manGame.getComponent("render");
 
         this.manNetwork = network;
-        this.options = { ...asset.userConfig, game: { ...asset.userConfig.game, extendedShadows: false, extendedGroundDetail: false, enhancedFog: false, invertMouseWheel: false, forceAttackKey: "ctrl", fixedAttackKey: "shift", corpseSelectKey: "shift", windowKeyBindings: getDefaultWindowKeyBindings(), titleStatus: true, titleStatusCp: false, titleStatusHp: true, titleStatusMp: true }, audio: { ...asset.userConfig.audio, backgroundAudio: "notices", enhancedAudio: false }, display: { ...asset.userConfig.display } };
+        this.options = { ...asset.userConfig, game: { ...asset.userConfig.game, extendedShadows: false, extendedGroundDetail: false, enhancedFog: false, invertMouseWheel: false, forceAttackKey: "ctrl", fixedAttackKey: "shift", corpseSelectKey: "shift", windowKeyBindings: getDefaultWindowKeyBindings(), titleStatus: true, titleStatusCp: false, titleStatusHp: true, titleStatusMp: true, chatTime: true, whisperAlert: true }, audio: { ...asset.userConfig.audio, backgroundAudio: "notices", enhancedAudio: false }, display: { ...asset.userConfig.display } };
         this.manRender = render;
         this.nwindow = new NWindowManager(asset, this.skin.textures);
         this.nwindow.canvas.onSkinImageError = text => this.reportPluginError(text);
@@ -2917,15 +2918,19 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         if (this.screen === "loading") return;
 
         const info = this.statusInfo, game = this.options.game, arrParts = ["L2"];
+        const isInactive = document.hidden || !document.hasFocus();
         let title = this.pageTitle;
 
+        if (!isInactive) this.whisperFrom = "";
+
         if (this.screen === "world" && info) {
-            if (game.titleStatus && (document.hidden || !document.hasFocus())) {
+            if (game.titleStatus && isInactive) {
                 if (game.titleStatusCp && info.curCp < info.maxCp) arrParts.push(`${Math.trunc(info.curCp * 100 / info.maxCp)}% 🟨`);
                 if (game.titleStatusHp && info.curHp < info.maxHp) arrParts.push(`${Math.trunc(info.curHp * 100 / info.maxHp)}% 🟥`);
                 if (game.titleStatusMp && info.curMp < info.maxMp) arrParts.push(`${Math.trunc(info.curMp * 100 / info.maxMp)}% 🟦`);
             }
             title = arrParts.length > 1 ? arrParts.join(" · ") : `${this.pageTitle} · ${info.name}`;
+            if (this.whisperFrom) title = `✉ ${this.whisperFrom} · ${title}`;
         }
 
         if (document.title !== title) document.title = title;
@@ -3515,6 +3520,8 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
                 case "titleStatusCp":
                 case "titleStatusHp":
                 case "titleStatusMp":
+                case "chatTime":
+                case "whisperAlert":
                 case "myName":
                 case "npcName":
                 case "groupName":
@@ -3556,7 +3563,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
 
         const asset = this.manNetwork.getParent().getComponent("asset");
 
-        this.options.game = { ...asset.userConfig.game, staticMeshLod: asset.userConfig.game.staticMeshLod ?? false, skillEffectLighting: "pawnOnly", extendedShadows: false, extendedGroundDetail: false, enhancedFog: false, invertMouseWheel: false, forceAttackKey: "ctrl", fixedAttackKey: options.forceAttackKey === "shift" ? "ctrl" : "shift", corpseSelectKey: "shift", titleStatus: true, titleStatusCp: false, titleStatusHp: true, titleStatusMp: true, ...options, windowKeyBindings: options.windowKeyBindings === undefined ? getDefaultWindowKeyBindings() : validateWindowKeyBindings(options.windowKeyBindings) };
+        this.options.game = { ...asset.userConfig.game, staticMeshLod: asset.userConfig.game.staticMeshLod ?? false, skillEffectLighting: "pawnOnly", extendedShadows: false, extendedGroundDetail: false, enhancedFog: false, invertMouseWheel: false, forceAttackKey: "ctrl", fixedAttackKey: options.forceAttackKey === "shift" ? "ctrl" : "shift", corpseSelectKey: "shift", titleStatus: true, titleStatusCp: false, titleStatusHp: true, titleStatusMp: true, chatTime: true, whisperAlert: true, ...options, windowKeyBindings: options.windowKeyBindings === undefined ? getDefaultWindowKeyBindings() : validateWindowKeyBindings(options.windowKeyBindings) };
         this.nwindow.setWindowKeyBindings(this.options.game.windowKeyBindings);
 
         for (const wnd of [this.inventoryWnd, this.menuWnd, this.mainWnd, this.systemMenuWnd]) {
@@ -3587,6 +3594,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         if (this.chatWnd) {
             this.chatWnd.setSystemMsgWnd(this.options.game.systemMsgWnd && !this.isTouch);
             this.chatWnd.setOldChatting(this.options.game.oldChatting);
+            this.chatWnd.setShowsTime(this.options.game.chatTime);
             this.chatWnd.setSystemMessageFilters(this.options.game.systemMsgWndDamage, this.options.game.systemMsgWndExpendableItem);
         }
 
@@ -3944,8 +3952,17 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         else if (type === GamePackets.Say2_T.PARTYROOM_ALL) this.partyRoomWnd.appendChat(`${name}: ${text}`);
         else {
             this.chatWnd.addCreatureSay(name, text, type);
+            if (type === GamePackets.Say2_T.TELL && !name.startsWith("->")) this.alertWhisper(name);
             if (type === GamePackets.Say2_T.PARTYROOM_COMMANDER && !this.chatWnd.getHidesCommander()) this.showCommanderMessage(`${name}: ${text}`);
         }
+    }
+
+    protected alertWhisper(name: string) {
+        if (!this.options.game.whisperAlert) return;
+
+        void this.manNetwork.getParent().getComponent("audio").playInterfaceSound("ItemSound3.sys_friend_login");
+        this.whisperFrom = name;
+        this.updateTitle();
     }
 
     protected showCommanderMessage(text: string) { // ShowUnionCommanderMessgage in ChatWnd.uc: two lines at the bottom right for five seconds

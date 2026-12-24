@@ -15,4 +15,6 @@ export type GameOptions_T = GameConfig_T & {
     titleStatusCp: boolean;
     titleStatusHp: boolean;
     titleStatusMp: boolean;
+    chatTime: boolean;
+    whisperAlert: boolean;
 };

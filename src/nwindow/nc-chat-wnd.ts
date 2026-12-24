@@ -51,6 +51,7 @@ export class NCChatWnd { // NCChatWnd (vtable 0x101acbc8): NCConsole 0x10062948 
     protected readonly lists: NCChatListBox[] = [];
     protected readonly systemPane: NCChatListBox;
     protected oldChatting = true;
+    protected showsTime = true;
     protected systemMsgWnd = false;
     protected systemMsgWndDamage = true;
     protected systemMsgWndExpendableItem = true;
@@ -264,6 +265,7 @@ export class NCChatWnd { // NCChatWnd (vtable 0x101acbc8): NCConsole 0x10062948 
     }
 
     public setOldChatting(isEnabled: boolean) { this.oldChatting = isEnabled; }
+    public setShowsTime(isEnabled: boolean) { this.showsTime = isEnabled; }
     public getFilter(index: number) { return this.filters[index]; }
     public getHidesCommander() { return this.hidesCommander; }
     public setHidesCommander(isHidden: boolean) {
@@ -300,7 +302,9 @@ export class NCChatWnd { // NCChatWnd (vtable 0x101acbc8): NCConsole 0x10062948 
 
         const sender = routed === Say2_T.ANNOUNCEMENT ? this.layer.getManager().getSysString(SysString_T.Announcements) : name;
 
-        this.addChat(routed === Say2_T.CRITICAL_ANNOUNCE ? text : `${sender}: ${text}`, color, routed);
+        const time = this.showsTime ? `[${new Date().toTimeString().slice(0, 5)}] ` : "";
+
+        this.addChat(time + (routed === Say2_T.CRITICAL_ANNOUNCE ? text : `${sender}: ${text}`), color, routed);
     }
 
     public addSystemMessage(text: string, color: number, group = SystemMessageGroup_T.Default) { this.addChat(text.replace(/\\n/g, "\n"), color, Say2_T.GM, group); } // NWindow 0x10081af2 -> 0x1005c2b0 forwards record+0x10.
