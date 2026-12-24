@@ -657,7 +657,7 @@ export class NCOptionWnd {
 
         const chord = getWindowKeyChord(event);
 
-        if (event.metaKey || !isWindowKeyChord(chord) || /^(Alt\+)?(Digit\d|Minus|Equal)$/.test(chord)) {
+        if (event.metaKey || !isWindowKeyChord(chord) || /^(Alt\+)?(Shift\+)?(Digit\d|Minus|Equal)$/.test(chord)) {
             this.layer.renderText(this.bindingStatus, /^F\d+$/.test(event.code) ? "Function keys are reserved for shortcuts." : "That key combination is reserved.", NWindowStyle.VALUE_COLOR);
             return true;
         }
