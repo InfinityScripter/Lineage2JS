@@ -46,7 +46,6 @@ export class NCStoresWnd { // Our own window: the signs of all private stores in
     public constructor(protected readonly layer: NDomLayer) {
         this.element = layer.createWindow(0, 0, WIDTH, HEIGHT);
         this.element.hidden = true;
-        this.element.tabIndex = -1;
         NCFrameCtrl.createDOM(layer, this.element, WIDTH, "Лавки рядом", false, () => this.setVisible(false));
 
         const body = createElement(this.element, "atlas stores");
@@ -55,7 +54,8 @@ export class NCStoresWnd { // Our own window: the signs of all private stores in
         this.search.placeholder = "Слово с вывески или имя";
         this.search.spellcheck = false;
         this.search.addEventListener("input", () => this.refresh());
-        this.search.addEventListener("keydown", event => { if (event.key === "Escape" || event.key === "Enter") this.element.focus(); });
+        this.search.addEventListener("keydown", event => { if (event.key === "Enter") this.search.blur(); });
+        body.addEventListener("mousedown", event => { if (event.target !== this.search) event.preventDefault(); }); // the keys stay with the game: Enter opens the chat and does not repeat the click
 
         const filters = createElement(body, "atlas-filters");
 
@@ -78,10 +78,7 @@ export class NCStoresWnd { // Our own window: the signs of all private stores in
 
     public setVisible(isVisible: boolean) {
         this.element.hidden = !isVisible;
-        if (!isVisible) return;
-
-        this.refresh();
-        this.element.focus();
+        if (isVisible) this.refresh();
     }
 
     public render() {
