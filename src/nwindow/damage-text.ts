@@ -8,13 +8,11 @@ export class DamageText { // Our own addition: the damage of the hero rises over
     public constructor(protected readonly layer: NDomLayer) {}
 
     public onSystemMessage(id: SystemMessage_T, damage: string) {
-        if (id === SystemMessage_T.CriticalHit || id === SystemMessage_T.MagicCriticalHit) { this.isCritical = true; return; } // comes right before the damage
-        if (id !== SystemMessage_T.YouHitForDamage && id !== SystemMessage_T.YouHaveMissed) return;
-
         const isCritical = this.isCritical, isMiss = id === SystemMessage_T.YouHaveMissed;
 
-        this.isCritical = false;
-        if (!this.anchor || document.hidden) return; // a hidden page runs no animations
+        this.isCritical = id === SystemMessage_T.CriticalHit || id === SystemMessage_T.MagicCriticalHit; // comes right before the damage
+        if (id !== SystemMessage_T.YouHitForDamage && !isMiss) return;
+        if (!this.anchor || document.hidden) return; // a hidden page slows the timer below down
 
         const element = document.createElement("div");
 
@@ -23,7 +21,7 @@ export class DamageText { // Our own addition: the damage of the hero rises over
         element.classList.toggle("miss", isMiss);
         element.textContent = isMiss ? "Miss" : damage;
         this.layer.place(element, this.anchor[0] + Math.random() * 40 - 20, this.anchor[1] - 40);
-        element.addEventListener("animationend", () => element.remove());
+        setTimeout(() => element.remove(), 1200); // the animation never ends while Alt+H hides the interface
         this.layer.root.appendChild(element);
     }
 }
