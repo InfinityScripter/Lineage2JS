@@ -30,6 +30,8 @@ const TEX_MINIMIZE = SKIN_SLOTS.frameMinimize;
 const TEX_MINIMIZE_DOWN = SKIN_SLOTS.frameMinimizeDown;
 const TEX_FOLDED = "L2UI_CH3.MenuIcon.Menuicon2";
 const TEX_CAPTION = "NWindow.Icon.chatback";
+const TEX_SORT = "L2UI_CH3.Button.smallbutton2";
+const TEX_SORT_DOWN = "L2UI_CH3.Button.smallbutton2_down";
 const TEX_ADENA = "L2UI.WindowIcon.WindowIconAdena";
 const TEX_WEIGHT = "L2UI.WindowIcon.Weight";
 const TEX_TRASH = "L2UI_CH3.InventoryWnd.Inventory_trash";
@@ -105,7 +107,7 @@ function getWeaponTable(weaponType: number, bodyPart: number) { // 0x100741b0 ju
 }
 
 export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 0x10099a60, OnPaint 0x10095870.
-    public static getTextures(): string[] { return [TEX_BACK, TEX_TAB, TEX_TAB_SELECTED, `${TEX_TAB}_over`, TEX_OUTLINE, TEX_OUTLINE_DOWN, TEX_FRAME_LEFT, TEX_FRAME_MID, TEX_FRAME_RIGHT, TEX_CLOSE, TEX_CLOSE_DOWN, TEX_MINIMIZE, TEX_MINIMIZE_DOWN, TEX_FOLDED, TEX_CAPTION, TEX_ADENA, TEX_WEIGHT, TEX_TRASH, `${TEX_TRASH}_drag`, TEX_CRYSTAL, `${TEX_CRYSTAL}_drag`, TEX_SELECTED, TEX_DUAL, TEX_HENNA, TEX_DISABLED, ...arrWeightBars, ...arrTooltipSlices, ...TEX_TOOLTIP_SLICES, "L2UI.NWindow.Number", ...NCItemSearch.getTextures(), ...NDOM_SCROLL_TEXTURES]; }
+    public static getTextures(): string[] { return [TEX_BACK, TEX_SORT, TEX_SORT_DOWN, TEX_TAB, TEX_TAB_SELECTED, `${TEX_TAB}_over`, TEX_OUTLINE, TEX_OUTLINE_DOWN, TEX_FRAME_LEFT, TEX_FRAME_MID, TEX_FRAME_RIGHT, TEX_CLOSE, TEX_CLOSE_DOWN, TEX_MINIMIZE, TEX_MINIMIZE_DOWN, TEX_FOLDED, TEX_CAPTION, TEX_ADENA, TEX_WEIGHT, TEX_TRASH, `${TEX_TRASH}_drag`, TEX_CRYSTAL, `${TEX_CRYSTAL}_drag`, TEX_SELECTED, TEX_DUAL, TEX_HENNA, TEX_DISABLED, ...arrWeightBars, ...arrTooltipSlices, ...TEX_TOOLTIP_SLICES, "L2UI.NWindow.Number", ...NCItemSearch.getTextures(), ...NDOM_SCROLL_TEXTURES]; }
 
     public readonly element: HTMLDivElement;
     public onUse: (item: InventoryEntry_T, isRight: boolean) => void = null;
@@ -154,6 +156,7 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
     protected heldSource = -1;
     protected cursorSource = -1;
     protected readonly search: NCItemSearch;
+    protected readonly sortButton: NDomButton_T;
 
     public constructor(layer: NDomLayer) {
         this.layer = layer;
@@ -276,6 +279,8 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
         layer.tooltip(this.element, this.adena, () => layer.getManager().getAdenaText(Number(this.adena.dataset.value)));
         this.count = layer.text(this.element, "", NWindowStyle.VALUE_COLOR, FontType_T.SMALL, 0, 162);
         layer.tile(this.element, 98, 372, 16, 12, 0, 0, 16, 12, TEX_WEIGHT);
+        this.sortButton = layer.button(this.element, 52, 359, 42, 19, TEX_SORT, TEX_SORT_DOWN, null, "Sort", () => this.sortItems());
+        layer.tooltip(this.element, this.sortButton, "Weapons, armor, jewels, then the rest by kind. Ctrl+F searches by name");
 
         const weight = layer.createWindow(117, 372, 85, 12, this.element); // NCInvenWeightWnd at (117, 372, 85, 12), OnPaint 0x10095630.
 
@@ -911,6 +916,17 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
         order.splice(source, 1);
         order.splice(index, 0, item.objectId);
         this.paintItems(true, true);
+    }
+
+    protected sortItems() {
+        const cacheItems = new Map(this.items.map(item => [item.objectId, item]));
+
+        this.arrBagOrder[Number(this.isQuest)].sort((first, second) => {
+            const a = cacheItems.get(first), b = cacheItems.get(second);
+
+            return a.itemClass - b.itemClass || a.info.etcType - b.info.etcType || b.info.crystalType - a.info.crystalType || a.name.localeCompare(b.name) || b.enchant - a.enchant;
+        });
+        this.paintItems();
     }
 
     protected dropItem(item: InventoryEntry_T, event: MouseEvent) { // NCInvenItemWnd::OnLButtonUp 0x100976c0.
