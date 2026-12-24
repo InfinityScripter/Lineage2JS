@@ -1309,7 +1309,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                         packet.c();
                         packet.d();
                         break; // NWindow 0x10065670 -> RequestServerList on the closed login connection.
-                    case GamePackets.GameServerExPacket_T.ExSetCompassZoneCode: packet.d(); break; // shortcut: read only, the compass does not show the kind of zone yet
+                    case GamePackets.GameServerExPacket_T.ExSetCompassZoneCode: this.ui.setZoneKind(packet.d()); break;
                     case GamePackets.GameServerExPacket_T.PledgeReceivePowerInfo: this.community.onPledgeReceivePowerInfo(packet); break;
                     case GamePackets.GameServerExPacket_T.PledgeSkillList: this.ui.setClanSkills(GamePackets.readPledgeSkillList(packet)); break;
                     case GamePackets.GameServerExPacket_T.PledgeSkillListAdd: this.ui.addClanSkill({ id: packet.d(), level: packet.d() }); break;

@@ -9,6 +9,9 @@ uniform float texModifierAlpha;
 const vec3 texModifierColor = vec3(1.0);
 const float texModifierAlpha = -1.0;
 #endif
+#ifdef USE_TEX_MODIFIER_ADD
+uniform vec3 texModifierAdd;
+#endif
 uniform float opacity;
 #ifdef USE_PAWN_MATERIALS
     #ifdef USE_PAWN_CROWD
@@ -936,6 +939,9 @@ void main() {
         outgoingLight *= vPawnTexModifierColor;
     #else
         outgoingLight *= texModifierColor;
+    #endif
+    #ifdef USE_TEX_MODIFIER_ADD
+        outgoingLight += texModifierAdd;
     #endif
 
     #include <opaque_fragment>

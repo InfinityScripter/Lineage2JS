@@ -1,4 +1,4 @@
-import { DoubleSide, Object3D, PerspectiveCamera, Scene, Vector3, type WebGLRenderer } from "three";
+import { Color, DoubleSide, Object3D, PerspectiveCamera, Scene, Vector3, type ShaderMaterial, type WebGLRenderer } from "three";
 import { ColorByte } from "../utils/color-byte";
 import type LitSkinnedMesh from "../objects/lit-skinned-mesh";
 
@@ -28,6 +28,11 @@ export class Radar { // Engine.dll UCanvas::DrawRadarBack 0x7FDFF0, DrawRadarTar
     protected readonly scene = new Scene();
     protected readonly camera = new PerspectiveCamera();
     protected readonly actors = new Map<string, Object3D>();
+    protected readonly zoneColor = new Color(0);
+    protected readonly zoneColorStart = new Color(0);
+    protected readonly zoneColorEnd = new Color(0);
+    protected zoneColorTime = 0;
+    protected zoneColorSeconds = 0;
     protected isTutorialFirst = false;
 
     public setMeshes(meshes: LitSkinnedMesh[]) {
@@ -39,6 +44,7 @@ export class Radar { // Engine.dll UCanvas::DrawRadarBack 0x7FDFF0, DrawRadarTar
             mesh.isUnlit = true; // RendMap 6 (REN_PlainTex) while drawing, 0x7FE187.
             mesh.updateActorLighting(null, [], tmpColorByte);
             for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material.side = DoubleSide; // radar_center faces +Z yet retail shows it to the up-looking camera (L2.4_20 frame 2459388).
+            if (arrMeshNames[index] === "radar_back") this.addZoneColor(mesh.material);
             actor.add(mesh);
             actor.rotation.order = "ZYX";
             actor.visible = false;
@@ -47,12 +53,28 @@ export class Radar { // Engine.dll UCanvas::DrawRadarBack 0x7FDFF0, DrawRadarTar
         });
     }
 
+    protected addZoneColor(materials: LitSkinnedMesh["material"]) { // SetAddTexModifier in DrawRadarBack, Interlude Engine.dll 0x1055929b.
+        for (const material of (Array.isArray(materials) ? materials : [materials]) as ShaderMaterial[]) {
+            material.defines.USE_TEX_MODIFIER_ADD = "";
+            material.uniforms.texModifierAdd = { value: this.zoneColor };
+        }
+    }
+
+    public setColor([r, g, b]: [number, number, number], seconds: number) {
+        this.zoneColorStart.copy(this.zoneColor);
+        this.zoneColorEnd.set(r / 255, g / 255, b / 255);
+        this.zoneColorTime = performance.now();
+        this.zoneColorSeconds = seconds;
+    }
+
     public static getMeshNames() { return arrMeshNames; }
 
     public render(renderer: WebGLRenderer, view: PerspectiveCamera, origin: Vector3Like, width: number, height: number) {
         if (!this.isVisible || this.actors.size === 0 || !this.getState) return;
 
         const state = this.getState();
+
+        this.zoneColor.lerpColors(this.zoneColorStart, this.zoneColorEnd, Math.min(1, (performance.now() - this.zoneColorTime) / 1000 / (this.zoneColorSeconds || 1)));
 
         view.getWorldDirection(tmpDirection);
 
