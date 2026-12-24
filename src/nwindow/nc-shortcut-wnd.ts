@@ -18,6 +18,8 @@ const TEX_NEXTV = "L2UI_CH3.ShortcutWnd.shortcut_nextv";
 const TEX_PREV = "L2UI_CH3.ShortcutWnd.shortcut_prev";
 const TEX_PREVV = "L2UI_CH3.ShortcutWnd.shortcut_prevv";
 const TEX_ROTATE = "L2UI_CH3.ShortcutWnd.shortcut_rotate";
+const TEX_LOCK = "L2UI_CH3.ShortcutWnd.joypad_lock";
+const TEX_UNLOCK = "L2UI_CH3.ShortcutWnd.joypad_unlock";
 const TEX_SMALLBAR1 = "L2UI_CH3.FrameCtrl.smallbar1";
 const TEX_SMALLBAR2 = "L2UI_CH3.FrameCtrl.smallbar2";
 const TEX_SMALLBAR3 = "L2UI_CH3.FrameCtrl.smallbar3";
@@ -36,6 +38,7 @@ const RECT_NEXT = [[31, 13, 14, 14], [13, 1, 14, 14]]; // [x, y, w, h] vertical 
 const RECT_PREV = [[1, 13, 14, 14], [13, 31, 14, 14]];
 const RECT_ROTATE = [[16, 489, 15, 15], [489, 16, 15, 15]];
 const RECT_BARS = [[1, 490], [490, 1]]; // our own button next to the rotate one
+const RECT_LOCK = [[31, 490], [490, 31]];
 const RECT_GRIP = [[0, 0, 46, 12], [0, 0, 12, 46]];
 
 const TOUCH_SIZE = 190;
@@ -60,7 +63,8 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
     public static getTextures(): string[] {
         return [
             TEX_BACK, TEX_BACKV, TEX_OUTLINE, TEX_OUTLINE_DOWN, TEX_TOGGLE, TEX_SMALLBAR1, TEX_SMALLBAR2, TEX_SMALLBAR3, TEX_SMALLBAR_H1, TEX_SMALLBAR_H2, TEX_SMALLBAR_H3, ...TEX_FKEYS,
-            ...[TEX_NEXT, TEX_NEXTV, TEX_PREV, TEX_PREVV].flatMap(texture => [texture, `${texture}_down`, `?${texture}_over`]), TEX_ROTATE, `${TEX_ROTATE}_down`, `?${TEX_ROTATE}_over`
+            ...[TEX_NEXT, TEX_NEXTV, TEX_PREV, TEX_PREVV].flatMap(texture => [texture, `${texture}_down`, `?${texture}_over`]), TEX_ROTATE, `${TEX_ROTATE}_down`, `?${TEX_ROTATE}_over`,
+            TEX_LOCK, `${TEX_LOCK}_down`, TEX_UNLOCK, `${TEX_UNLOCK}_down`
         ];
     }
 
@@ -82,6 +86,7 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
     protected page: number;
     protected readonly name: string;
     protected readonly barsButton: NDomButton_T = null;
+    protected readonly lockButton: NDomButton_T = null;
     protected hoveredSlot = -1;
     protected hoveredInfo: ShortcutEntry_T["tooltip"] = null;
     protected pressedSlot = -1;
@@ -138,6 +143,10 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
         this.prevButton = layer.button(this.element, 0, 0, 14, 14, TEX_PREV, `${TEX_PREV}_down`, null, null, () => this.prevPage());
         this.rotateButton = layer.button(this.element, 0, 0, 15, 15, TEX_ROTATE, `${TEX_ROTATE}_down`, null, null, () => this.rotate());
         if (!bar) this.barsButton = layer.button(this.element, 0, 0, 14, 14, TEX_PREV, `${TEX_PREV}_down`, null, null, () => this.onToggleBars?.());
+        if (!bar) {
+            this.lockButton = layer.button(this.element, 0, 0, 14, 14, TEX_UNLOCK, `${TEX_UNLOCK}_down`, null, null, () => this.toggleLock());
+            layer.tooltip(this.element, this.lockButton, "Lock or unlock the skills on all bars");
+        }
         this.layoutChildren();
         this.element.addEventListener("mousedown", event => this.onMouseDown(event));
         this.element.addEventListener("mousemove", event => { if (!this.isPressed) this.setHoveredSlot(this.getSlotAtClient(event.clientX, event.clientY)); });
@@ -214,6 +223,7 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
         const page = this.bar && owner !== null ? Number(localStorage.getItem(`wnd:${owner}:${this.name}:page`) ?? this.bar) : this.page;
 
         if (typeof horizontal !== "boolean") throw new Error(`Invalid shortcut orientation.`);
+        this.updateLock();
         if (horizontal !== this.isHorizontal) this.rotate(false);
         if (page !== this.page) this.setPage(page);
         if (this.isHorizontal) return;
@@ -222,6 +232,20 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
     }
 
     public getPage() { return this.page; }
+
+    protected getLockKey() { return `wnd:${this.layer.getManager().getWindowOwner()}:ShortCutWnd:locked`; } // ShortcutWnd.uc IsLockShortcutWnd, one lock for all bars
+    public isLocked() { return !this.touch && localStorage.getItem(this.getLockKey()) === "true"; }
+
+    protected toggleLock() {
+        localStorage.setItem(this.getLockKey(), String(!this.isLocked()));
+        this.updateLock();
+    }
+
+    protected updateLock() {
+        const texture = this.isLocked() ? TEX_LOCK : TEX_UNLOCK;
+
+        this.lockButton?.setTextures(texture, `${texture}_down`);
+    }
 
     public resetLayout() { if (this.isHorizontal) this.rotate(); }
 
@@ -290,7 +314,7 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
     protected layoutChildren() {
         const layout = this.isHorizontal ? 1 : 0, layer = this.layer;
 
-        for (const child of [this.grip, this.nextButton, this.prevButton, this.rotateButton, this.barsButton, this.back, ...this.arrBars]) if (child) child.hidden = !!this.touch;
+        for (const child of [this.grip, this.nextButton, this.prevButton, this.rotateButton, this.barsButton, this.lockButton, this.back, ...this.arrBars]) if (child) child.hidden = !!this.touch;
         for (const area of [this.touchPage, ...this.arrSlots.map(slot => slot.touch)]) area.hidden = !this.touch;
         if (this.touch) {
             layer.place(this.touchPage, ...TOUCH_PAGE as [number, number, number, number]);
@@ -304,6 +328,7 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
         layer.place(this.prevButton, RECT_PREV[layout][0], RECT_PREV[layout][1]);
         layer.place(this.rotateButton, RECT_ROTATE[layout][0], RECT_ROTATE[layout][1]);
         if (this.barsButton) layer.place(this.barsButton, ...RECT_BARS[layout] as [number, number]);
+        if (this.lockButton) layer.place(this.lockButton, ...RECT_LOCK[layout] as [number, number]);
 
         for (const [button, texture] of [[this.nextButton, this.isHorizontal ? TEX_NEXTV : TEX_NEXT], [this.prevButton, this.isHorizontal ? TEX_PREVV : TEX_PREV]] as [NDomButton_T, string][]) // The vertical bar shows the left/right arrows (L2.4_20 capture); the "v" up/down pair belongs to the horizontal bar.
             button.setTextures(texture, `${texture}_down`, layer.hasTexture(`${texture}_over`) ? `${texture}_over` : texture);
@@ -358,7 +383,7 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
 
     public getSlotAtClient(clientX: number, clientY: number) { return this.getSlotAt(...this.getLocal(clientX, clientY)); }
 
-    protected isOwnTarget(target: Element) { return !!target && this.element.contains(target) && ![this.grip, this.nextButton, this.prevButton, this.rotateButton, this.barsButton].some(child => child?.contains(target)); }
+    protected isOwnTarget(target: Element) { return !!target && this.element.contains(target) && ![this.grip, this.nextButton, this.prevButton, this.rotateButton, this.barsButton, this.lockButton].some(child => child?.contains(target)); }
 
     protected onMouseDown(event: MouseEvent) {
         if (!this.isOwnTarget(event.target as Element)) return;
@@ -381,7 +406,7 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
         this.layer.beginDrag(move => {
             const entry = this.entries[this.pressedPage * SHORTCUT_SLOTS_PER_PAGE + this.pressedSlot];
 
-            if (this.pressedSlot >= 0 && entry && !this.isDragging) {
+            if (this.pressedSlot >= 0 && entry && !this.isDragging && !this.isLocked()) {
                 this.isDragging = true;
                 if (this.onDrag) this.onDrag(entry);
             }
@@ -405,6 +430,7 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
             if (isOwn && this.onUse) this.onUse(page, source, event.ctrlKey, event.shiftKey);
             return;
         }
+        if (this.isLocked()) return;
 
         if (this.onDrop && this.onDrop(page, source, this.layer.toUI(event.clientX), this.layer.toUI(event.clientY))) return;
 

@@ -764,6 +764,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         const [wnd, slot] = this.getShortCutSlot(clientX, clientY);
 
         if (slot < 0) return false;
+        if (wnd.isLocked()) return true;
 
         if (type === "skill") this.manNetwork.registerSkillShortCut(id, wnd.getPage(), slot);
         else if (type === "action") this.manNetwork.registerActionShortCut(id, wnd.getPage(), slot);
