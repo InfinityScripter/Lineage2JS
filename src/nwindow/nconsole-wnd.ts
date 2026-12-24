@@ -802,7 +802,10 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.lobbyWnd.element.appendChild(this.lobbyDialogBox.element);
         this.lobbyDialogBox.element.style.pointerEvents = "auto";
         this.lobbyWnd.onSelect = index => network.previewCharacter(index);
-        this.lobbyWnd.onStart = index => network.selectCharacter(index);
+        this.lobbyWnd.onStart = index => {
+            this.nwindow.playLobbyVoice("char_start");
+            network.selectCharacter(index);
+        };
         this.lobbyWnd.onCreate = () => network.requestNewCharacter();
         this.lobbyWnd.onDelete = index => this.confirm(this.formatSystemMessage(SystemMessage_T.ConfirmDeleteCharacter, this.characterNames[index]), () => network.deleteCharacter(index), SystemMessage_T.ConfirmDeleteCharacter);
         this.lobbyWnd.onRestore = index => this.confirm(this.nwindow.getSystemMessage(SystemMessage_T.ConfirmCancelCharacterDeletion), () => network.restoreCharacter(index), SystemMessage_T.ConfirmCancelCharacterDeletion);
@@ -1808,6 +1811,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
 
     protected show(screen: Screen_T) {
         if (screen && screen !== "loading") hideLoadingProgress();
+        if (screen !== this.screen && (screen === "lobby" || screen === "create")) this.nwindow.playLobbyVoice(screen === "lobby" ? "char_lobby" : "char_creation");
         this.screen = screen;
         if (screen === "world")
             for (const text of this.pluginErrors.splice(0)) this.reportPluginError(text);
@@ -1916,7 +1920,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     public showCommandChannelInvite(name: string, onAnswer: (isAccepted: boolean) => void) { this.yesNoDialogBox.show(this.formatSystemMessage(SystemMessage_T.CommandChannelInvitation, name), DialogType_T.YES_NO, onAnswer, true, 0, SystemMessage_T.CommandChannelInvitation); }
 
     protected formatSystemMessage(id: SystemMessage_T, ...params: string[]): string {
-        return this.nwindow.getSystemMessage(id).replace(/\$[sc](\d)/g, (_match, index) => params[Number(index) - 1] ?? "");
+        return this.nwindow.getSystemMessage(id).replace(/\$[sc](\d)/gi, (_match, index) => params[Number(index) - 1] ?? "");
     }
 
     protected async showServerHelp(name: string) { await this.loginServerWnd.serverInfo.viewer.setHtml(await this.manNetwork.getParent().getComponent("asset").getL2Text(name)); }

@@ -778,7 +778,6 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                 // Engine.dll 0x6d78c0..0x6d7901: dc, sign-extend the byte value.
                 const id = packet.d(), value = packet.c() << 24 >> 24;
 
-                if (packet.getRemaining()) throw new Error(`Invalid EventTrigger payload.`);
                 this.manGame.getComponent("render").l2EventTrigger(id, value);
                 break;
             }
@@ -805,19 +804,17 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                 break;
             case GamePackets.GameServerPacket_T.CharCreateOk: this.session.onCharCreateOk(packet); break;
             case GamePackets.GameServerPacket_T.NewCharacterFail:
-                if (packet.getRemaining()) throw new Error("Invalid NewCharacterFail payload.");
                 this.ui.showMessage(this.ui.getSystemMessage(SystemMessage_T.CharacterCreationFailed));
                 break;
             case GamePackets.GameServerPacket_T.CharCreateFail: this.ui.showMessage(this.ui.getSystemMessage([SystemMessage_T.CharacterCreationFailed, SystemMessage_T.CharacterLimitReached, SystemMessage_T.NameAlreadyExists, SystemMessage_T.InvalidCharacterNameLength, SystemMessage_T.InvalidName][packet.d()])); break; // NWindow 0x100658f0
-            case GamePackets.GameServerPacket_T.CharDeleteOk: this.session.onCharDeleteOk(packet); break;
+            case GamePackets.GameServerPacket_T.CharDeleteOk: this.session.onCharDeleteOk(); break;
             case GamePackets.GameServerPacket_T.CharDeleteFail: this.ui.showMessage(this.ui.getSystemMessage([undefined, SystemMessage_T.CharacterDeletionFailed, SystemMessage_T.CannotDeleteClanMember, SystemMessage_T.CannotDeleteClanLeader][packet.d()])); break; // NWindow 0x10065b40
             case GamePackets.GameServerPacket_T.AttackOutOfRange:
             case GamePackets.GameServerPacket_T.AttackInCoolTime:
-            case GamePackets.GameServerPacket_T.AttackDeadTarget: this.combat.onAttackRejected(packet); break;
+            case GamePackets.GameServerPacket_T.AttackDeadTarget: this.combat.onAttackRejected(); break;
             case GamePackets.GameServerPacket_T.SkillRemainSec: this.combat.onSkillRemainSec(packet); break;
             case GamePackets.GameServerPacket_T.NetPing: {
                 const id = packet.d();
-                if (packet.getRemaining()) throw new Error("Invalid NetPing payload.");
 
                 const range = this.manGame.getComponent("render").getPawnRange();
 
@@ -827,7 +824,6 @@ export class NetworkManager implements IEngineComponent<GameManager> {
             }
             case GamePackets.GameServerPacket_T.RequestTimeCheckPacket: {
                 const challenge = packet.d();
-                if (packet.getRemaining()) throw new Error("Invalid RequestTimeCheckPacket payload.");
 
                 this.session.timeCheck = { challenge, count: 0 }; // 0x74034a.
                 break;
@@ -853,7 +849,6 @@ export class NetworkManager implements IEngineComponent<GameManager> {
             case GamePackets.GameServerPacket_T.MagicAndSkillList: {
                 const first = packet.d(), second = packet.d();
                 packet.d();
-                if (packet.getRemaining()) throw new Error("Invalid MagicAndSkillList payload.");
 
                 this.session.game.requestMagicSkillList(first, second);
                 break;
@@ -866,12 +861,10 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                 for (let i = 0; i < 8; i++) packet.d();
                 packet.S();
                 packet.d();
-                if (packet.getRemaining()) throw new Error("Invalid PledgeExtendedInfo payload.");
                 break; // 0x73e620 -> NWindow 0x100023c0 (ret 4).
             case GamePackets.GameServerPacket_T.StartAllianceWar:
             case GamePackets.GameServerPacket_T.StopAllianceWar: {
                 const ally = packet.S(), character = packet.S(), messageId = opcode === GamePackets.GameServerPacket_T.StartAllianceWar ? SystemMessage_T.ConfirmAllianceWar : SystemMessage_T.ConfirmAllianceCeasefire;
-                if (packet.getRemaining()) throw new Error("Invalid alliance war payload.");
 
                 const message = this.ui.getSystemMessage(messageId).replace("$s1", ally).replace("$s2", character);
                 this.ui.showConfirm(messageId, message, null); // ReplyStartAllianceWar 0x6cb120 / ReplyStopAllianceWar 0x6cb160 return without sending.
@@ -882,7 +875,6 @@ export class NetworkManager implements IEngineComponent<GameManager> {
             case GamePackets.GameServerPacket_T.ActionFailed: this.combat.onActionFailed(); break;
             case GamePackets.GameServerPacket_T.ClientAction: {
                 const action = packet.d();
-                if (packet.getRemaining()) throw new Error("Invalid ClientAction payload.");
 
                 const shift = this.ui.getInputModifiers()[1];
 
@@ -970,7 +962,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
             case GamePackets.GameServerPacket_T.DoorStatusUpdate: this.actors.onDoorStatusUpdate(packet); break;
             case GamePackets.GameServerPacket_T.PartySmallWindowAll: this.community.onPartySmallWindowAll(packet); break;
             case GamePackets.GameServerPacket_T.PartySmallWindowAdd: this.community.onPartySmallWindowAdd(packet); break;
-            case GamePackets.GameServerPacket_T.PartySmallWindowDeleteAll: this.community.onPartySmallWindowDeleteAll(packet); break;
+            case GamePackets.GameServerPacket_T.PartySmallWindowDeleteAll: this.community.onPartySmallWindowDeleteAll(); break;
             case GamePackets.GameServerPacket_T.PartySmallWindowDelete: this.community.onPartySmallWindowDelete(packet); break;
             case GamePackets.GameServerPacket_T.PartySmallWindowUpdate: this.community.onPartySmallWindowUpdate(packet); break;
             case GamePackets.GameServerPacket_T.AskJoinPledge: this.community.onAskJoinPledge(packet); break;
@@ -982,13 +974,13 @@ export class NetworkManager implements IEngineComponent<GameManager> {
             case GamePackets.GameServerPacket_T.PledgeShowMemberListUpdate: this.community.onPledgeShowMemberListUpdate(packet); break;
             case GamePackets.GameServerPacket_T.PledgeShowMemberListAdd: this.community.onPledgeShowMemberListAdd(packet); break;
             case GamePackets.GameServerPacket_T.PledgeShowMemberListDelete: this.community.onPledgeShowMemberListDelete(packet); break;
-            case GamePackets.GameServerPacket_T.PledgeShowMemberListDeleteAll: this.community.onPledgeShowMemberListDeleteAll(packet); break;
+            case GamePackets.GameServerPacket_T.PledgeShowMemberListDeleteAll: this.community.onPledgeShowMemberListDeleteAll(); break;
             case GamePackets.GameServerPacket_T.PledgeInfo: this.community.onPledgeInfo(packet); break;
             case GamePackets.GameServerPacket_T.ServerObjectInfo: this.actors.onServerObjectInfo(packet); break;
             case GamePackets.GameServerPacket_T.PledgeShowInfoUpdate: this.community.onPledgeShowInfoUpdate(packet); break;
             case GamePackets.GameServerPacket_T.AquireSkillList: this.items.onAquireSkillList(packet); break;
             case GamePackets.GameServerPacket_T.AquireSkillInfo: this.items.onAquireSkillInfo(packet); break;
-            case GamePackets.GameServerPacket_T.AquireSkillDone: this.items.onAquireSkillDone(packet); break;
+            case GamePackets.GameServerPacket_T.AquireSkillDone: this.items.onAquireSkillDone(); break;
             case GamePackets.GameServerPacket_T.NpcSay: this.community.onNpcSay(packet); break;
             case GamePackets.GameServerPacket_T.PetStatusShow: this.actors.onPetStatusShow(packet); break;
             case GamePackets.GameServerPacket_T.SetSummonRemainTime: this.actors.onSetSummonRemainTime(packet); break;
@@ -1005,7 +997,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
             case GamePackets.GameServerPacket_T.SetupGauge: this.ui.setupGauge(packet.d(), packet.d(), packet.d()); break;
             case GamePackets.GameServerPacket_T.ShowBoard: this.community.onShowBoard(packet); break;
             case GamePackets.GameServerPacket_T.ChooseInventoryItem: this.items.onChooseInventoryItem(packet); break;
-            case GamePackets.GameServerPacket_T.EnchantResult: this.items.onEnchantResult(packet); break;
+            case GamePackets.GameServerPacket_T.EnchantResult: this.items.onEnchantResult(); break;
             case GamePackets.GameServerPacket_T.SystemMessage: this.community.onSystemMessage(packet); break;
             case GamePackets.GameServerPacket_T.ConfirmDlg: this.community.onConfirmDlg(packet); break;
             case GamePackets.GameServerPacket_T.NpcHtmlMessage: this.community.onNpcHtmlMessage(packet); break;
@@ -1076,7 +1068,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
             case GamePackets.GameServerPacket_T.Ride: this.movement.onRide(packet); break;
             case GamePackets.GameServerPacket_T.FlyToLocation: this.movement.onFlyToLocation(packet); break;
             case GamePackets.GameServerPacket_T.SpecialCamera: this.movement.specialCamera = GamePackets.readSpecialCamera(packet); break;
-            case GamePackets.GameServerPacket_T.PetitionVote: this.community.onPetitionVote(packet); break;
+            case GamePackets.GameServerPacket_T.PetitionVote: this.community.onPetitionVote(); break;
             case GamePackets.GameServerPacket_T.NormalCamera: this.movement.specialCamera = null; break; // OnNormalCamera 0x7473c0 -> ReleaseSpecialViewTarget.
             case GamePackets.GameServerPacket_T.CameraMode: this.movement.onCameraMode(packet); break;
             case GamePackets.GameServerPacket_T.ObservationMode: this.movement.onObservationMode(packet); break;
@@ -1232,7 +1224,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                     case GamePackets.GameServerExPacket_T.ExEventMatchMessage:
                         this.eventMatch.onPacket(extendedOpcode, packet); break;
                     case GamePackets.GameServerExPacket_T.ExPartyRoomMember: this.community.onPartyRoomMember(packet); break;
-                    case GamePackets.GameServerExPacket_T.ExClosePartyRoom: this.community.onClosePartyRoom(packet); break;
+                    case GamePackets.GameServerExPacket_T.ExClosePartyRoom: this.community.onClosePartyRoom(); break;
                     case GamePackets.GameServerExPacket_T.ExManagePartyRoomMember: this.community.onManagePartyRoomMember(packet); break;
                     case GamePackets.GameServerExPacket_T.ExFishingStart: this.combat.onFishingStart(packet); break;
                     case GamePackets.GameServerExPacket_T.ExFishingEnd: this.combat.onFishingEnd(packet); break;
@@ -1286,8 +1278,8 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                         this.ui.showManorProcureCropDetail(this.items.manorProcureCropDetail);
                         break;
                     case GamePackets.GameServerExPacket_T.ExHeroList: this.community.heroes = GamePackets.readHeroList(packet); this.ui.showHeroList(this.community.heroes); break;
-                    case GamePackets.GameServerExPacket_T.ExOpenMPCC: this.community.onOpenMPCC(packet); break;
-                    case GamePackets.GameServerExPacket_T.ExCloseMPCC: this.community.onCloseMPCC(packet); break;
+                    case GamePackets.GameServerExPacket_T.ExOpenMPCC: this.community.onOpenMPCC(); break;
+                    case GamePackets.GameServerExPacket_T.ExCloseMPCC: this.community.onCloseMPCC(); break;
                     case GamePackets.GameServerExPacket_T.ExAskJoinMPCC: this.community.onAskJoinMPCC(packet); break;
                     case GamePackets.GameServerExPacket_T.ExMultiPartyCommandChannelInfo:
                         this.community.commandChannel = GamePackets.readCommandChannelInfo(packet);
@@ -1306,8 +1298,8 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                         break;
                     }
                     case GamePackets.GameServerExPacket_T.ExOlympiadMode: this.community.onOlympiadMode(packet); break;
-                    case GamePackets.GameServerExPacket_T.ExOlympiadMatchEnd: this.community.onOlympiadMatchEnd(packet); break;
-                    case GamePackets.GameServerExPacket_T.ExMailArrived: this.community.onMailArrived(packet); break;
+                    case GamePackets.GameServerExPacket_T.ExOlympiadMatchEnd: this.community.onOlympiadMatchEnd(); break;
+                    case GamePackets.GameServerExPacket_T.ExMailArrived: this.community.onMailArrived(); break;
                     case GamePackets.GameServerExPacket_T.ExPCCafePointInfo:
                         packet.d();
                         packet.d();
@@ -1315,7 +1307,6 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                         packet.d();
                         packet.c();
                         packet.d();
-                        if (packet.getRemaining()) throw new Error("Invalid ExPCCafePointInfo payload.");
                         break; // NWindow 0x10065670 -> RequestServerList on the closed login connection.
                     case GamePackets.GameServerExPacket_T.ExSetCompassZoneCode: packet.d(); break; // shortcut: read only, the compass does not show the kind of zone yet
                     case GamePackets.GameServerExPacket_T.PledgeReceivePowerInfo: this.community.onPledgeReceivePowerInfo(packet); break;
@@ -1345,7 +1336,6 @@ export class NetworkManager implements IEngineComponent<GameManager> {
             case GamePackets.GameServerPacket_T.ClientSetTime: {
                 const minutes = packet.d(), ratio = packet.d();
 
-                if (packet.getRemaining()) throw new Error("Invalid ClientSetTime payload.");
                 const render = this.manGame.getComponent("render"), environment = render.getEnvironment();
 
                 environment.setTimeOfDay(minutes / 60);

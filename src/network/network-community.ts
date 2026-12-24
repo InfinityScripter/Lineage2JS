@@ -224,8 +224,7 @@ export class NetworkCommunity {
         this.network.ui.setMapPartyMembers(this.partyMembers, this.partyPositions, this.network.actors.userId);
     }
 
-    public onPartySmallWindowDeleteAll(packet: PacketReader) {
-        if (packet.getRemaining()) throw new Error("Invalid PartySmallWindowDeleteAll payload.");
+    public onPartySmallWindowDeleteAll() {
 
         this.partyMembers.clear();
         this.partyPositions.clear();
@@ -261,7 +260,7 @@ export class NetworkCommunity {
         if (packet.getRemaining()) packet.d(); // sub-unit type, followed by the clan name
         const pledgeName = packet.getRemaining() ? `${packet.S()} (${unitName})` : unitName;
 
-        if (requestorId <= 0 || !pledgeName || packet.getRemaining()) throw new Error("Invalid AskJoinPledge payload.");
+        if (requestorId <= 0 || !pledgeName) throw new Error("Invalid AskJoinPledge payload.");
 
         const invite: GamePackets.PledgeInvite_T = { requestorId, pledgeName };
         this.pledgeInvite = invite;
@@ -296,14 +295,13 @@ export class NetworkCommunity {
             case server.FriendAddRequestResult: message = packet.d() ? SystemMessage_T.FriendInviteSucceeded : SystemMessage_T.FriendInviteFailed; break;
             default: throw new Error(`Invalid community result opcode ${opcode}.`);
         }
-        if (packet.getRemaining()) throw new Error(`Invalid community result payload for opcode ${opcode}.`);
         if (message !== undefined) this.showSystemMessage(message);
     }
 
     public onJoinPledge(packet: PacketReader) {
         const pledgeId = packet.d();
 
-        if (pledgeId <= 0 || packet.getRemaining()) throw new Error("Invalid JoinPledge payload.");
+        if (pledgeId <= 0) throw new Error("Invalid JoinPledge payload.");
 
         this.pledgeJoinId = pledgeId;
     }
@@ -311,7 +309,7 @@ export class NetworkCommunity {
     public onAskJoinParty(packet: PacketReader) {
         const name = packet.S(), itemDistribution = packet.d();
 
-        if (!name || itemDistribution < 0 || itemDistribution > 4 || packet.getRemaining()) throw new Error("Invalid AskJoinParty payload.");
+        if (!name || itemDistribution < 0 || itemDistribution > 4) throw new Error("Invalid AskJoinParty payload.");
 
         const invite: GamePackets.PartyInvite_T = { name, itemDistribution };
         this.partyInvite = invite;
@@ -326,7 +324,7 @@ export class NetworkCommunity {
     public onJoinParty(packet: PacketReader) {
         const response = packet.d();
 
-        if (response !== 0 && response !== 1 || packet.getRemaining()) throw new Error("Invalid JoinParty payload.");
+        if (response !== 0 && response !== 1) throw new Error("Invalid JoinParty payload.");
 
         this.partyJoinResult = response;
     }
@@ -334,7 +332,7 @@ export class NetworkCommunity {
     public onAskJoinFriend(packet: PacketReader) {
         const name = packet.S(), unknown = packet.d();
 
-        if (!name || unknown !== 0 || packet.getRemaining()) throw new Error("Invalid AskJoinFriend payload.");
+        if (!name || unknown !== 0) throw new Error("Invalid AskJoinFriend payload.");
 
         const invite: GamePackets.FriendInvite_T = { name };
         this.friendInvite = invite;
@@ -394,7 +392,6 @@ export class NetworkCommunity {
     public onPledgeInfo(packet: PacketReader) {
         const clanId = packet.d(), name = packet.S(), allyName = packet.S();
 
-        if (packet.getRemaining()) throw new Error("Invalid PledgeInfo trailing data.");
         const info = this.pledgeInfos.get(clanId);
 
         if (clanId > 0 && info) {
@@ -419,7 +416,7 @@ export class NetworkCommunity {
 
         packet.d();
 
-        if (objectId < 0 || clanId < 0 || crestId < 0 || allyId < 0 || allyCrestId < 0 || packet.getRemaining()) throw new Error("Invalid PledgeStatusChanged payload.");
+        if (objectId < 0 || clanId < 0 || crestId < 0 || allyId < 0 || allyCrestId < 0) throw new Error("Invalid PledgeStatusChanged payload.");
         const user = this.network.actors.objects.get(objectId);
 
         if (!user || clanId <= 0) return;
@@ -470,7 +467,6 @@ export class NetworkCommunity {
 
         const members = [];
         for (let i = 0; i < count; i++) members.push(this.readClanMember(packet, pledgeType));
-        if (packet.getRemaining()) throw new Error("Invalid PledgeShowMemberListAll trailing data.");
 
         this.clanInfo = { leaderId: 0, clanId, name, leaderName, crestId, level, hasCastle, hasHideout, rank, reputation, dissolving, allyId, allyName, allyCrestId, isAtWar };
         this.updatePledgeInfo(clanId, crestId, allyId, allyCrestId, 0);
@@ -486,7 +482,6 @@ export class NetworkCommunity {
     public onPledgeShowMemberListUpdate(packet: PacketReader) {
         const member = this.readClanMemberUpdate(packet);
 
-        if (packet.getRemaining()) throw new Error("Invalid PledgeShowMemberListUpdate trailing data.");
         this.setClanMember(member);
         this.network.ui.updateClanMember(member);
     }
@@ -494,7 +489,6 @@ export class NetworkCommunity {
     public onPledgeShowMemberListAdd(packet: PacketReader) {
         const member = this.readClanMemberUpdate(packet);
 
-        if (packet.getRemaining()) throw new Error("Invalid PledgeShowMemberListAdd trailing data.");
         this.setClanMember(member);
         this.network.ui.addClanMember(member);
     }
@@ -507,13 +501,12 @@ export class NetworkCommunity {
     public onPledgeShowMemberListDelete(packet: PacketReader) {
         const name = packet.S();
 
-        if (!name || packet.getRemaining()) throw new Error("Invalid PledgeShowMemberListDelete payload.");
+        if (!name) throw new Error("Invalid PledgeShowMemberListDelete payload.");
         this.clanMembers.delete(name);
         this.network.ui.deleteClanMember(name);
     }
 
-    public onPledgeShowMemberListDeleteAll(packet: PacketReader) {
-        if (packet.getRemaining()) throw new Error("Invalid PledgeShowMemberListDeleteAll payload.");
+    public onPledgeShowMemberListDeleteAll() {
 
         this.clanMembers.clear();
         this.clanInfo = null;
@@ -538,7 +531,6 @@ export class NetworkCommunity {
             packet.d(); // object id again, zero when offline
         }
 
-        if (packet.getRemaining()) throw new Error(`Invalid FriendList trailing data.`);
 
         this.friends.clear();
         for (const friend of friends) this.friends.set(friend.objectId, friend);
@@ -549,7 +541,6 @@ export class NetworkCommunity {
         const action = packet.d(), objectId = packet.d(), name = packet.S(), isOnline = packet.d() !== 0;
 
         packet.d();
-        if (packet.getRemaining()) throw new Error("Invalid L2Friend payload.");
 
         const existing = [...this.friends.entries()].find(([, friend]) => friend.name.toLowerCase() === name.toLowerCase());
         switch (action) {
@@ -570,7 +561,6 @@ export class NetworkCommunity {
     public onL2FriendStatus(packet: PacketReader) {
         const isOnline = packet.d() !== 0, name = packet.S(), objectId = packet.d();
 
-        if (packet.getRemaining()) throw new Error("Invalid L2FriendStatus payload.");
         const existing = [...this.friends.entries()].find(([, friend]) => friend.name.toLowerCase() === name.toLowerCase());
         if (existing) this.friends.set(existing[0], { objectId, name, isOnline });
         this.network.ui.setFriends([...this.friends.values()]);
@@ -582,7 +572,6 @@ export class NetworkCommunity {
         const sender = packet.S(), message = packet.S();
 
         if (!sender) throw new Error("Invalid FriendRecvMsg sender.");
-        if (packet.getRemaining()) throw new Error("Invalid FriendRecvMsg trailing data.");
         this.network.ui.receiveFriendMessage(result, sender, message); // 0x6db05e..0x6db06d omits receiver.
     }
 
@@ -652,6 +641,14 @@ export class NetworkCommunity {
         const object = this.network.actors.objects.get(packet.d());
 
         const type = packet.d() as GamePackets.Say2_T;
+
+        if (type === GamePackets.Say2_T.BOAT) { // A ferry announcement carries numbers of client texts.
+            const strings = this.network.ui.getStrings(), sender = strings.sysStrings[packet.d()], message = strings.systemMessages[packet.d()];
+
+            if (sender && message) this.addChat(object, sender, message, type);
+            return;
+        }
+
         const name = packet.S(), text = packet.S();
 
         this.addChat(object, name, text, type);
@@ -690,7 +687,7 @@ export class NetworkCommunity {
     public showSystemMessage(id: SystemMessage_T, text?: string) {
         const strings = this.network.ui.getStrings(), template = strings.systemMessages[id];
 
-        if (text === undefined && (template === undefined || /\$[sc]\d/.test(template))) return;
+        if (text === undefined && (template === undefined || /\$[sc]\d/i.test(template))) return;
 
         this.network.ui.addSystemMessage(text ?? template, strings.systemMessageColors[id] ?? 0xffb09b79, strings.systemMessageGroups[id] ?? SystemMessageGroup_T.Default);
         this.playSystemMessageSound(id);
@@ -753,7 +750,7 @@ export class NetworkCommunity {
 
         const template = strings.systemMessages[messageId];
 
-        const text = template === undefined ? `SystemMessage ${messageId} ${params.join(" ")}` : template.replace(/\$[sc](\d)/g, (_match, index) => params[Number(index) - 1] ?? "");
+        const text = template === undefined ? `SystemMessage ${messageId} ${params.join(" ")}` : template.replace(/\$[sc](\d)/gi, (_match, index) => params[Number(index) - 1] ?? "");
 
         return { id: messageId, text, params };
     }
@@ -822,7 +819,6 @@ export class NetworkCommunity {
         packet.d();
         const html = packet.S(), type = packet.d();
 
-        if (packet.getRemaining()) throw new Error(`Invalid NpcHtmlMessage trailing data.`);
         this.network.ui.showNpcHtml(html, type);
     }
 
@@ -855,7 +851,7 @@ export class NetworkCommunity {
         if (packet.getRemaining()) packet.S();
         const allyName = packet.getRemaining() ? packet.S() : ""; // this server leaves the alliance name out
 
-        if (requestorId <= 0 || !requestorName || packet.getRemaining()) throw new Error("Invalid AskJoinAlly payload.");
+        if (requestorId <= 0 || !requestorName) throw new Error("Invalid AskJoinAlly payload.");
 
         const invite: GamePackets.AllyInvite_T = { requestorId, requestorName, allyName };
         this.allyInvite = invite;
@@ -975,7 +971,6 @@ export class NetworkCommunity {
     public onShowRadar(packet: PacketReader) {
         const { action, type, x, y, z } = GamePackets.readRadarControl(packet), location = { x, y, z };
 
-        if (packet.getRemaining()) throw new Error("Invalid ShowRadar payload.");
         switch (action) {
             case GamePackets.RadarAction_T.ADD:
                 this.questArrowDestination = location;
@@ -999,7 +994,6 @@ export class NetworkCommunity {
     public onDeleteRadar(packet: PacketReader) {
         const location = { x: packet.d(), y: packet.d(), z: packet.d() };
 
-        if (packet.getRemaining()) throw new Error("Invalid DeleteRadar payload.");
 
         removeMarkers(this.radarMarkers, location);
         removeMarkers(this.mapMarkers, location);
@@ -1158,8 +1152,7 @@ export class NetworkCommunity {
 
     public votePetition(rating: number, text: string) { if (this.network.actors.inWorld) this.network.session.game.petitionVote(rating, text); }
 
-    public onPetitionVote(packet: PacketReader) {
-        if (packet.getRemaining()) throw new Error(`Invalid PetitionVote payload.`);
+    public onPetitionVote() {
 
         this.network.ui.enablePetitionEvaluation();
     }
@@ -1194,7 +1187,6 @@ export class NetworkCommunity {
     public onManagePartyRoomMember(packet: PacketReader) {
         const mode = packet.d() as GamePackets.PartyRoomMemberChange_T, member = GamePackets.readPartyRoomMember(packet);
 
-        if (packet.getRemaining()) throw new Error("Invalid ExManagePartyRoomMember trailing data.");
 
         switch (mode) {
             case GamePackets.PartyRoomMemberChange_T.ADD:
@@ -1211,8 +1203,7 @@ export class NetworkCommunity {
         this.network.ui.setPartyRoomMembers(this.partyRoomMode, Array.from(this.partyRoomMembers.values()), false);
     }
 
-    public onClosePartyRoom(packet: PacketReader) {
-        if (packet.getRemaining()) throw new Error("Invalid ExClosePartyRoom payload.");
+    public onClosePartyRoom() {
 
         this.partyRoomMode = GamePackets.PartyRoomRole_T.Closed;
         this.partyRoomMembers.clear();
@@ -1222,20 +1213,18 @@ export class NetworkCommunity {
     public onShowQuestMark(packet: PacketReader) {
         const questId = packet.d();
 
-        if (questId <= 0 || packet.getRemaining()) throw new Error("Invalid ExShowQuestMark payload.");
+        if (questId <= 0) throw new Error("Invalid ExShowQuestMark payload.");
 
         this.questMarkId = questId;
     }
 
-    public onOpenMPCC(packet: PacketReader) {
-        if (packet.getRemaining()) throw new Error("Invalid ExOpenMPCC payload.");
+    public onOpenMPCC() {
 
         this.isInCommandChannel = true;
         this.network.ui.openCommandChannel();
     }
 
-    public onCloseMPCC(packet: PacketReader) {
-        if (packet.getRemaining()) throw new Error("Invalid ExCloseMPCC payload.");
+    public onCloseMPCC() {
 
         this.isInCommandChannel = false;
         this.commandChannel = null;
@@ -1245,7 +1234,7 @@ export class NetworkCommunity {
     public onAskJoinMPCC(packet: PacketReader) {
         const name = packet.S();
 
-        if (!name || packet.getRemaining()) throw new Error("Invalid ExAskJoinMPCC payload.");
+        if (!name) throw new Error("Invalid ExAskJoinMPCC payload.");
 
         this.commandChannelInviter = name;
         this.network.ui.showCommandChannelInvite(name, isAccepted => {
@@ -1258,22 +1247,20 @@ export class NetworkCommunity {
     public onOlympiadMode(packet: PacketReader) {
         const mode = packet.c() as GamePackets.OlympiadMode_T;
 
-        if (mode > GamePackets.OlympiadMode_T.Observer || packet.getRemaining()) throw new Error(`Invalid ExOlympiadMode ${mode}.`);
+        if (mode > GamePackets.OlympiadMode_T.Observer) throw new Error(`Invalid ExOlympiadMode ${mode}.`);
 
         this.olympiadMode = mode;
         this.network.ui.setOlympiadMode(mode);
     }
 
-    public onOlympiadMatchEnd(packet: PacketReader) {
-        if (packet.getRemaining()) throw new Error("Invalid ExOlympiadMatchEnd payload.");
+    public onOlympiadMatchEnd() {
 
         this.olympiadUsers.clear();
         this.olympiadEffects.clear();
         this.network.ui.resetOlympiadMatch();
     }
 
-    public onMailArrived(packet: PacketReader) {
-        if (packet.getRemaining()) throw new Error("Invalid ExMailArrived payload.");
+    public onMailArrived() {
 
         this.hasNewMail = true;
     }

@@ -8,7 +8,7 @@ const arrMagicAnimations = ["MagicNoTargetAnimName", "MagicShotAnimName", "Magic
 const arrMixAnimations = [[9, 17, 24], [7, 16, 25], [7, 13, 20], [7, 12, 21], [8, 13, 22], [10, 11, 18], [10, 11, 19], [7, 14, 23], [9, 15, 26]];
 // Engine.dll SetSkillAnim 0x7972b2..0x7974f6; GetSpAtk27AnimName 0x60c6d7 reads +0xcc4.
 const arrSingleAnimations: Record<string, string> = {
-    M: "PicItemAnimName", N: "SpAtk27AnimName", S: "SpAtk01AnimName", T: "SpAtk02AnimName", U: "SpAtk03AnimName", V: "SpAtk04AnimName", W: "SpAtk05AnimName", X: "SpAtk06AnimName", Y: "ShieldAtkAnimName"
+    M: "PicItemAnimName", N: "SpAtk27AnimName", S: "SpAtk01AnimName", T: "SpAtk02AnimName", U: "SpAtk03AnimName", V: "SpAtk04AnimName", W: "SpAtk05AnimName", X: "SpAtk06AnimName", Y: "ShieldAtkAnimName", Z: "SpAtk28AnimName"
 };
 
 export function getSkillAnimation(pawn: BaseActor, category: string): SkillAnimation_T {

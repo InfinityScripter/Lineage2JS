@@ -90,8 +90,10 @@ export class NWindowManager {
         const sound = this.strings.systemMessageSounds[id], voice = this.strings.systemMessageVoices[id];
 
         if (sound) void audio.playInterfaceSound(sound);
-        if (voice) void audio.playInterfaceVoice(voice);
+        if (voice) void audio.playInterfaceVoice(voice.includes(".") ? voice : `SystemMsg_e.${voice}`);
     }
+
+    public playLobbyVoice(name: "char_lobby" | "char_creation" | "char_start") { void this.asset.getParent().getComponent("audio").playInterfaceVoice(`SystemMsg_e.${name}`); } // NWindow.dll "SystemMsg_%s.char_lobby"
 
     public playButtonSound(isEnabled: boolean): void {
         void this.asset.getParent().getComponent("audio").playInterfaceSound(isEnabled ? "InterfaceSound.click_01" : "ItemSound.click_failed"); // NWindow.dll 0x10001230, sound table 0x10242368.

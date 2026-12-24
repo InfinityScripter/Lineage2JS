@@ -134,7 +134,6 @@ export class NetworkItems {
 
         const items: GamePackets.ShopItem_T[] = [];
         for (let i = 0; i < count; i++) items.push(this.readShopItem(packet, true, false, false));
-        if (packet.getRemaining()) throw new Error("Invalid SellList trailing data.");
 
         this.shopSellMoney = money;
         this.shopSellNpcId = npcId;
@@ -150,7 +149,6 @@ export class NetworkItems {
 
         const items: GamePackets.ShopItem_T[] = [];
         for (let i = 0; i < count; i++) items.push(this.readShopItem(packet, true, true, true));
-        if (packet.getRemaining()) throw new Error("Invalid BuyList trailing data.");
 
         this.shopBuyMoney = money;
         this.shopBuyListId = listId;
@@ -207,7 +205,7 @@ export class NetworkItems {
     public onTradeStart(packet: PacketReader) {
         const partnerId = packet.d(), count = packet.h(), items = this.readTradeItems(packet, count, false);
 
-        if (partnerId <= 0 || packet.getRemaining()) throw new Error("Invalid TradeStart payload.");
+        if (partnerId <= 0) throw new Error("Invalid TradeStart payload.");
 
         this.tradePartnerId = partnerId;
         this.tradeRequestId = 0;
@@ -228,7 +226,6 @@ export class NetworkItems {
     public onTradeOwnAdd(packet: PacketReader) {
         const items = this.readTradeItems(packet, packet.h(), false);
 
-        if (packet.getRemaining()) throw new Error("Invalid TradeOwnAdd trailing data.");
 
         this.addTradeItems(this.tradeOwnItems, items, TradePane_T.OwnOffer);
         this.network.ui.setTradeItems(TradePane_T.OwnOffer, this.tradeOwnItems, null);
@@ -237,7 +234,6 @@ export class NetworkItems {
     public onTradeOtherAdd(packet: PacketReader) {
         const items = this.readTradeItems(packet, packet.h(), false);
 
-        if (packet.getRemaining()) throw new Error("Invalid TradeOtherAdd trailing data.");
 
         this.addTradeItems(this.tradeOtherItems, items, TradePane_T.OtherOffer);
         this.network.ui.setTradeItems(TradePane_T.OtherOffer, this.tradeOtherItems, null);
@@ -246,7 +242,6 @@ export class NetworkItems {
     public onTradeUpdate(packet: PacketReader) {
         const items = this.readTradeItems(packet, packet.h(), true);
 
-        if (packet.getRemaining()) throw new Error("Invalid TradeUpdate trailing data.");
 
         for (const item of items) {
             if (item.tradeType === GamePackets.TradeChange_T.ADD) {
@@ -268,7 +263,7 @@ export class NetworkItems {
     public onSendTradeRequest(packet: PacketReader) {
         const senderId = packet.d();
 
-        if (senderId <= 0 || packet.getRemaining()) throw new Error("Invalid SendTradeRequest payload.");
+        if (senderId <= 0) throw new Error("Invalid SendTradeRequest payload.");
 
         const sender = this.network.actors.objects.get(senderId);
 
@@ -284,7 +279,6 @@ export class NetworkItems {
     public onSendTradeDone(packet: PacketReader) {
         const result = packet.d();
 
-        if (packet.getRemaining()) throw new Error("Invalid SendTradeDone payload.");
 
         this.tradeDone = result;
         this.tradePartnerId = 0;
@@ -298,7 +292,6 @@ export class NetworkItems {
     public onWareHouseDone(packet: PacketReader) {
         const result = packet.d();
 
-        if (packet.getRemaining()) throw new Error("Invalid WareHouseDone payload.");
         if (result !== 0) return;
 
         const strings = this.network.ui.getStrings();
@@ -355,7 +348,7 @@ export class NetworkItems {
     public onEquipUpdate(packet: PacketReader) {
         const change = packet.d(), itemObjectId = packet.d(), bodyPart = packet.d();
 
-        if (bodyPart <= 0 || bodyPart > 0xffff) throw new Error(`Invalid equipment body part '${bodyPart}'.`);
+        if (bodyPart <= 0 || bodyPart > 0xffff) return; // hair and full dress come with the next UserInfo
 
         const appearance = this.network.actors.appearances.get(this.network.actors.userId);
 
@@ -457,7 +450,6 @@ export class NetworkItems {
 
         const skills: GamePackets.AquireSkillEntry_T[] = [];
         for (let i = 0; i < count; i++) skills.push({ id: packet.d(), nextLevel: packet.d(), maxLevel: packet.d(), spCost: packet.d(), requirements: packet.d() });
-        if (packet.getRemaining()) throw new Error("Invalid AquireSkillList trailing data.");
 
         this.aquireSkillFishing = fishing === GamePackets.AquireSkillMode_T.Fishing;
         this.aquireSkills = skills;
@@ -472,14 +464,12 @@ export class NetworkItems {
 
         const requirements: GamePackets.AquireSkillRequirement_T[] = [];
         for (let i = 0; i < count; i++) requirements.push({ type: packet.d(), itemId: packet.d(), count: isLongCount ? packet.q() : packet.d(), unknown: packet.d() });
-        if (packet.getRemaining()) throw new Error("Invalid AquireSkillInfo trailing data.");
 
         this.aquireSkillInfo = { id, level, spCost, mode, requirements };
         this.network.ui.showAquireSkillInfo(this.aquireSkillInfo);
     }
 
-    public onAquireSkillDone(packet: PacketReader) {
-        if (packet.getRemaining()) throw new Error("Invalid AquireSkillDone payload.");
+    public onAquireSkillDone() {
 
         this.aquireSkills = [];
         this.aquireSkillInfo = null;
@@ -508,7 +498,6 @@ export class NetworkItems {
             if (itemCount > Math.trunc(packet.getRemaining() / 16)) throw new Error(`Invalid QuestList item count ${itemCount}.`);
             packet.skip(itemCount * 16);
         }
-        if (packet.getRemaining()) throw new Error("Invalid QuestList trailing data.");
         this.network.ui.setQuestStates(states);
     }
 
@@ -641,11 +630,7 @@ export class NetworkItems {
         this.network.ui.chooseInventoryItem(itemId);
     }
 
-    public onEnchantResult(packet: PacketReader) {
-        const result = packet.d();
-
-        if (result < 0 || result > 2 || packet.getRemaining()) throw new Error("Invalid EnchantResult payload.");
-
+    public onEnchantResult() {
         this.network.ui.clearInventoryChoice();
     }
 
@@ -724,7 +709,6 @@ export class NetworkItems {
 
         const items: GamePackets.InventoryItem_T[] = [];
         for (let i = 0; i < count; i++) items.push(this.readPetInventoryItem(packet));
-        if (packet.getRemaining()) throw new Error("Invalid PetItemList trailing data.");
 
         this.petInventory.clear();
         for (const item of items) this.petInventory.set(item.objectId, item);
@@ -742,7 +726,6 @@ export class NetworkItems {
             if (change < GamePackets.InventoryChange_T.ADD || change > GamePackets.InventoryChange_T.REMOVE) throw new Error(`Unknown pet inventory change '${change}'.`);
             changes.push({ change, item: this.readPetInventoryItem(packet, change === GamePackets.InventoryChange_T.REMOVE) });
         }
-        if (packet.getRemaining()) throw new Error("Invalid PetInventoryUpdate trailing data.");
 
         for (const change of changes) {
             if (change.change === GamePackets.InventoryChange_T.REMOVE) this.petInventory.delete(change.item.objectId);
@@ -801,7 +784,7 @@ export class NetworkItems {
     public onStorageMaxCount(packet: PacketReader) {
         const values = [packet.d(), packet.d(), packet.d(), packet.d(), packet.d(), packet.d(), packet.d(), packet.d()];
 
-        if (values.some(value => value < 0) || packet.getRemaining()) throw new Error("Invalid ExStorageMaxCount packet.");
+        if (values.some(value => value < 0)) throw new Error("Invalid ExStorageMaxCount packet.");
 
         this.storageMaxCount = { inventory: values[0], warehouse: values[1], freight: values[2], privateSell: values[3], privateBuy: values[4], recipeDwarf: values[5], recipe: values[6] };
         this.network.ui.setInventoryLimit(values[0]);
@@ -970,7 +953,7 @@ export class NetworkItems {
     public onPrivateStoreMsg(packet: PacketReader, messages: Map<number, string>) {
         const objectId = packet.d(), message = packet.S();
 
-        if (objectId <= 0 || packet.getRemaining()) throw new Error("Invalid private store message payload.");
+        if (objectId <= 0) throw new Error("Invalid private store message payload.");
 
         messages.set(objectId, message);
     }

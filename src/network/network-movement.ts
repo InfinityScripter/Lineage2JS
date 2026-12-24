@@ -477,7 +477,7 @@ export class NetworkMovement {
     public onChairSit(packet: PacketReader) {
         const objectId = packet.d(), staticObjectId = packet.d();
 
-        if (objectId <= 0 || staticObjectId <= 0 || packet.getRemaining()) throw new Error("Invalid ChairSit payload.");
+        if (objectId <= 0 || staticObjectId <= 0) throw new Error("Invalid ChairSit payload.");
 
         const object = this.network.actors.objects.get(objectId);
 
@@ -555,7 +555,7 @@ export class NetworkMovement {
     public onStaticObject(packet: PacketReader) {
         const staticObjectId = packet.d(), objectId = packet.d();
 
-        if (staticObjectId <= 0 || objectId <= 0 || packet.getRemaining()) throw new Error("Invalid StaticObject payload.");
+        if (staticObjectId <= 0 || objectId <= 0) throw new Error("Invalid StaticObject payload.");
 
         this.network.actors.staticObjects.set(staticObjectId, objectId);
     }

@@ -301,11 +301,10 @@ export class NetworkSession {
     }
 
     public onCharCreateOk(packet: PacketReader) {
-        if (packet.d() !== 1 || packet.getRemaining()) throw new Error("Invalid CharCreateOk payload.");
+        if (packet.d() !== 1) throw new Error("Invalid CharCreateOk payload.");
     }
 
-    public onCharDeleteOk(packet: PacketReader) {
-        if (packet.getRemaining()) throw new Error("Invalid CharDeleteOk payload.");
+    public onCharDeleteOk() {
     }
 
     public onCharSelected(packet: PacketReader) {

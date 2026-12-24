@@ -792,9 +792,9 @@ export class AudioManager implements IEngineComponent<GameManager> {
     }
 
     protected async loadVoiceSound(path: string): Promise<AudioBuffer> {
-        const uri = await this.gameManager.getComponent("asset").loadSound(path);
+        const uri = await this.gameManager.getComponent("asset").loadSound(path, false); // the English client has a voice for a few messages only
 
-        return this.loadAmbientBuffer(uri, "voice");
+        return uri && this.loadAmbientBuffer(uri, "voice");
     }
 
     protected async readMusicBuffer(path: string): Promise<Blob | null> {

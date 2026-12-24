@@ -175,7 +175,7 @@ export class NCRecipeManufactureWnd {
         this.materials = recipe.materials.slice(0, 160).map(([itemId, required]) => ({ itemId, required, count: inventory.reduce((count, item) => count + (!item.isEquipped && item.itemId === itemId ? item.count : 0), 0) }));
         this.setInventory(inventory);
         this.setMp(state.curMp, state.maxMp);
-        if (state.status === RecipeMakeStatus_T.Failure || state.status === RecipeMakeStatus_T.Success) {
+        if (this.isVisible() && (state.status === RecipeMakeStatus_T.Failure || state.status === RecipeMakeStatus_T.Success)) { // L2J reports success for a recipe that was only opened
             const text = manager.getSystemMessage(state.status === RecipeMakeStatus_T.Failure ? SystemMessage_T.ManufacturingFailure : SystemMessage_T.ManufacturingSuccess).replace(/\$[sc](\d)/g, (match, index) => [strings.itemNames[recipe.productId], state.status === RecipeMakeStatus_T.Failure ? "0" : String(recipe.count)][Number(index) - 1] ?? match);
             const lines = manager.canvas.wrapText(text.replace(/\\n/g, "\n"), 226);
 

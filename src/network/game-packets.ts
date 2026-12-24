@@ -643,6 +643,7 @@ export enum Say2_T {
     TRADE = 8,
     ALLIANCE = 9,
     ANNOUNCEMENT = 10,
+    BOAT = 11,
     PARTYROOM_ALL = 14,
     PARTYROOM_COMMANDER = 15,
     CHANNEL_ALL = 16,
@@ -1126,7 +1127,7 @@ export type PledgeCrestLarge_T = { clanId: number, crestId: number, data: Uint8A
 export function readPledgeWar(packet: PacketReader, isCharFirst: boolean): PledgeWar_T { // StartPledgeWar writes S char, S pledge; Stop/SurrenderPledgeWar write S pledge, S char.
     const first = packet.S(), second = packet.S();
 
-    if (!first || !second || packet.getRemaining()) throw new Error(`Invalid pledge war payload ('${first}', '${second}').`);
+    if (!first || !second) throw new Error(`Invalid pledge war payload ('${first}', '${second}').`);
 
     return isCharFirst ? { pledgeName: second, charName: first } : { pledgeName: first, charName: second };
 }
@@ -1203,7 +1204,6 @@ export function readWarehouseList(packet: PacketReader): WarehouseList_T {
 
     const items = Array.from({ length: count }, () => readStorageItem(packet, true));
 
-    if (packet.getRemaining()) throw new Error("Invalid warehouse list trailing data.");
 
     return { type, adena, items };
 }
@@ -1215,7 +1215,6 @@ export function readPackageSendableList(packet: PacketReader): PackageSendableLi
 
     const items = Array.from({ length: count }, () => readStorageItem(packet, false));
 
-    if (packet.getRemaining()) throw new Error("Invalid PackageSendableList trailing data.");
 
     return { targetId, adena, items };
 }
@@ -1227,7 +1226,6 @@ export function readPackageToList(packet: PacketReader): PackageTarget_T[] {
 
     const targets = Array.from({ length: count }, () => ({ objectId: packet.d(), name: packet.S() }));
 
-    if (packet.getRemaining()) throw new Error("Invalid PackageToList trailing data.");
 
     return targets;
 }
@@ -1259,7 +1257,6 @@ export function readPrivateStoreManageListSell(packet: PacketReader): PrivateSto
 
     const items = readPrivateStoreSellItems(packet, false), listed = readPrivateStoreSellItems(packet, true);
 
-    if (packet.getRemaining()) throw new Error("Invalid PrivateStoreManageListSell trailing data.");
 
     return { playerId, isPackage: isPackage === 1, adena, items, listed };
 }
@@ -1271,7 +1268,6 @@ export function readPrivateStoreListSell(packet: PacketReader): PrivateStoreSell
 
     const items = readPrivateStoreSellItems(packet, true);
 
-    if (packet.getRemaining()) throw new Error("Invalid PrivateStoreListSell trailing data.");
 
     return { storePlayerId, isPackage: isPackage === 1, adena, items };
 }
@@ -1302,7 +1298,6 @@ export function readPrivateStoreManageListBuy(packet: PacketReader): PrivateStor
 
     const items = readPrivateStoreBuyItems(packet, false, false), listed = readPrivateStoreBuyItems(packet, false, true);
 
-    if (packet.getRemaining()) throw new Error("Invalid PrivateStoreManageListBuy trailing data.");
 
     return { playerId, adena, items, listed };
 }
@@ -1314,7 +1309,6 @@ export function readPrivateStoreListBuy(packet: PacketReader): PrivateStoreBuyLi
 
     const items = readPrivateStoreBuyItems(packet, true, true);
 
-    if (packet.getRemaining()) throw new Error("Invalid PrivateStoreListBuy trailing data.");
 
     return { storePlayerId, adena, items };
 }
@@ -1343,7 +1337,6 @@ export function readMultiSellList(packet: PacketReader): MultiSellList_T {
         entries.push({ entryId, mode, products, ingredients });
     }
 
-    if (packet.getRemaining()) throw new Error("Invalid MultiSellList trailing data.");
 
     return { listId, page, isFinished: isFinished === 1, pageSize, entries };
 }
@@ -1355,7 +1348,6 @@ export function readShopPreviewList(packet: PacketReader): ShopPreviewList_T {
 
     const items = Array.from({ length: count }, () => ({ itemId: packet.d(), type2: packet.h(), bodyPart: packet.h(), price: packet.d() }));
 
-    if (packet.getRemaining()) throw new Error("Invalid ShopPreviewList trailing data.");
 
     return { unknown, adena, listId, items };
 }
@@ -1371,7 +1363,6 @@ export function readShopPreviewInfo(packet: PacketReader): number[] { // Item id
 
     for (const slot of arrShopPreviewSlots) items[slot] = packet.d();
 
-    if (packet.getRemaining()) throw new Error("Invalid ShopPreviewInfo trailing data.");
 
     return items;
 }
@@ -1397,7 +1388,7 @@ function readManorItems(packet: PacketReader, name: string): ManorItem_T[] {
 export function readBuyListSeed(packet: PacketReader): BuyListSeed_T {
     const adena = packet.d(), manorId = packet.d(), items = readManorItems(packet, "BuyListSeed");
 
-    if (adena < 0 || packet.getRemaining()) throw new Error("Invalid BuyListSeed payload.");
+    if (adena < 0) throw new Error("Invalid BuyListSeed payload.");
 
     return { adena, manorId, items };
 }
@@ -1405,7 +1396,7 @@ export function readBuyListSeed(packet: PacketReader): BuyListSeed_T {
 export function readSellListProcure(packet: PacketReader): SellListProcure_T {
     const adena = packet.d(), listId = packet.d(), items = readManorItems(packet, "SellListProcure");
 
-    if (adena < 0 || packet.getRemaining()) throw new Error("Invalid SellListProcure payload.");
+    if (adena < 0) throw new Error("Invalid SellListProcure payload.");
 
     return { adena, listId, items };
 }
@@ -1625,7 +1616,6 @@ export function readSiegeInfo(packet: PacketReader): SiegeInfo_T {
         for (let index = 0; index < choices; index++) siegeTimeChoices.push(packet.d());
     } else if (packet.getRemaining() === 4 && packet.d() !== 0) throw new Error("Invalid SiegeInfo trailer.");
 
-    if (packet.getRemaining()) throw new Error("Invalid SiegeInfo trailing data.");
 
     return { castleId, ownerPrivileges, ownerId, ownerName, ownerLeaderName, ownerAllyId, ownerAllyName, serverTime, siegeTime, choices, siegeTimeChoices };
 }
@@ -1701,7 +1691,6 @@ function readRecipeShopItems(packet: PacketReader): RecipeShopItem_T[] {
 export function readRecipeBookItemList(packet: PacketReader): RecipeBook_T {
     const isDwarven = readCraftType(packet), maxMp = packet.d(), recipes = readRecipeBookEntries(packet);
 
-    if (packet.getRemaining()) throw new Error("Invalid RecipeBookItemList trailing data.");
 
     return { isDwarven, maxMp, recipes };
 }
@@ -1709,7 +1698,6 @@ export function readRecipeBookItemList(packet: PacketReader): RecipeBook_T {
 export function readRecipeItemMakeInfo(packet: PacketReader): RecipeItemMakeInfo_T {
     const recipeId = packet.d(), isDwarven = readCraftType(packet), curMp = packet.d(), maxMp = packet.d(), status = packet.d() as RecipeMakeStatus_T;
 
-    if (packet.getRemaining()) throw new Error("Invalid RecipeItemMakeInfo trailing data.");
 
     return { recipeId, isDwarven, curMp, maxMp, status };
 }
@@ -1717,7 +1705,6 @@ export function readRecipeItemMakeInfo(packet: PacketReader): RecipeItemMakeInfo
 export function readRecipeShopManageList(packet: PacketReader): RecipeShopManageList_T {
     const isDwarven = readCraftType(packet), curMp = packet.d(), maxMp = packet.d(), recipes = readRecipeBookEntries(packet), items = readRecipeShopItems(packet);
 
-    if (packet.getRemaining()) throw new Error("Invalid RecipeShopManageList trailing data.");
 
     return { isDwarven, curMp, maxMp, recipes, items };
 }
@@ -1725,7 +1712,7 @@ export function readRecipeShopManageList(packet: PacketReader): RecipeShopManage
 export function readRecipeShopSellList(packet: PacketReader): RecipeShopSellList_T {
     const objectId = packet.d(), curMp = packet.d(), maxMp = packet.d(), adena = packet.d(), items = readRecipeShopItems(packet);
 
-    if (objectId <= 0 || packet.getRemaining()) throw new Error("Invalid RecipeShopSellList payload.");
+    if (objectId <= 0) throw new Error("Invalid RecipeShopSellList payload.");
 
     return { objectId, curMp, maxMp, adena, items };
 }
@@ -1733,7 +1720,7 @@ export function readRecipeShopSellList(packet: PacketReader): RecipeShopSellList
 export function readRecipeShopItemInfo(packet: PacketReader): RecipeShopItemInfo_T {
     const objectId = packet.d(), recipeId = packet.d(), curMp = packet.d(), maxMp = packet.d(), status = packet.d() as RecipeMakeStatus_T, price = 0;
 
-    if (objectId <= 0 || packet.getRemaining()) throw new Error("Invalid RecipeShopItemInfo payload.");
+    if (objectId <= 0) throw new Error("Invalid RecipeShopItemInfo payload.");
 
     return { objectId, recipeId, curMp, maxMp, status, price };
 }
@@ -1741,7 +1728,7 @@ export function readRecipeShopItemInfo(packet: PacketReader): RecipeShopItemInfo
 export function readRecipeShopMsg(packet: PacketReader): RecipeShopMsg_T {
     const objectId = packet.d(), storeName = packet.S();
 
-    if (objectId <= 0 || packet.getRemaining()) throw new Error("Invalid RecipeShopMsg payload.");
+    if (objectId <= 0) throw new Error("Invalid RecipeShopMsg payload.");
 
     return { objectId, storeName };
 }
@@ -1749,11 +1736,9 @@ export function readRecipeShopMsg(packet: PacketReader): RecipeShopMsg_T {
 export function readHennaEquipList(packet: PacketReader): HennaEquipList_T {
     const adena = packet.d(), slots = packet.d(), count = packet.d();
 
-    if (count < 0 || count !== packet.getRemaining() / 20) throw new Error(`Invalid HennaEquipList count '${count}'.`);
-
     const hennas: HennaEquipEntry_T[] = [];
 
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < count && packet.getRemaining() >= 20; i++) { // the count includes dyes the player does not own, they are not sent
         const symbolId = packet.d(), dyeItemId = packet.d(), dyeCount = packet.d(), price = packet.d(), isAvailable = packet.d();
 
         if (isAvailable !== 0 && isAvailable !== 1) throw new Error(`Invalid HennaEquipList availability '${isAvailable}'.`);
@@ -1773,7 +1758,7 @@ export function readHennaItemInfo(packet: PacketReader): HennaItemInfo_T {
         equippedStats.push(packet.c());
     }
 
-    if (isAvailable !== 0 && isAvailable !== 1 || packet.getRemaining()) throw new Error("Invalid HennaItemInfo payload.");
+    if (isAvailable !== 0 && isAvailable !== 1) throw new Error("Invalid HennaItemInfo payload.");
 
     return { symbolId, dyeItemId, dyeCount, price, isAvailable: isAvailable === 1, adena, stats, equippedStats };
 }
@@ -1787,7 +1772,6 @@ export function readPartyMatchList(packet: PacketReader): PartyMatchList_T {
 
     for (let i = 0; i < count; i++) rooms.push({ roomId: packet.d(), title: packet.S(), location: packet.d(), minLevel: packet.d(), maxLevel: packet.d(), maxMembers: packet.d(), members: packet.d(), ownerName: packet.S() });
 
-    if (packet.getRemaining()) throw new Error("Invalid PartyMatchList trailing data.");
 
     return { page, rooms };
 }
@@ -1795,7 +1779,6 @@ export function readPartyMatchList(packet: PacketReader): PartyMatchList_T {
 export function readPartyMatchDetail(packet: PacketReader): PartyMatchDetail_T {
     const detail = { roomId: packet.d(), maxMembers: packet.d(), minLevel: packet.d(), maxLevel: packet.d(), lootType: packet.d() as PartyLootType_T, location: packet.d(), title: packet.S() };
 
-    if (packet.getRemaining()) throw new Error("Invalid PartyMatchDetail trailing data.");
 
     return detail;
 }
@@ -1812,7 +1795,6 @@ export function readPartySpelled(packet: PacketReader): PartySpelled_T {
 export function readSnoop(packet: PacketReader): Snoop_T {
     const snoop = { conversationId: packet.d(), name: packet.S(), unknown: packet.d(), type: packet.d() as Say2_T, speaker: packet.S(), message: packet.S() };
 
-    if (packet.getRemaining()) throw new Error("Invalid Snoop trailing data.");
 
     return snoop;
 }
@@ -1887,7 +1869,6 @@ export function readGMViewCharacterInfo(packet: PacketReader): GMViewCharacterIn
     info.nameColor = readColor(packet);
     info.titleColor = readColor(packet);
 
-    if (packet.getRemaining()) throw new Error("Invalid GMViewCharacterInfo trailing data.");
 
     return info;
 }
@@ -1930,7 +1911,6 @@ export function readGMViewPledgeInfo(packet: PacketReader): GMViewPledgeInfo_T {
         members.push(member);
     }
 
-    if (packet.getRemaining()) throw new Error("Invalid GMViewPledgeInfo trailing data.");
 
     return { charName, clan: { leaderId: 0, clanId, name, leaderName, crestId, level, hasCastle, hasHideout, rank, reputation, dissolving, allyId, allyName, allyCrestId, isAtWar }, members };
 }
@@ -2021,7 +2001,6 @@ export function readGMViewWarehouseWithdrawList(packet: PacketReader): GMViewWar
         items.push({ type1, objectId, itemId, count: itemCount, type2, customType1, isEquipable, bodyPart, enchantLevel });
     }
 
-    if (packet.getRemaining()) throw new Error("Invalid GMViewWarehouseWithdrawList trailing data.");
 
     return { charName, adena, items };
 }
@@ -2091,7 +2070,6 @@ export function readEnchantSkillList(packet: PacketReader): EnchantSkill_T[] {
     const count = readListCount(packet, 20, "ExEnchantSkillList");
     const skills = Array.from({ length: count }, () => ({ id: packet.d(), nextLevel: packet.d(), sp: packet.d(), exp: packet.q() }));
 
-    if (packet.getRemaining()) throw new Error("Invalid ExEnchantSkillList trailing data.");
 
     return skills;
 }
@@ -2101,7 +2079,7 @@ export function readEnchantSkillInfo(packet: PacketReader): EnchantSkillInfo_T {
     const count = readListCount(packet, 16, "ExEnchantSkillInfo");
     const requirements = Array.from({ length: count }, () => ({ type: packet.d(), itemId: packet.d(), count: packet.d(), unknown: packet.d() }));
 
-    if (id <= 0 || level <= 0 || packet.getRemaining()) throw new Error(`Invalid ExEnchantSkillInfo for skill ${id}.`);
+    if (id <= 0 || level <= 0) throw new Error(`Invalid ExEnchantSkillInfo for skill ${id}.`);
 
     return { id, level, spCost, expCost, rate, requirements };
 }
@@ -2141,7 +2119,6 @@ export function readHeroList(packet: PacketReader): HeroEntry_T[] {
     const count = readListCount(packet, 22, "ExHeroList");
     const heroes = Array.from({ length: count }, () => ({ name: packet.S(), classId: packet.d(), clanName: packet.S(), clanCrestId: packet.d(), allyName: packet.S(), allyCrestId: packet.d(), count: packet.d() }));
 
-    if (packet.getRemaining()) throw new Error("Invalid ExHeroList trailing data.");
 
     return heroes;
 }
@@ -2156,7 +2133,6 @@ export function readCommandChannelInfo(packet: PacketReader): CommandChannelInfo
     if (count > Math.trunc(packet.getRemaining() / 10)) throw new Error(`Invalid ExMultiPartyCommandChannelInfo count ${count}.`);
     const parties = Array.from({ length: count }, () => ({ leaderName: packet.S(), leaderId: packet.d(), memberCount: packet.d() }));
 
-    if (packet.getRemaining()) throw new Error("Invalid ExMultiPartyCommandChannelInfo payload.");
 
     return { leaderName, memberCount, partyCount, parties };
 }
@@ -2164,7 +2140,7 @@ export function readCommandChannelInfo(packet: PacketReader): CommandChannelInfo
 export function readOlympiadUserInfo(packet: PacketReader): OlympiadUserInfo_T {
     const info = { side: packet.c() as OlympiadSide_T, objectId: packet.d(), name: packet.S(), classId: packet.d(), curHp: packet.d(), maxHp: packet.d(), curCp: packet.d(), maxCp: packet.d() };
 
-    if (info.objectId <= 0 || packet.getRemaining()) throw new Error("Invalid ExOlympiadUserInfo payload.");
+    if (info.objectId <= 0) throw new Error("Invalid ExOlympiadUserInfo payload.");
 
     return info;
 }
@@ -2174,7 +2150,7 @@ export function readOlympiadSpelledInfo(packet: PacketReader): OlympiadSpelledIn
     const count = readListCount(packet, 10, "ExOlympiadSpelledInfo");
     const effects = Array.from({ length: count }, () => ({ id: packet.d(), level: packet.h(), duration: packet.d() }));
 
-    if (objectId <= 0 || packet.getRemaining()) throw new Error("Invalid ExOlympiadSpelledInfo payload.");
+    if (objectId <= 0) throw new Error("Invalid ExOlympiadSpelledInfo payload.");
 
     return { objectId, effects };
 }
@@ -2192,7 +2168,6 @@ export function readPartyRoomMembers(packet: PacketReader): PartyRoomMembers_T {
     const count = readListCount(packet, 22, "ExPartyRoomMember");
     const members = Array.from({ length: count }, () => readPartyRoomMember(packet));
 
-    if (packet.getRemaining()) throw new Error("Invalid ExPartyRoomMember trailing data.");
 
     return { mode, members };
 }
@@ -2201,7 +2176,6 @@ export function readManorList(packet: PacketReader): ManorEntry_T[] {
     const count = readListCount(packet, 6, "ExSendManorList");
     const manors = Array.from({ length: count }, () => ({ id: packet.d(), name: packet.S() }));
 
-    if (packet.getRemaining()) throw new Error("Invalid ExSendManorList trailing data.");
 
     return manors;
 }
@@ -2223,7 +2197,6 @@ export function readShowSeedInfo(packet: PacketReader): ManorSeedInfo_T {
         seeds.push(seed);
     }
 
-    if (packet.getRemaining()) throw new Error("Invalid ExShowSeedInfo trailing data.");
 
     return { isButtonHidden, manorId, seeds };
 }
@@ -2245,7 +2218,6 @@ export function readShowCropInfo(packet: PacketReader): ManorCropInfo_T {
         crops.push(crop);
     }
 
-    if (packet.getRemaining()) throw new Error("Invalid ExShowCropInfo trailing data.");
 
     return { isButtonHidden, manorId, crops };
 }
@@ -2263,7 +2235,6 @@ export function readShowManorDefaultInfo(packet: PacketReader): ManorDefaultInfo
         crops.push(crop);
     }
 
-    if (packet.getRemaining()) throw new Error("Invalid ExShowManorDefaultInfo trailing data.");
 
     return { isButtonHidden, crops };
 }
@@ -2290,7 +2261,6 @@ export function readShowSeedSetting(packet: PacketReader): ManorSeedSettings_T {
         seeds.push(seed);
     }
 
-    if (packet.getRemaining()) throw new Error("Invalid ExShowSeedSetting trailing data.");
 
     return { manorId, seeds };
 }
@@ -2319,7 +2289,6 @@ export function readShowCropSetting(packet: PacketReader): ManorCropSettings_T {
         crops.push(crop);
     }
 
-    if (packet.getRemaining()) throw new Error("Invalid ExShowCropSetting trailing data.");
 
     return { manorId, crops };
 }
@@ -2345,7 +2314,6 @@ export function readShowSellCropList(packet: PacketReader): ManorSellCropList_T 
         crops.push(crop);
     }
 
-    if (packet.getRemaining()) throw new Error("Invalid ExShowSellCropList trailing data.");
 
     return { manorId, crops };
 }
@@ -2355,7 +2323,6 @@ export function readShowProcureCropDetail(packet: PacketReader): ManorProcureCro
     const count = readListCount(packet, 13, "ExShowProcureCropDetail");
     const manors = Array.from({ length: count }, () => ({ manorId: packet.d(), remaining: packet.d(), price: packet.d(), rewardType: packet.c() }));
 
-    if (packet.getRemaining()) throw new Error("Invalid ExShowProcureCropDetail trailing data.");
 
     return { cropId, manors };
 }

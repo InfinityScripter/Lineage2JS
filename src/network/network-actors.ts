@@ -475,7 +475,7 @@ export class NetworkActors {
     public onDoorInfo(packet: PacketReader) {
         const objectId = packet.d(), doorId = packet.d();
 
-        if (objectId <= 0 || doorId <= 0 || packet.getRemaining()) throw new Error("Invalid DoorInfo payload.");
+        if (objectId <= 0 || doorId <= 0) throw new Error("Invalid DoorInfo payload.");
 
         this.doors.set(objectId, doorId);
     }
@@ -828,7 +828,7 @@ export class NetworkActors {
     public onPetStatusShow(packet: PacketReader) {
         const summonType = packet.d() as GamePackets.PetStatusType_T;
 
-        if (summonType < 0 || packet.getRemaining()) throw new Error("Invalid PetStatusShow payload.");
+        if (summonType < 0) throw new Error("Invalid PetStatusShow payload.");
         this.petStatusType = summonType;
         this.network.ui.setPetInfo(this.petInfo);
         this.network.ui.showPet(summonType);
@@ -847,7 +847,6 @@ export class NetworkActors {
     public onSetSummonRemainTime(packet: PacketReader) {
         const maxTime = packet.d(), remainingTime = packet.d();
 
-        if (packet.getRemaining()) throw new Error("Invalid SetSummonRemainTime payload.");
 
         this.petRemainTime = { maxTime, remainingTime };
         this.network.ui.setSummonRemainTime(maxTime, remainingTime);
