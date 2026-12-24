@@ -1,5 +1,6 @@
 import { ItemConsumeType_T, ItemEtcType_T, ItemWeaponType_T, CrystalGrade_T } from "../assets/decode-worker/decode-protocol";
 import { TradePane_T } from "../nwindow/nc-trade-wnd";
+import type { NearStore_T } from "../nwindow/nc-stores-wnd";
 import type NetworkManager from "./network-manager";
 import { CHARACTER_FULL_ARMOR_SLOT, CHARACTER_ALLDRESS_SLOT } from "@l2js/engine/contracts/pawn";
 import * as GamePackets from "./game-packets";
@@ -878,6 +879,27 @@ export class NetworkItems {
         if (target) this.requestShortCutReg(target.type, index, target.id, target.characterType ?? 1);
     }
 
+    protected getStoreMessages(type: GamePackets.PrivateStoreType_T) {
+        switch (type) {
+            case GamePackets.PrivateStoreType_T.STORE_PRIVATE_SELL:
+            case GamePackets.PrivateStoreType_T.STORE_PRIVATE_PACKAGE_SELL: return this.privateStoreSellMsgs;
+            case GamePackets.PrivateStoreType_T.STORE_PRIVATE_BUY: return this.privateStoreBuyMsgs;
+            case GamePackets.PrivateStoreType_T.STORE_PRIVATE_MANUFACTURE: return this.recipeShopMessages;
+            default: return null;
+        }
+    }
+
+    public getNearStores(): NearStore_T[] {
+        const { objects, userId } = this.network.actors, player = objects.get(userId)?.actor;
+
+        if (!player) return [];
+
+        return [...objects.values()]
+            .filter(object => object.kind !== "npc" && object.objectId !== userId && object.actor && this.getStoreMessages(object.privateStoreType))
+            .sort((a, b) => a.actor.position.distanceToSquared(player.position) - b.actor.position.distanceToSquared(player.position))
+            .map(object => ({ objectId: object.objectId, type: object.privateStoreType, message: this.getStoreMessages(object.privateStoreType).get(object.objectId) ?? "", name: object.name }));
+    }
+
     public findPrivateStore(text: string) {
         const query = caps(text);
 
@@ -887,7 +909,7 @@ export class NetworkItems {
 
             if (!query || !object.actor) continue;
             const type = object.privateStoreType;
-            const messages = type === GamePackets.PrivateStoreType_T.STORE_PRIVATE_SELL || type === GamePackets.PrivateStoreType_T.STORE_PRIVATE_PACKAGE_SELL ? this.privateStoreSellMsgs : type === GamePackets.PrivateStoreType_T.STORE_PRIVATE_BUY ? this.privateStoreBuyMsgs : type === GamePackets.PrivateStoreType_T.STORE_PRIVATE_MANUFACTURE ? this.recipeShopMessages : null;
+            const messages = this.getStoreMessages(type);
 
             if (!messages) continue;
             const message = messages.get(object.objectId);

@@ -106,3 +106,10 @@
 .atlas-drop { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
 .atlas-icon { flex: none; width: 20px; height: 20px; background: #0b0c0e center / cover; }
 .atlas-chance { flex: none; color: #ffd76a; }
+
+// Private stores in sight, in the same colors; the kinds are painted like the signs over the heads.
+.stores { flex-direction: column; }
+.stores-kind { flex: none; width: 52px; }
+.stores-1, .stores-8 { color: #e79ae7; }
+.stores-3 { color: #e8d44d; }
+.stores-5 { color: #ffa35c; }
