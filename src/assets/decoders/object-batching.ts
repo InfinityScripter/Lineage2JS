@@ -497,6 +497,7 @@ export function batchTerrainSectors(
 
         const batchedTerrain = new Mesh(mergedGeometry, materials as any);
         batchedTerrain.name = `${group.name}_Batch`;
+        batchedTerrain.renderOrder = -2; // the ground's own layers are see-through passes and come before water, shadows and everything else
 
         (batchedTerrain as any).isTerrainBatch = true;
         (batchedTerrain as any).sectors = sectors;
