@@ -408,6 +408,7 @@ export enum GameClientExPacket_T {
     RequestRefine = 0x2c,
     RequestConfirmCancelItem = 0x2d,
     RequestRefineCancel = 0x2e,
+    RequestExMagicSkillUseGround = 0x2f,
     RequestDuelSurrender = 0x30
 }
 

@@ -1599,7 +1599,7 @@ export class InputManager implements IEngineComponent<GameManager> {
 
     protected onHandleMouseDown(event: MouseEvent): void {
         if (event.button === 2) {
-            if (this.isReplayCameraLocked()) return;
+            if (this.isReplayCameraLocked() || this.manGame.getComponent("network").combat.cancelGroundSkill()) return;
             this.rightMouseDownTime = event.ctrlKey || event.altKey || event.shiftKey || event.metaKey ? -Infinity : event.timeStamp;
             return;
         }
@@ -1648,6 +1648,11 @@ export class InputManager implements IEngineComponent<GameManager> {
         if (inWorld) {
             const [isCtrl, isShift] = network.ui.getInputModifiers();
 
+            if (network.combat.isAimingAtGround()) { // Engine.dll 0x105aec15
+                if (!physicsIntersection || network.getActorObjectId(physicsIntersection.actor)) network.combat.cancelGroundSkill();
+                else network.combat.castAtGround(physicsIntersection.location, isCtrl, isShift);
+                return;
+            }
             if (network.requestPickup(this.raycaster, physicsIntersection ? physicsIntersection.distance : pickDistance, isShift)) return;
             if (physicsIntersection && network.requestAction(physicsIntersection.actor, isShift, isCtrl)) return;
 
@@ -1793,7 +1798,7 @@ export class InputManager implements IEngineComponent<GameManager> {
             pickup = network.getPickup(this.raycaster, hit ? hit.distance : this.mousePickDistance);
             if (!pickup && hit && hit.actor !== this.renderManager.player as ICollidable && network.getActorObjectId(hit.actor)) actor = hit.actor;
 
-            cursor = pickup ? 3 : network.getMouseCursor(actor);
+            cursor = network.combat.isAimingAtGround() ? 7 : pickup ? 3 : network.getMouseCursor(actor); // 7: NWindow.dll 0x10164f7a
         }
 
         if (actor === this.mouseTarget && pickup === this.mousePickup && cursor === this.mouseCursor) return;

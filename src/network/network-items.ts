@@ -911,7 +911,7 @@ export class NetworkItems {
     public useShortCut(page: number, slot: number, ctrl: boolean = false, shift: boolean = false) {
         const shortcut = this.shortcuts.get(page * GamePackets.SHORTCUT_SLOTS_PER_PAGE + slot);
 
-        if (!shortcut) return;
+        if (!shortcut || this.network.combat.cancelGroundSkill()) return;
 
         switch (shortcut.type) {
             case GamePackets.ShortCutType_T.TYPE_SKILL:

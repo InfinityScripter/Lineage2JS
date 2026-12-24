@@ -22,6 +22,7 @@ import { getProperty, type ScriptHost_T } from "../ue-script/vm";
 const CUBIC_SKILLS = new Set([4049, 4050, 4051, 4052, 4053, 4054, 4055, 4164, 4165, 4166]);
 const FERRY_SOUNDS = new Set(["itemsound.ship_arrival_departure", "itemsound.ship_5min", "itemsound.ship_1min"]);
 const FISHING = 1312, PUMPING = 1313, REELING = 1314;
+const GROUND_CAST_STYLE = 12;
 const FISHING_REQUEST_TIMEOUT = 5000;
 const FISHING_REFUSALS = new Set([SystemMessage_T.FishingPoleNotEquipped, SystemMessage_T.BaitOnHookBeforeFishing, SystemMessage_T.CannotFishUnderWater, SystemMessage_T.CannotFishOnBoat, SystemMessage_T.CannotFishHere, SystemMessage_T.CannotFishWhileUsingRecipeBook]);
 
@@ -48,6 +49,7 @@ export class NetworkCombat {
     protected servitorTarget = { objectId: 0, targetId: 0, time: 0 };
     protected fishingRequest: FishingRequest_T = null;
     protected fishingOwner: symbol = null;
+    protected groundSkillId = 0; // Pawn state 6 of Engine.dll: the next click on the ground names the place of the skill
 
     public constructor(protected readonly network: NetworkManager) {}
 
@@ -60,6 +62,10 @@ export class NetworkCombat {
     public requestManualSkill(id: number, ctrl: boolean, shift: boolean) {
         this.cancelPluginServitorSelection(true);
         this.network.plugins.onManualSkill(id);
+        if (this.network.ui.getStrings().skillCastStyles[`${id}:${this.network.items.skills.get(id)?.level}`] === GROUND_CAST_STYLE) { // NWindow.dll 0x10105f32
+            this.groundSkillId = id;
+            return;
+        }
         if (id === FISHING) {
             this.clearFishingRequest();
             this.fishingOwner = null;
@@ -67,6 +73,18 @@ export class NetworkCombat {
         }
         this.network.session.game.requestMagicSkillUse(id, ctrl, shift);
     }
+
+    public isAimingAtGround() { return this.groundSkillId !== 0; }
+
+    public cancelGroundSkill() {
+        const isAiming = this.groundSkillId !== 0;
+
+        this.groundSkillId = 0;
+
+        return isAiming;
+    }
+
+    public castAtGround(point: GamePackets.Location_T, ctrl: boolean, shift: boolean) { this.network.session.game.requestMagicSkillUseGround(point, this.groundSkillId, ctrl, shift); }
 
     public onAttack(packet: PacketReader) {
         const attacker = this.network.actors.objects.get(packet.d());
@@ -193,6 +211,7 @@ export class NetworkCombat {
         if (caster && this.isHostileSkill(caster, id, level)) this.recordIncomingAttack(caster, [targetObjectId]);
 
         if (caster && caster.objectId === this.network.actors.userId) {
+            this.groundSkillId = 0;
             this.network.ui.setSkillCoolTime(id, Math.trunc(reuseDelay / 1000), Math.trunc(reuseDelay / 1000)); // OnReceiveMagicSkillUse 0x7505a2 / 0x750690.
             this.network.plugins.onSkillReuse(id, reuseDelay);
             if (id !== FISHING) this.network.plugins.onSkillConfirmed(id);
@@ -912,6 +931,7 @@ export class NetworkCombat {
         this.cancelPluginServitorSelection(false);
         this.incomingAttacks.clear();
         this.targetRestore = null;
+        this.groundSkillId = 0;
         this.servitorRequestTime = -Infinity;
         this.servitorTarget = { objectId: 0, targetId: 0, time: 0 };
         this.clearFishingRequest();

@@ -472,7 +472,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             if (asset.playerController.scriptProperties.get("bCameraWalking")) return;
 
             event.preventDefault();
-            network.cancelTarget();
+            if (!network.combat.cancelGroundSkill()) network.cancelTarget();
         }, true);
         window.addEventListener("keydown", event => {
             const target = event.target as HTMLElement;

@@ -65,7 +65,7 @@ function trimCursor(source: CursorDecodeInfo_T, width: number, height: number): 
 function decodeCursors(buffer: ArrayBuffer): CursorDecodeInfo_T[] {
     const readResource = decodeResources(buffer);
 
-    return [102, 101, 106, 107, 127, 130, 131].map(id => { // NWindow.dll 0x10038390, cursor table 0x10231ce4.
+    return [102, 101, 106, 107, 127, 130, 131, 136, 137].map(id => { // cursor table of NWindow.dll at file offset 0x34cc68
         const group = readResource(12, id), header = new DataView(group.buffer, group.byteOffset, group.byteLength);
 
         if (group.length !== 20 || header.getUint16(0, true) !== 0 || header.getUint16(2, true) !== 2 || header.getUint16(4, true) !== 1) throw new Error(`Invalid cursor group ${id}.`);

@@ -310,6 +310,10 @@ export class GameClient {
     public requestSocialAction(actionId: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestSocialAction).d(actionId)); }
     public requestActionUse(actionId: ActionType_T, ctrl: boolean, shift: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestActionUse).d(actionId).d(ctrl ? 1 : 0).c(shift ? 1 : 0)); }
     public requestMagicSkillUse(skillId: number, ctrl: boolean, shift: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestMagicSkillUse).d(skillId).d(ctrl ? 1 : 0).c(shift ? 1 : 0)); }
+    public requestMagicSkillUseGround(point: GamePackets.Location_T, skillId: number, ctrl: boolean, shift: boolean) {
+        this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestExMagicSkillUseGround)
+            .d(Math.round(point.x)).d(Math.round(point.y)).d(Math.round(point.z)).d(skillId).d(ctrl ? 1 : 0).c(shift ? 1 : 0));
+    }
     public requestBypassToServer(command: string) { this.send(this.write(GamePackets.GameClientPacket_T.RequestBypassToServer).S(command)); }
     public requestJoinPledge(objectId: number, pledgeType: number = 0) { this.send(this.write(GamePackets.GameClientPacket_T.RequestJoinPledge).d(objectId).d(pledgeType)); }
     public answerJoinPledge(isAccepted: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestAnswerJoinPledge).d(isAccepted ? 1 : 0)); }
