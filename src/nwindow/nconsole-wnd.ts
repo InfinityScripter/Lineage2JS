@@ -2846,6 +2846,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.atlasWnd.setVisible(false);
         this.storesWnd.setVisible(false);
         this.botsWnd.setVisible(false);
+        this.lowHpEdges.hidden = true;
         this.townMapWnd.setVisible(false);
         this.systemMenuWnd.setVisible(false);
         this.optionWnd.setVisible(false);
@@ -2950,6 +2951,10 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             this.setInventory(this.inventory);
         this.updateTitle();
         this.updateLowHp();
+        if (previous?.objectId !== info.objectId) {
+            this.huntStats.reset();
+            this.botsWnd.resetCall();
+        }
     }
 
     protected updateTitle() {
@@ -3642,6 +3647,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.layer.setTransparencyMode(this.screen === "world" && !this.isTouch && this.options.game.transparencyMode);
         this.nwindow.invalidate();
         this.updateTitle();
+        if (this.screen === "world" && this.statusInfo) this.updateLowHp();
     }
 
     protected applyUIScale(scale: number) {
@@ -3996,7 +4002,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             this.chatWnd.addCreatureSay(name, text, type);
             if (type === GamePackets.Say2_T.TELL && !name.startsWith("->")) {
                 this.alertWhisper(name);
-                this.botsWnd.onWhisper(name);
+                this.botsWnd.onWhisper(name, text);
             }
             if (type === GamePackets.Say2_T.PARTYROOM_COMMANDER && !this.chatWnd.getHidesCommander()) this.showCommanderMessage(`${name}: ${text}`);
         }

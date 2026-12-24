@@ -60,12 +60,12 @@ const TABS: [string, (string | Row_T)[]][] = [
         { label: "Бафни", note: "Баффер рядом подойдёт и поможет", text: "бафни" },
         { label: "Хильни", note: "Полечит, если умеет", text: "хильни" },
         { label: "Ресни", note: "Если тебя убили, не спеши в город", text: "ресни" },
-        { label: "Помогите", note: "Отобьют от мобов", text: "помогите, бьют" },
+        { label: "Помогите", note: "Отобьют от мобов", text: "спасите, меня бьют" },
         { label: "Где телепорт?", note: "Ответит. Потом жми «Покажи»", text: "где гк?" },
         { label: "Покажи", note: "Проводит до места", text: "покажи" },
         { label: "Где качаться?", note: "Крик на всех: подскажут место по уровню", text: "где качаться на {level}", type: SHOUT },
         { label: "Кланы ботов", note: "Список, где есть место. Вступить с 20 уровня: .clanjoin Название", text: ".clanjoin" },
-        "Одному боту: \"Имя го в пати. Торговый чат с 20 уровня: +куплю Bastard Sword или +продам Bastard Sword 100k.",
+        "Одному боту: \"Имя го в пати. Торговый чат с 20 уровня: +куплю Bastard Sword или +продам Bastard Sword.",
         "Осторожно, есть обманщики. Второе окно обмена проверяй заново, считай нули и не отдавай вещь «на заточку». «Трейд сломан, кинь адену на землю» всегда обман."
     ]],
     ["Фишки", [
@@ -132,8 +132,8 @@ export class NCBotsWnd { // Our own window: living bots can be called and led, a
         if (isVisible) this.refresh();
     }
 
-    public onWhisper(name: string) { // a called bot comes and whispers that it is here
-        if (performance.now() - this.callTime > CALL_TIME || this.called.has(name)) return;
+    public onWhisper(name: string, text: string) { // a called bot comes and whispers that it waits for the invitation
+        if (!this.isCalling() || this.called.has(name) || !/\binv|инв|pati kin|пати кинь/i.test(text)) return;
 
         this.called.add(name);
         if (this.isVisible() && this.tab === 0) this.refresh();
@@ -141,7 +141,20 @@ export class NCBotsWnd { // Our own window: living bots can be called and led, a
 
     public onPartyMember(name: string) { if (this.called.delete(name) && this.isVisible() && this.tab === 0) this.refresh(); }
 
-    public render() { if (this.isVisible() && this.hunt) this.updateHunt(); }
+    public resetCall() {
+        this.called.clear();
+        this.callTime = -Infinity;
+    }
+
+    public render() {
+        if (this.called.size && !this.isCalling()) { // nobody waits any more
+            this.resetCall();
+            if (this.isVisible() && this.tab === 0) this.refresh();
+        }
+        if (this.isVisible() && this.hunt) this.updateHunt();
+    }
+
+    protected isCalling() { return performance.now() - this.callTime < CALL_TIME; }
 
     protected updateHunt() {
         const text = this.getHunt();
@@ -239,7 +252,7 @@ export class NCBotsWnd { // Our own window: living bots can be called and led, a
                 this.createButton(line, "Пригласить", () => this.onInvite(name));
                 createElement(line, "bots-note", name);
             }
-        } else if (performance.now() - this.callTime < CALL_TIME) createElement(list, "bots-text", "Крикнул. Боты подходят по одному и шепчут тебе, а здесь появятся кнопки «Пригласить».");
+        } else if (this.isCalling()) createElement(list, "bots-text", "Крикнул. Боты подходят по одному и шепчут тебе, а здесь появятся кнопки «Пригласить».");
         createElement(list, "bots-text", "1. Нажми на роль, чтобы добавить бойца. 2. Нажми «Позвать»: герой крикнет в общий чат. 3. Пригласи каждого, кто подошёл. Без приглашения бот уйдёт через две с половиной минуты.");
         createElement(list, "bots-text", "То же самое словами: !lfm 1 tank, 1 healer или !нужен танк и хил. Приглашение: /invite Имя. Дальше смотри вкладку «Приказы».");
         createElement(list, "bots-text", "Убили? Крикни !need healer: лекарь придёт и воскресит сам.");
