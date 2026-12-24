@@ -596,13 +596,13 @@ export class DecodeEngine {
     public async decodeClientConfig(settings: LoadSettings_T = {}): Promise<ClientConfig_T> {
         this.setLoadSettings(settings);
         const cacheSettings = { cache: settings.cache };
-        const cached = await DecodeCache.loadCachedLibrary("client_config", cacheSettings);
+        const cached = await DecodeCache.loadCachedLibrary("client_config_2", cacheSettings);
 
         if (cached && cached.scriptLocalizationProperties) return cached;
 
         const config = await this.buildClientConfig();
 
-        await DecodeCache.storeCachedLibraryDurable("client_config", cacheSettings, config);
+        await DecodeCache.storeCachedLibraryDurable("client_config_2", cacheSettings, config);
         return config;
     }
 

@@ -216,6 +216,8 @@ export class RenderManager implements IEngineComponent<GameManager> {
 
     public needsUpdate: boolean = true;
     public isPersistentRendering: boolean = true;
+    public get isMinimumFrame() { return this.projectors.isMinimumFrame; }
+    public set isMinimumFrame(isEnabled: boolean) { this.projectors.isMinimumFrame = isEnabled; }
     public get keepMinFrameRate() { return this.projectors.keepMinFrameRate; }
     public set keepMinFrameRate(enabled: boolean) { this.projectors.keepMinFrameRate = enabled; }
     public frustumCullingEnabled: boolean = true;

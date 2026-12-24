@@ -357,6 +357,14 @@ export class NCChatWnd { // NCChatWnd (vtable 0x101acbc8): NCConsole 0x10062948 
         manager.playWindowSound();
     }
 
+    public selectNextTab(step: number) { // Shortcut.uc HandleSetPrevChatType / HandleSetNextChatType
+        let index = this.selected;
+
+        do index = (index + step + this.tabs.length) % this.tabs.length;
+        while (this.tabs[index].getAttribute("aria-disabled") === "true");
+        this.select(index);
+    }
+
     protected select(index: number) {
         if (index === this.selected) return;
 

@@ -64,6 +64,10 @@ import { getSafeInsets, isTouchMode } from "../touch/touch-mode";
 export type Nameplate_T = { actor: BaseActor, name: string, title: string, isNpc: boolean, hasQuestMark: boolean, isSummon: boolean, isAttackable: boolean, isSelf: boolean, isPartyMember: boolean, isPledgeMember: boolean, isDead: boolean, isSitting: boolean, isChairSitting: boolean, abnormalState: number, karma: number, pvpFlag: GamePackets.PvpFlag_T, recommendations: number, nameColor: number, titleColor: number, clanCrestId: number, allyCrestId: number, relation: number, isTarget: boolean, isMouseTarget: boolean, isChatRange: boolean, privateStoreType: GamePackets.PrivateStoreType_T, matchedStoreType: GamePackets.PrivateStoreType_T, storeMessage: string, chatMessage: string };
 
 const EXTRA_SHORTCUT_BARS = 2;
+const FIXED_WINDOW_KEYS: Record<string, string> = { // interface.xdat GamingState; the plugin window of the engine moved from Alt+P
+    "Tab": "inventory", "Alt+KeyY": "friends", "Alt+Shift+KeyP": "plugins", "Alt+KeyP": "minimumFrame", "Alt+KeyH": "hideInterface", "Alt+KeyJ": "chat", "Alt+KeyW": "closeAll", "Alt+KeyF": "partyBuffs",
+    "Alt+PageUp": "previousChatTab", "Alt+PageDown": "nextChatTab"
+};
 const TEX_TARGET_BRACKET = "L2ui.NWindow.target";
 const TEX_MOUSE_TARGET_BRACKET = "L2ui.NWindow.normal"; // UCanvas::Init 0x7f0769, TargetRenderType 1
 const PLEDGE_ICONS = "L2UI_ch3.Pledge.";
@@ -349,13 +353,14 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         if (this.screen !== "world" || event.defaultPrevented || event.isComposing || event.metaKey) return;
 
         const target = event.target as HTMLElement;
-        const chord = getWindowKeyChord(event), bindings = this.options.game.windowKeyBindings;
-        const action = WINDOW_ACTIONS.find(action => bindings[action.id] === chord)?.id ?? (chord === "Tab" ? "inventory" : chord === "Alt+KeyP" ? "plugins" : chord === "Alt+KeyY" ? "friends" : null);
+        const isLetter = this.options.game.enterChatting && !event.altKey && !event.ctrlKey && !event.shiftKey && /^Key[^ADHJSW]$/.test(event.code); // interface.xdat: the letter alone opens the same window
+        const chord = isLetter ? `Alt+${event.code}` : getWindowKeyChord(event), bindings = this.options.game.windowKeyBindings;
+        const action = WINDOW_ACTIONS.find(action => bindings[action.id] === chord)?.id ?? FIXED_WINDOW_KEYS[chord];
 
         if (!action) return;
         if ((target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable) &&
             (!event.altKey && chord !== "Tab" || !this.chatWnd.isInputFocused() && !this.atlasWnd.element.contains(target))) return; // the chat keeps the focus after a line, windows still open as in the original client
-        if (this.layer.getModalWindows().length || this.optionWnd.element.contains(target)) return;
+        if (this.layer.getModalWindows().length) return; // a key being rebound never gets here, see captureKeyEvent
         if ((action === "gm" || action === "gmPetitions") && (this.windowGroup !== WindowGroup_T.Game || !this.statusInfo || !(this.statusInfo.gmLevel > 0 && this.statusInfo.gmLevel < 7))) return;
 
         event.preventDefault();
@@ -375,6 +380,24 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             case "community": this.communityWnd.toggle(); break;
             case "macro": this.macroWnd.setVisible(!this.macroWnd.isVisible()); break;
             case "friends": this.toggleFriends(); break;
+            case "hideInterface": { // 0x10172869: the whole interface, not single windows
+                const isShown = !!this.layer.root.style.display;
+
+                this.layer.root.style.display = isShown ? "" : "none";
+                this.manRender.radar.isVisible = isShown && !this.layer.consoleRoot.hidden;
+                break;
+            }
+            case "chat": this.chatWnd.setVisible(!this.chatWnd.isVisible()); break; // Shortcut.uc HandleShowChatWindow
+            case "closeAll": this.systemMenuWnd.setVisible(false); break; // Shortcut.uc HandleCloseAllWindow
+            case "partyBuffs": this.partyWnd.nextEffects(); break;
+            case "previousChatTab": this.chatWnd.selectNextTab(-1); break;
+            case "nextChatTab": this.chatWnd.selectNextTab(1); break;
+            case "minimumFrame": { // 0x10172a05
+                this.manRender.isMinimumFrame = !this.manRender.isMinimumFrame;
+                const id = this.manRender.isMinimumFrame ? SystemMessage_T.MinimumFrameOn : SystemMessage_T.MinimumFrameOff;
+                this.addSystemMessage(this.nwindow.getSystemMessage(id), this.strings.systemMessageColors[id]);
+                break;
+            }
             case "plugins": this.pluginsWnd.setVisible(!this.pluginsWnd.isVisible()); break;
             case "atlas": this.atlasWnd.setVisible(!this.atlasWnd.isVisible()); break;
             case "gm": this.gmWnd.toggle(); break;
@@ -1980,6 +2003,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         if (screen && screen !== "loading") hideLoadingProgress();
         if (screen !== this.screen && (screen === "lobby" || screen === "create")) this.nwindow.playLobbyVoice(screen === "lobby" ? "char_lobby" : "char_creation");
         this.screen = screen;
+        this.layer.root.style.display = "";
         if (screen === "world")
             for (const text of this.pluginErrors.splice(0)) this.reportPluginError(text);
         this.optionWnd.updateGMControls();

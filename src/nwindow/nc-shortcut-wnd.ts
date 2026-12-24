@@ -174,6 +174,10 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
 
         event.preventDefault();
 
+        if (!this.bar && event.altKey) { // interface.xdat: Alt+F1..F10 SetShortcutPage
+            if (slot < SHORTCUT_PAGE_COUNT) this.setPage(slot);
+            return true;
+        }
         if (this.onUse) this.onUse(this.page, slot, event.ctrlKey, event.shiftKey);
         return true;
     }

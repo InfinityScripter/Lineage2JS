@@ -24,7 +24,7 @@ export class UConfigSystem extends UConfigIni {
         gamma: 0.8
     };
 
-    public audio: AudioVolumeConfig_T = { soundVolume: 0.8, musicVolume: 1, wavVoiceVolume: 0.6, oggVoiceVolume: 0.6 }; // ALAudio.dll Init 0x1000a1b4/0x1000a1e0/0x1000a20c/0x1000a238.
+    public audio: AudioVolumeConfig_T = { soundVolume: 0.8, musicVolume: 1, wavVoiceVolume: 0.6, oggVoiceVolume: 0.6 }; // ALAudio.dll 0x1000c63c: Option.ini, l2.ini is not asked for volumes
 
     public alAudio: ALAudioConfig_T = { channels: 32, ambientVolume: 1, rollOff: 0.5 };
     public characterDisplay: CharacterDisplayConfig_T = { name: true, dist: 1000 };
@@ -40,12 +40,7 @@ export class UConfigSystem extends UConfigIni {
     public async load(): Promise<this> {
         const fileContents = this.decodeConfig();
 
-        this.loadConfig(fileContents, "ALAudio.ALAudioSubsystem", this.audio);
         this.loadConfig(fileContents, "ALAudio.ALAudioSubsystem", this.alAudio);
-
-        for (const [key, value] of Object.entries(this.audio))
-            if (!Number.isFinite(value) || value < 0 || value > 1) throw new Error(`Invalid audio option '${key}'.`);
-
         this.loadConfig(fileContents, "CharacterDisplay", this.characterDisplay);
         this.loadConfig(fileContents, "ClippingRange", this.clippingRange);
         this.loadConfig(fileContents, "WinDrv.WindowsClient", this.display);

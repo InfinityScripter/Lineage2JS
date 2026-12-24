@@ -152,6 +152,8 @@ export enum SystemMessage_T {
     ConfirmDismissAlliance = 1251,
     WriteNameAfterCommand = 1256,
     PetSkillCannotBeMacro = 1257,
+    MinimumFrameOn = 1283,
+    MinimumFrameOff = 1284,
     PredictedSealWinner = 1288,
     PredictedSealTie = 1293,
     TransferQuantityExceeded = 1338,

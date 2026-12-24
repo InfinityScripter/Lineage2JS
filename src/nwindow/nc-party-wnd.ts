@@ -189,7 +189,7 @@ export class NCPartyWnd extends NCStatusWnd { // NCPartyWnd: NCConsole 0x10060fd
 
             return member;
         });
-        this.button = layer.button(this.element, 1, 7, 11, 13, TEX_BUFF_BUTTON, `${TEX_BUFF_BUTTON}_down`, null, null, () => { this.effects = (this.effects + 1) % 3; this.update(); }); // PartyWnd.uc OnBuffButton
+        this.button = layer.button(this.element, 1, 7, 11, 13, TEX_BUFF_BUTTON, `${TEX_BUFF_BUTTON}_down`, null, null, () => this.nextEffects()); // PartyWnd.uc OnBuffButton
         layer.tooltip(this.element, this.button, () => manager.getSysString([SysString_T.ViewBuffs, SysString_T.ViewDebuffs, SysString_T.DisableBuffDebuff][this.effects]), 0);
         this.optionButton = layer.button(this.element, 1, 20, 11, 13, TEX_OPTION_BUTTON, `${TEX_OPTION_BUTTON}_down`, null, null, () => { this.smallCheck.setChecked(this.isSmall); this.optionWnd.hidden = !this.optionWnd.hidden; });
         layer.tooltip(this.element, this.optionButton, manager.getSysString(SysString_T.PartyWindowOptions), 0);
@@ -270,6 +270,11 @@ export class NCPartyWnd extends NCStatusWnd { // NCPartyWnd: NCConsole 0x10060fd
 
     protected async loadIcons(slot: NCPartyStatusWnd) {
         await this.layer.loadTextures([...new Set(slot.arrEffects.map(effect => slot.getIcon(effect)).filter(Boolean))]);
+        this.update();
+    }
+
+    public nextEffects() { // PartyWnd.uc OnBuffButton
+        this.effects = (this.effects + 1) % 3;
         this.update();
     }
 
