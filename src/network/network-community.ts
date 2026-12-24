@@ -851,10 +851,16 @@ export class NetworkCommunity {
     }
 
     public onAskJoinAlly(packet: PacketReader) {
-        const requestorId = packet.d(), requestorName = packet.S();
+        const requestorId = packet.d();
+        let requestorName = packet.S(), allyName = "";
 
-        if (packet.getRemaining()) packet.S();
-        const allyName = packet.getRemaining() ? packet.S() : ""; // this server leaves the alliance name out
+        if (packet.getRemaining()) {
+            packet.S();
+            if (packet.getRemaining()) allyName = packet.S();
+        } else { // this server sends only the name of the alliance
+            allyName = requestorName;
+            requestorName = this.network.actors.objects.get(requestorId)?.name || String(requestorId);
+        }
 
         if (requestorId <= 0 || !requestorName) throw new Error("Invalid AskJoinAlly payload.");
 
@@ -1303,6 +1309,8 @@ export class NetworkCommunity {
     public inviteToCommandChannel(name: string) { if (this.network.actors.inWorld) this.network.session.game.requestExAskJoinMPCC(name); }
 
     public oustFromCommandChannel(name: string) { if (this.network.actors.inWorld) this.network.session.game.requestExOustFromMPCC(name); }
+
+    public requestCommandChannelParty(leaderId: number) { if (this.network.actors.inWorld) this.network.session.game.requestExMPCCShowPartyMembersInfo(leaderId); }
 
     public endOlympiadObserver() { if (this.network.actors.inWorld) this.network.session.game.requestOlympiadObserverEnd(); }
 

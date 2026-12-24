@@ -350,6 +350,7 @@ export enum GameServerExPacket_T {
     PledgeReceiveSubPledgeCreated = 0x3f,
     ExRedSky = 0x40,
     ExUseSharedGroupItem = 0x49,
+    ExMPCCShowPartyMemberInfo = 0x4a,
     ExDuelAskStart = 0x4b,
     ExDuelReady = 0x4c,
     ExDuelStart = 0x4d,
@@ -396,6 +397,7 @@ export enum GameClientExPacket_T {
     RequestPledgeMemberInfo = 0x1d,
     RequestPledgeWarList = 0x1e,
     RequestPledgeReorganizeMember = 0x24,
+    RequestExMPCCShowPartyMembersInfo = 0x26,
     RequestDuelStart = 0x27,
     RequestDuelAnswerStart = 0x28,
     RequestConfirmTargetItem = 0x29,
@@ -2074,8 +2076,9 @@ export function readGMViewHennaInfo(packet: PacketReader): HennaStatus_T {
 export type EnchantSkill_T = { id: number, nextLevel: number, sp: number, exp: number };
 export type EnchantSkillInfo_T = { id: number, level: number, spCost: number, expCost: number, rate: number, requirements: AquireSkillRequirement_T[] };
 export type HeroEntry_T = { name: string, classId: number, clanName: string, clanCrestId: number, allyName: string, allyCrestId: number, count: number };
-export type CommandChannelParty_T = { leaderName: string, memberCount: number };
-export type CommandChannelInfo_T = { leaderName: string, memberCount: number, partyCount?: number, parties: CommandChannelParty_T[] };
+export type CommandChannelParty_T = { leaderName: string, leaderId: number, memberCount: number };
+export type CommandChannelMember_T = { name: string, objectId: number, classId: number };
+export type CommandChannelInfo_T = { leaderName: string, isLeaderLoot: boolean, memberCount: number, parties: CommandChannelParty_T[] };
 export type OlympiadUserInfo_T = { side: OlympiadSide_T, objectId: number, name: string, classId: number, curHp: number, maxHp: number, curCp: number, maxCp: number };
 export type OlympiadSpelledInfo_T = { objectId: number, effects: AbnormalStatus_T[] };
 export type PartyRoomMember_T = { objectId: number, name: string, classId: number, level: number, location: number, role: PartyRoomRole_T };
@@ -2179,17 +2182,15 @@ export function readHeroList(packet: PacketReader): HeroEntry_T[] {
 }
 
 export function readCommandChannelInfo(packet: PacketReader): CommandChannelInfo_T {
-    const leaderName = packet.S();
-
-    packet.d();
-    const memberCount = packet.d();
-    const partyCount = packet.d(), count = Math.max(0, partyCount);
-
-    if (count > Math.trunc(packet.getRemaining() / 10)) throw new Error(`Invalid ExMultiPartyCommandChannelInfo count ${count}.`);
+    const leaderName = packet.S(), isLeaderLoot = packet.d() !== 0, memberCount = packet.d();
+    const count = readListCount(packet, 10, "ExMultiPartyCommandChannelInfo");
     const parties = Array.from({ length: count }, () => ({ leaderName: packet.S(), leaderId: packet.d(), memberCount: packet.d() }));
 
+    return { leaderName, isLeaderLoot, memberCount, parties };
+}
 
-    return { leaderName, memberCount, partyCount, parties };
+export function readCommandChannelMembers(packet: PacketReader): CommandChannelMember_T[] {
+    return Array.from({ length: readListCount(packet, 10, "ExMPCCShowPartyMemberInfo") }, () => ({ name: packet.S(), objectId: packet.d(), classId: packet.d() }));
 }
 
 export function readOlympiadUserInfo(packet: PacketReader): OlympiadUserInfo_T {

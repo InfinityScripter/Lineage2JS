@@ -275,6 +275,12 @@ export class NWindowCanvas { // Mirrors the two NWindow paint primitives: 0x1001
         return !!text && !/[\x00-\x1f\x7f-\x9f\uD800-\uDFFF]/u.test(text);
     }
 
+    public getNameplateFont(text: string) { // the bitmap font has English letters only, a name such as "Dûnethan" would lose one
+        const { glyphs } = this.fonts.get(NAMEPLATE_FONT);
+
+        return !glyphs || [...text].every(char => glyphs.has(char.codePointAt(0))) ? NAMEPLATE_FONT : FontType_T.LARGE;
+    }
+
     public measureText(text: string, type: FontType_T = FontType_T.SMALL): number {
         const font = this.fonts.get(type);
 

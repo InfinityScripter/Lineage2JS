@@ -2,7 +2,7 @@ import type NDomLayer from "./ndom";
 import { FontType_T } from "./nwindow-canvas";
 import NWindowStyle from "./nwindow-style";
 
-export type ScreenMessage_T = { text: string, position: number, isSmall: boolean, seconds: number, hasFade: boolean };
+export type ScreenMessage_T = { text: string, position: number, isSmall: boolean, seconds: number, hasFade: boolean, color?: number };
 
 const FADE_SECONDS = 0.5;
 const SIDES = ["left", "center", "right"];
@@ -16,7 +16,7 @@ export class NCScreenMessageWnd { // Interlude ExShowScreenMessage: a big line o
         this.element = layer.createWindow(0, 0, 0, 0);
         this.element.classList.add("ndom-opaque");
         this.element.hidden = true;
-        Object.assign(this.element.style, { pointerEvents: "none", overflow: "visible", whiteSpace: "pre-line", color: NWindowStyle.cssColor(NWindowStyle.DEFAULT_COLOR), textShadow: "0 0 3px #000, 1px 1px 2px #000, 2px 2px 2px #000" });
+        Object.assign(this.element.style, { pointerEvents: "none", overflow: "visible", whiteSpace: "pre-line", textShadow: "0 0 3px #000, 1px 1px 2px #000, 2px 2px 2px #000" });
     }
 
     public show(message: ScreenMessage_T) {
@@ -25,6 +25,7 @@ export class NCScreenMessageWnd { // Interlude ExShowScreenMessage: a big line o
         this.message = message;
         this.elapsed = 0;
         this.element.textContent = message.text;
+        this.element.style.color = NWindowStyle.cssColor(message.color ?? NWindowStyle.DEFAULT_COLOR);
         Object.assign(this.element.style, { font: canvas.getFont(FontType_T.LARGE).css, fontSize: `${size}px`, lineHeight: `${Math.round(size * 1.3)}px`, textAlign: message.position === 7 ? "center" : message.position === 8 ? "right" : SIDES[(message.position - 1) % 3] });
         this.element.hidden = !message.text;
         this.placeOnScreen(canvas.width, canvas.height);

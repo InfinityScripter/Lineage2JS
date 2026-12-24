@@ -1286,6 +1286,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                         this.community.commandChannel = GamePackets.readCommandChannelInfo(packet);
                         this.ui.setCommandChannelInfo(this.community.commandChannel);
                         break;
+                    case GamePackets.GameServerExPacket_T.ExMPCCShowPartyMemberInfo: this.ui.setCommandChannelMembers(GamePackets.readCommandChannelMembers(packet)); break;
                     case GamePackets.GameServerExPacket_T.ExOlympiadUserInfo: {
                         const info = GamePackets.readOlympiadUserInfo(packet);
                         this.community.olympiadUsers.set(info.objectId, info);
