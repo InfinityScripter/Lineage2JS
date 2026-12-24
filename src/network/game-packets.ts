@@ -25,6 +25,8 @@ export enum OlympiadSide_T { None = 0, PlayerOne = 1, PlayerTwo = 2 }
 export enum OlympiadMode_T { None = 0, PlayerOne = 1, PlayerTwo = 2, Observer = 3 }
 export enum AquireSkillMode_T { Class = 0, Fishing = 1, Clan = 2 }
 export enum ClanRelation_T { None = 0, PledgeMaster = 0x40 } // User::IsPledgeMaster 0x10352f50.
+export enum UserRelation_T { LEADER = 0x40, SIEGE = 0x80, ATTACKER = 0x100 } // UserInfo, Engine.dll 0x1054ee4a
+export enum Relation_T { LEADER = 0x80, SIEGE = 0x200, ATTACKER = 0x400, ALLY = 0x800, ENEMY = 0x1000, MUTUAL_WAR = 0x8000, WAR = 0x10000 } // RelationChanged, Engine.dll 0x1054ef96
 export enum PvpFlag_T { None = 0, Flagged = 1, Expiring = 2 }
 export enum GMCommand_T { Character = 1, Pledge = 2, Skill = 3, Quest = 4, Inventory = 5, Warehouse = 6 }
 export enum RestartPointType_T { Village = 0, Hideaway = 1, Castle = 2, SiegeHQ = 3, Fixed = 4 }

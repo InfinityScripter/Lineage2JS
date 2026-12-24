@@ -60,10 +60,12 @@ import TouchInput from "../touch/touch-input";
 import TouchOptionsWnd from "../touch/touch-options-wnd";
 import { getSafeInsets, isTouchMode } from "../touch/touch-mode";
 
-export type Nameplate_T = { actor: BaseActor, name: string, title: string, isNpc: boolean, hasQuestMark: boolean, isSummon: boolean, isAttackable: boolean, isSelf: boolean, isPartyMember: boolean, isPledgeMember: boolean, isDead: boolean, isSitting: boolean, isChairSitting: boolean, abnormalState: number, karma: number, pvpFlag: GamePackets.PvpFlag_T, recommendations: number, nameColor: number, titleColor: number, clanCrestId: number, allyCrestId: number, isTarget: boolean, isMouseTarget: boolean, isChatRange: boolean, privateStoreType: GamePackets.PrivateStoreType_T, matchedStoreType: GamePackets.PrivateStoreType_T, storeMessage: string, chatMessage: string };
+export type Nameplate_T = { actor: BaseActor, name: string, title: string, isNpc: boolean, hasQuestMark: boolean, isSummon: boolean, isAttackable: boolean, isSelf: boolean, isPartyMember: boolean, isPledgeMember: boolean, isDead: boolean, isSitting: boolean, isChairSitting: boolean, abnormalState: number, karma: number, pvpFlag: GamePackets.PvpFlag_T, recommendations: number, nameColor: number, titleColor: number, clanCrestId: number, allyCrestId: number, relation: number, isTarget: boolean, isMouseTarget: boolean, isChatRange: boolean, privateStoreType: GamePackets.PrivateStoreType_T, matchedStoreType: GamePackets.PrivateStoreType_T, storeMessage: string, chatMessage: string };
 
 const TEX_TARGET_BRACKET = "L2ui.NWindow.target";
 const TEX_MOUSE_TARGET_BRACKET = "L2ui.NWindow.normal"; // UCanvas::Init 0x7f0769, TargetRenderType 1
+const PLEDGE_ICONS = "L2UI_ch3.Pledge.";
+const arrPledgeIcons = ["bluesword", "blueshield", "blueattleader", "blueleader", "redsword", "redshield", "redattleader", "redleader", "war_double", "war_single"].map(name => PLEDGE_ICONS + name);
 const arrGaugeTextures = ["L2UI_CH3.Etc.Minibar_Magic", "L2UI_CH3.Etc.Minibar_Arrow", "L2UI_CH3.Etc.Minibar_water", "L2UI_CH3.Etc.Minibar_Food"];
 const arrGaugeBack = ["L2UI_CH3.Etc.Minibar_Back21", "L2UI_CH3.Etc.Minibar_Back22", "L2UI_CH3.Etc.Minibar_Back23"];
 const arrGaugeOrder = [GamePackets.GaugeColor_T.CYAN, GamePackets.GaugeColor_T.RED, GamePackets.GaugeColor_T.BLUE, GamePackets.GaugeColor_T.GREEN];
@@ -90,6 +92,25 @@ const tmpGaugeDown = new Vector3();
 const tmpGaugePosition = new Vector3();
 const tmpDropPoint = new Vector3();
 const tmpMapDirection = new Vector3();
+
+function getPledgeIcons(plate: Nameplate_T): string[] { // Engine.dll 0x1054ee44..0x1054f3f0: siege side first, clan war marks only outside a siege.
+    const { relation, isSelf } = plate;
+    const bits = isSelf ? GamePackets.UserRelation_T : GamePackets.Relation_T;
+    const isAlly = isSelf || (relation & GamePackets.Relation_T.ALLY) !== 0;
+
+    if (isAlly || relation & GamePackets.Relation_T.ENEMY) {
+        if (!(relation & bits.SIEGE)) return [];
+
+        const color = isAlly ? "blue" : "red", isAttacker = (relation & bits.ATTACKER) !== 0;
+        const icons = [PLEDGE_ICONS + color + (isAttacker ? "sword" : "shield")];
+
+        if (relation & bits.LEADER) icons.push(PLEDGE_ICONS + color + (isAttacker ? "attleader" : "leader"));
+        return icons;
+    }
+
+    if (!(relation & GamePackets.Relation_T.WAR)) return [];
+    return [PLEDGE_ICONS + (relation & GamePackets.Relation_T.MUTUAL_WAR ? "war_double" : "war_single")];
+}
 
 function getNameColor(plate: Nameplate_T): number { // User::GetNameColor 0x10466690. The server nameColor alpha byte is forced opaque: the server leaves it zero.
     if (plate.karma > 0) {
@@ -527,7 +548,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     public showManorDefaultInfo(info: GamePackets.ManorDefaultInfo_T) { this.manorInfoWnd.showDefaultInfo(info); }
     public showManorSellCropList(info: GamePackets.ManorSellCropList_T) { this.manorCropSellWnd.showSellCropList(info); }
     public showManorProcureCropDetail(detail: GamePackets.ManorProcureCropDetail_T) { this.manorCropSellWnd.changeWnd.showDetail(detail); }
-    public addSiegeClans(isDefender: boolean, list: GamePackets.SiegeClanList_T) { this.siegeInfoWnd.addClans(isDefender, list.clans); }
+    public setSiegeClans(isDefender: boolean, list: GamePackets.SiegeClanList_T) { this.siegeInfoWnd.setClans(isDefender, list.clans); }
 
     public setPetInfo(info: GamePackets.PetStatus_T) {
         this.petWnd.setInfo(info);
@@ -2139,7 +2160,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.petStatusWnd.onTargetAction = this.summonedStatusWnd.onTargetAction = objectId => this.manNetwork.requestPetAction(objectId, this.inputShift);
         this.partyWnd.onAction = objectId => this.manNetwork.requestPartyMemberAction(objectId, this.inputShift, this.inputCtrl);
         this.partyWnd.onAssist = objectId => this.manNetwork.requestPartyMemberTarget(objectId);
-        void this.nwindow.canvas.loadTextures([TEX_TARGET_BRACKET, TEX_MOUSE_TARGET_BRACKET, ...arrGaugeTextures, ...arrGaugeBack, ...arrBalloonTextures]);
+        void this.nwindow.canvas.loadTextures([TEX_TARGET_BRACKET, TEX_MOUSE_TARGET_BRACKET, ...arrPledgeIcons, ...arrGaugeTextures, ...arrGaugeBack, ...arrBalloonTextures]);
     }
 
     public showWorld() {
@@ -2419,7 +2440,8 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
                     getTitleColor(plate),
                     bracket && canvas.hasTexture(bracket) ? bracket : null,
                     this.getCachedCrest(plate.clanCrestId),
-                    this.getCachedCrest(plate.allyCrestId)
+                    this.getCachedCrest(plate.allyCrestId),
+                    getPledgeIcons(plate).filter(icon => canvas.hasTexture(icon))
                 );
                 tmpNameplateAnchor.x = sx / width * 2 - 1;
                 tmpNameplateAnchor.y = 1 - sy / height * 2;

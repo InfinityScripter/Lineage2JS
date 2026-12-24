@@ -1099,11 +1099,11 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                 break;
             case GamePackets.GameServerPacket_T.SiegeAttackerList:
                 this.community.siegeAttackers = GamePackets.readSiegeClanList(packet, false);
-                this.ui.addSiegeClans(false, this.community.siegeAttackers);
+                this.ui.setSiegeClans(false, this.community.siegeAttackers);
                 break;
             case GamePackets.GameServerPacket_T.SiegeDefenderList:
                 this.community.siegeDefenders = GamePackets.readSiegeClanList(packet, true);
-                this.ui.addSiegeClans(true, this.community.siegeDefenders);
+                this.ui.setSiegeClans(true, this.community.siegeDefenders);
                 break;
             case GamePackets.GameServerPacket_T.GameGuardQuery: this.community.onGameGuardQuery(packet); break;
             case GamePackets.GameServerPacket_T.RecipeBookItemList:

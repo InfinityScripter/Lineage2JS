@@ -13,6 +13,7 @@ export class Nameplate extends Sprite {
     protected bracket: string = null;
     protected crest: HTMLCanvasElement = null;
     protected allyCrest: HTMLCanvasElement = null;
+    protected icons = "";
     public width = 0;
     public height = 0;
 
@@ -65,8 +66,10 @@ if (opaqueDepthEnabled) {
         return texture;
     }
 
-    public update(canvas: NWindowCanvas, name: string, title: string, nameColor: number, titleColor: number, bracket: string, crest: HTMLCanvasElement = null, allyCrest: HTMLCanvasElement = null) {
-        if (name === this.nameText && title === this.titleText && nameColor === this.nameColor && titleColor === this.titleColor && bracket === this.bracket && crest === this.crest && allyCrest === this.allyCrest)
+    public update(canvas: NWindowCanvas, name: string, title: string, nameColor: number, titleColor: number, bracket: string, crest: HTMLCanvasElement = null, allyCrest: HTMLCanvasElement = null, icons: string[] = []) {
+        const iconKey = icons.join();
+
+        if (name === this.nameText && title === this.titleText && nameColor === this.nameColor && titleColor === this.titleColor && bracket === this.bracket && crest === this.crest && allyCrest === this.allyCrest && iconKey === this.icons)
             return;
 
         this.nameText = name;
@@ -76,15 +79,17 @@ if (opaqueDepthEnabled) {
         this.bracket = bracket;
         this.crest = crest;
         this.allyCrest = allyCrest;
+        this.icons = iconKey;
 
         const font = canvas.getNameplateFont(name + title);
         const padding = font === FontType_T.BITMAP_LARGE ? 0 : 1;
         const nameWidth = Math.ceil(canvas.measureText(name, font)), lineHeight = canvas.getLineHeight(font);
         const crestWidth = (crest ? 16 : 0) + (allyCrest ? 8 : 0);
-        const top = title ? -lineHeight * 2 : -16;
+        const iconWidth = icons.length ? 16 : 0, titleWidth = (title ? canvas.measureText(title, font) : 0) + iconWidth;
+        const top = titleWidth ? -lineHeight * 2 : -16;
         const bottom = Math.max(0, lineHeight - 15);
 
-        this.width = Math.ceil(Math.max(nameWidth + crestWidth + (bracket ? 38 + (crest ? 4 : 0) : 0), title ? canvas.measureText(title, font) : 0)) + padding * 2;
+        this.width = Math.ceil(Math.max(nameWidth + crestWidth + (bracket ? 38 + (crest ? 4 : 0) : 0), titleWidth)) + padding * 2;
         this.height = bottom - top + padding * 2;
         const isResized = this.canvas.width !== this.width || this.canvas.height !== this.height;
 
@@ -98,7 +103,10 @@ if (opaqueDepthEnabled) {
         if (allyCrest) context.drawImage(allyCrest, 0, 4, 8, 12, crestX, -14 - top + padding, 8, 12);
         if (crest) context.drawImage(crest, 0, 4, 16, 12, crestX + (allyCrest ? 8 : 0), -14 - top + padding, 16, 12);
         canvas.renderText(context, nameX, -15 - top + padding, nameColor, name, font, true);
-        if (title) canvas.renderText(context, Math.trunc(this.width / 2) - Math.trunc(canvas.measureText(title, font) / 2), -lineHeight * 2 - top + padding, titleColor, title, font, true);
+        const titleX = Math.trunc(this.width / 2) - Math.trunc(titleWidth / 2);
+
+        for (const icon of icons) context.drawImage(canvas.getTexture(icon), 0, 0, 16, 12, titleX, -13 - lineHeight - top + padding, 16, 12); // Engine.dll 0x1054ee15, on the title line
+        if (title) canvas.renderText(context, titleX + iconWidth, -lineHeight * 2 - top + padding, titleColor, title, font, true);
         if (bracket) {
             const texture = canvas.getTexture(bracket);
 

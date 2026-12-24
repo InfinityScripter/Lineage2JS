@@ -43,6 +43,7 @@ export type NetObject_T = {
     clanCrestId: number;
     allyId: number;
     allyCrestId: number;
+    relation: number;
     kind: NetObjectKind_T;
     actor: BaseActor;
     actorReady: Promise<BaseActor>;
@@ -414,6 +415,7 @@ export class NetworkActors {
             clanCrestId: 0,
             allyId: 0,
             allyCrestId: 0,
+            relation: 0,
             kind,
             actor: null,
             actorReady: null,
@@ -549,6 +551,7 @@ export class NetworkActors {
         object.clanCrestId = info.clanCrestId;
         object.allyId = info.allyId;
         object.allyCrestId = info.allyCrestId;
+        object.relation = info.clanRelation;
         if (info.clanId > 0) this.network.community.updatePledgeInfo(info.clanId, info.clanCrestId, info.allyId, info.allyCrestId, info.largeCrestId);
         object.curHp = info.curHp;
         object.maxHp = info.maxHp;
@@ -1336,6 +1339,7 @@ export class NetworkActors {
                 titleColor: object.titleColor,
                 clanCrestId: object.clanCrestId,
                 allyCrestId: object.allyCrestId,
+                relation: object.relation,
                 isTarget,
                 isMouseTarget,
                 isChatRange: distance <= display.dist,

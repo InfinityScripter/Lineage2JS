@@ -627,13 +627,14 @@ export class NetworkCommunity {
     public onRelationChanged(packet: PacketReader) {
         const object = this.network.actors.objects.get(packet.d());
 
-        packet.d();
+        const relation = packet.d();
         const isAttackable = packet.d() !== 0;
         const karma = packet.d();
         const pvpFlag = packet.d() as GamePackets.PvpFlag_T;
 
         if (!object) return;
 
+        if (object.objectId !== this.network.actors.userId) object.relation = relation; // UserInfo carries other bits for the own hero
         object.isAttackable = isAttackable;
         object.karma = karma;
         object.pvpFlag = pvpFlag;
