@@ -68,6 +68,7 @@ export class NCMapWnd {
     public static getTextures() { return [TEX_BACK, TEX_MARKER, TEX_TARGET, TEX_PARTY, TEX_SHADOW, TEX_SUN, TEX_MOON, TEX_QUEST, TEX_BUTTON, TEX_BUTTON_DOWN, TEX_ZOOM_IN, TEX_ZOOM_IN_DOWN, TEX_ZOOM_OUT, TEX_ZOOM_OUT_DOWN, ...NCFrameCtrl.getTextures(), ...NCMinimizedWnd.getTextures(TEX_FOLDED), ...new NCTooltip().getTextures()]; }
     public readonly element: HTMLDivElement;
     public onShow: () => void = null;
+    public onAtlas: () => void = null;
     protected readonly layer: NDomLayer;
     protected readonly minimized: NCMinimizedWnd;
     protected readonly viewport: HTMLDivElement;
@@ -202,6 +203,8 @@ export class NCMapWnd {
         const label = layer.getManager().getSysString(SysString_T.CurrentLocation);
         const center = () => this.centerPosition();
         const current = layer.button(this.element, 249, 355, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, label, center);
+
+        layer.button(this.element, 9, 355, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, "Мобы", () => this.onAtlas?.());
 
         const partyLabel = layer.getManager().getSysString(SysString_T.PartyMember);
         const party = layer.button(this.element, 89, 355, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, partyLabel, () => this.cyclePartyMember());

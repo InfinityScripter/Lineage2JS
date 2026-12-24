@@ -504,7 +504,7 @@ export class NCOptionWnd {
 
         resetBindings.setAttribute("aria-label", "Reset key bindings");
         this.bindKeyButton(resetBindings, () => this.resetKeyBindings());
-        this.bindingStatus = layer.text(null, "F1–F12 are reserved for shortcuts.");
+        this.bindingStatus = layer.text(null, "F1–F12, 1–= and Alt+1–= are reserved for shortcuts.");
         this.bindingStatus.classList.add("ndom-binding-status");
         this.bindingStatus.setAttribute("role", "status");
         layoutSections(this.controls, [[[this.invertMouseWheel], [touchControls], ...modifierRows], [[bindingHelp], [headings], [bindings], [resetBindings], [this.bindingStatus]]]);
@@ -657,7 +657,7 @@ export class NCOptionWnd {
 
         const chord = getWindowKeyChord(event);
 
-        if (event.metaKey || !isWindowKeyChord(chord)) {
+        if (event.metaKey || !isWindowKeyChord(chord) || /^(Alt\+)?(Shift\+)?(Digit\d|Minus|Equal)$/.test(chord)) {
             this.layer.renderText(this.bindingStatus, /^F\d+$/.test(event.code) ? "Function keys are reserved for shortcuts." : "That key combination is reserved.", NWindowStyle.VALUE_COLOR);
             return true;
         }
@@ -676,7 +676,7 @@ export class NCOptionWnd {
     public cancelKeyCapture() {
         this.captureAction = null;
         this.updateKeyBindings();
-        this.layer.renderText(this.bindingStatus, "F1–F12 are reserved for shortcuts.", NWindowStyle.VALUE_COLOR);
+        this.layer.renderText(this.bindingStatus, "F1–F12, 1–= and Alt+1–= are reserved for shortcuts.", NWindowStyle.VALUE_COLOR);
     }
 
     protected startKeyCapture(id: WindowAction_T) {

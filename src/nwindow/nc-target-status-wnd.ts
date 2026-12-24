@@ -2,7 +2,9 @@ import NCTooltip from "./nc-tooltip";
 import NCStatusWnd from "./nc-status-wnd";
 import type NDomLayer from "./ndom";
 import type { NDomButton_T } from "./ndom";
+import { DigitFont_T } from "./nwindow-canvas";
 import NWindowStyle from "./nwindow-style";
+import { SKIN_SLOTS } from "./skin-textures";
 
 const TEX_BACK1 = "L2UI_CH3.SmallWnd.SmallWindow_Back1";
 const TEX_BACK2 = "L2UI_CH3.SmallWnd.SmallWindow_Back2";
@@ -18,13 +20,15 @@ const TEX_CLOSE = "L2UI_CH3.FrameCtrl.FrameCloseBtn";
 const TEX_CLOSE_DOWN = "L2UI_CH3.FrameCtrl.FrameCloseOnBtn";
 const TEX_INFO = "L2UI_CH3.TargetWnd.Target_InfoButton";
 const TEX_INFO_DOWN = "L2UI_CH3.TargetWnd.Target_InfoButton_Down";
+const TEX_ATLAS = SKIN_SLOTS.smallButton;
+const TEX_ATLAS_DOWN = SKIN_SLOTS.smallButtonDown;
 const HEIGHT_COLLAPSED = 46;
 const HEIGHT_EXPANDED = 76;
 const NAME_COLOR = NWindowStyle.DEFAULT_COLOR;
 
 export type TargetStatus_T = { npcId: number, name: string, curHp: number, maxHp: number, curMp: number, maxMp: number, showHp: boolean, showMp: boolean, levelDifference: number };
 
-function getConColor(difference: number): number { // 0x101136cd-0x1011371e, keyed by MyTargetSelected's level difference.
+export function getConColor(difference: number): number { // 0x101136cd-0x1011371e, keyed by MyTargetSelected's level difference.
     if (difference <= -9) return NWindowStyle.RED_COLOR;
     if (difference <= -6) return NWindowStyle.CON_LIGHT_RED_COLOR;
     if (difference <= -3) return NWindowStyle.CON_LIGHT_YELLOW_COLOR;
@@ -38,18 +42,22 @@ function getConColor(difference: number): number { // 0x101136cd-0x1011371e, key
 function barWidth(current: number, maximum: number, width: number) { return maximum ? Math.min(Math.trunc(width * current / maximum), width) : 0; }
 
 export class NCTargetStatusWnd extends NCStatusWnd { // NCTargetStatusWnd: NCConsole 0x10060e45 SetWindowRect(parentW/2 - 86, 0, 172, 46); paint 0x101132a0.
-    public static getTextures(): string[] { return [...NCStatusWnd.getTextures(), TEX_BACK1, TEX_BACK2, TEX_BACK3, TEX_EX_BACK1, TEX_EX_BACK2, TEX_EX_BACK3, TEX_HPBAR, TEX_HPBAR_BACK, TEX_MPBAR, TEX_MPBAR_BACK, TEX_CLOSE, TEX_CLOSE_DOWN, `?${TEX_CLOSE}_over`, TEX_INFO, TEX_INFO_DOWN]; }
+    public static getTextures(): string[] { return [...NCStatusWnd.getTextures(), TEX_BACK1, TEX_BACK2, TEX_BACK3, TEX_EX_BACK1, TEX_EX_BACK2, TEX_EX_BACK3, TEX_HPBAR, TEX_HPBAR_BACK, TEX_MPBAR, TEX_MPBAR_BACK, TEX_CLOSE, TEX_CLOSE_DOWN, `?${TEX_CLOSE}_over`, TEX_INFO, TEX_INFO_DOWN, TEX_ATLAS, TEX_ATLAS_DOWN]; }
 
     protected readonly arrBars: HTMLDivElement[];
     protected readonly skills: HTMLDivElement;
     protected readonly infoButton: NDomButton_T;
     protected readonly closeButton: NDomButton_T;
+    protected readonly atlasButton: NDomButton_T;
+    protected readonly hpDigits: HTMLDivElement;
     protected readonly tooltip = new NCTooltip();
     protected hoveredTooltip: HTMLDivElement = null;
     protected target: TargetStatus_T = null;
     protected isExpanded = false;
 
     public onClose: () => void = null;
+    public onAtlas: (npcId: number) => void = null;
+    public hasAtlas: (npcId: number) => boolean = null;
 
     public constructor(layer: NDomLayer) {
         super(layer, "TargetStatusWnd", 0, 0, HEIGHT_COLLAPSED, 19);
@@ -60,6 +68,9 @@ export class NCTargetStatusWnd extends NCStatusWnd { // NCTargetStatusWnd: NCCon
         this.createSizeCtrl(0, 3);
         this.closeButton = layer.button(this.element, 0, 6, 15, 15, TEX_CLOSE, TEX_CLOSE_DOWN, null, null, () => { if (this.onClose) this.onClose(); });
         this.infoButton = layer.button(this.element, 1, 6, 11, 13, TEX_INFO, TEX_INFO, TEX_INFO, null, () => this.toggleExpanded());
+        this.hpDigits = layer.digits(this.element, "", NAME_COLOR, DigitFont_T.NORMAL, 0, 0);
+        this.hpDigits.style.pointerEvents = "none";
+        this.atlasButton = layer.button(this.element, 0, HEIGHT_COLLAPSED, 60, 20, TEX_ATLAS, TEX_ATLAS_DOWN, null, "Дроп", () => this.onAtlas?.(this.target.npcId));
         this.update();
     }
 
@@ -108,7 +119,9 @@ export class NCTargetStatusWnd extends NCStatusWnd { // NCTargetStatusWnd: NCCon
         this.layoutFrame(H, this.isExpanded ? [TEX_EX_BACK1, TEX_EX_BACK2, TEX_EX_BACK3] : [TEX_BACK1, TEX_BACK2, TEX_BACK3], H);
         layer.place(this.closeButton, W - 19, 6);
 
-        for (const bar of this.arrBars) bar.hidden = true;
+        for (const bar of [...this.arrBars, this.hpDigits]) bar.hidden = true;
+        this.atlasButton.hidden = !target || !this.hasAtlas?.(target.npcId);
+        layer.place(this.atlasButton, W - 64, H - 2);
         this.setName(target ? target.name : "", target && target.showHp ? getConColor(target.levelDifference) : NAME_COLOR, 12, 9, W - 30, true);
 
         if (!target) return;
@@ -117,7 +130,11 @@ export class NCTargetStatusWnd extends NCStatusWnd { // NCTargetStatusWnd: NCCon
             layer.placeTile(hpBack, 16, 26, barW, 6, 0, 0, 8, 6, TEX_HPBAR_BACK);
             layer.placeTile(hp, 16, 26, barWidth(target.curHp, target.maxHp, barW), 6, 0, 0, 8, 6, TEX_HPBAR);
 
-            if (target.showMp) {
+            if (!target.showMp) {
+                this.hpDigits.hidden = false;
+                layer.renderDigits(this.hpDigits, `${target.curHp}/${target.maxHp}`, NAME_COLOR);
+                layer.place(this.hpDigits, 16, 34);
+            } else {
                 layer.placeTile(mpBack, 16, 33, barW, 6, 0, 0, 8, 6, TEX_MPBAR_BACK);
                 layer.placeTile(mp, 16, 33, barWidth(target.curMp, target.maxMp, barW), 6, 0, 0, 8, 6, TEX_MPBAR);
             }

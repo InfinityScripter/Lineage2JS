@@ -1,4 +1,4 @@
-export type WindowAction_T = "character" | "status" | "skills" | "actions" | "quest" | "clan" | "inventory" | "map" | "systemMenu" | "community" | "macro" | "gm" | "gmPetitions";
+export type WindowAction_T = "character" | "status" | "skills" | "actions" | "quest" | "clan" | "inventory" | "map" | "systemMenu" | "community" | "macro" | "atlas" | "gm" | "gmPetitions";
 export type WindowKeyBindings_T = Record<WindowAction_T, string>;
 
 export const WINDOW_ACTIONS: { id: WindowAction_T, label: string, key: string }[] = [
@@ -13,6 +13,7 @@ export const WINDOW_ACTIONS: { id: WindowAction_T, label: string, key: string }[
     { id: "systemMenu", label: "System menu", key: "Alt+KeyX" },
     { id: "community", label: "Community", key: "Alt+KeyB" },
     { id: "macro", label: "Macros", key: "Alt+KeyR" },
+    { id: "atlas", label: "Monster atlas", key: "Alt+KeyL" },
     { id: "gm", label: "GM window", key: "Alt+KeyG" },
     { id: "gmPetitions", label: "GM petitions", key: "Alt+KeyO" }
 ];
