@@ -19,6 +19,7 @@ const COLUMNS: [number, SysString_T, boolean?][][] = [
     [[194, SysString_T.RaidName], [84, SysString_T.ItemLevel], [114, SysString_T.AffiliatedTerritory], [52, SysString_T.Points, true]],
     [[174, SysString_T.RegionName], [154, SysString_T.PetitionType], [116, SysString_T.AffiliatedTerritory]]
 ];
+const RAIDS_DELAY = 5000; // the original asks the server at most once in five seconds
 const HIDDEN_RAIDS = [29066, 29067]; // Antharas has three entries, the list shows only the strongest one
 
 /** Quests, hunting zones, raids and regions of the world, GuideWnd.uc of the Interlude client. */
@@ -37,6 +38,7 @@ export class NCGuideWnd {
     protected territories: WorldGuide_T["zones"] = [];
     protected record: BossRecord_T = null;
     protected selected = QUESTS;
+    protected raidsTime = -Infinity;
 
     public constructor(protected readonly layer: NDomLayer) {
         const manager = layer.getManager();
@@ -80,7 +82,8 @@ export class NCGuideWnd {
         if (!visible) return this.lists.forEach(list => list.hide());
 
         this.layer.activate(this.element);
-        void this.load();
+        this.select(QUESTS);
+        if (!this.guide) this.load().catch(error => console.error("[guide] cannot read the tables:", error));
     }
     public setRecord(record: BossRecord_T) {
         this.record = record;
@@ -90,13 +93,12 @@ export class NCGuideWnd {
     protected async load() {
         const manager = this.layer.getManager();
 
-        if (!this.guide) {
-            this.guide = await this.getGuide();
-            this.territories = this.guide.zones.filter(zone => zone.type === 0);
-            this.territory.setItems([manager.getSysString(SysString_T.AllChat), ...this.territories.map(zone => zone.name)]);
-            this.lists.forEach(list => list.setStrings(manager.strings));
-        }
-        this.select(QUESTS);
+        this.guide = await this.getGuide();
+        this.territories = this.guide.zones.filter(zone => zone.type === 0);
+        this.territory.setItems([manager.getSysString(SysString_T.AllChat), ...this.territories.map(zone => zone.name)]);
+        this.territory.setSelected(0);
+        this.lists.forEach(list => list.setStrings(manager.strings));
+        this.render();
     }
 
     protected select(tab: number) {
@@ -106,7 +108,10 @@ export class NCGuideWnd {
         this.search.hidden = tab === RAIDS;
         this.ranking.hidden = tab !== RAIDS;
         this.territory.setSelected(0);
-        if (tab === RAIDS) this.onRaids();
+        if (tab === RAIDS && performance.now() - this.raidsTime > RAIDS_DELAY) {
+            this.raidsTime = performance.now();
+            this.onRaids();
+        }
         this.render();
     }
 
