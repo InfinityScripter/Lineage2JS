@@ -1619,6 +1619,8 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
                 case "inventory": this.toggleInventory(); break;
                 case "map": this.toggleMap(); break;
                 case "system": this.toggleSystemMenu(); break;
+                case "stores": this.storesWnd.setVisible(!this.storesWnd.isVisible()); break;
+                case "shop": this.communityWnd.openTab(0, "bypass _bbstop;merchant/main.html"); break; // the merchant page of the board, the server decides who may open it
                 default: throw new Error(`Unknown menu button '${button}'.`);
             }
         };

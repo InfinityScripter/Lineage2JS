@@ -62,7 +62,7 @@ export function formatWindowKeyChord(chord: string) {
 }
 
 export function replaceWindowKeyBindings(text: string, bindings: WindowKeyBindings_T) {
-    return text.replace(/\bAlt\s*\+\s*([ITKCUNVMXGOBR])\b/gi, (original, key: string) => {
+    return text.replace(/\bAlt\s*\+\s*([ITKCUNVMXGOBRS])\b/gi, (original, key: string) => {
         const action = WINDOW_ACTIONS.find(action => action.key === `Alt+Key${key.toUpperCase()}`)!;
 
         return bindings[action.id] === action.key ? original : formatWindowKeyChord(bindings[action.id]);

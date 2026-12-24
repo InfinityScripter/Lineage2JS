@@ -155,8 +155,8 @@ export class NCCommunityWnd {
         }
     }
 
-    public openTab(index: number) {
-        this.submit(arrActions[index]);
+    public openTab(index: number, action = arrActions[index]) {
+        this.submit(action);
         this.show();
         this.selectTab(index);
     }
