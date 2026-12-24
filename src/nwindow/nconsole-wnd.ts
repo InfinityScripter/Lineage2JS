@@ -47,6 +47,7 @@ import { encodeCrestImage, PLEDGE_CREST_WIDTH, PLEDGE_CREST_HEIGHT, PLEDGE_LARGE
 import NCTooltip from "./nc-tooltip";
 import { ItemConsumeType_T, ItemEtcType_T, SystemMessageGroup_T, type GameStrings_T } from "../assets/decode-worker/decode-protocol";
 import type { IEngineComponent } from "../game/components";
+import NCAtlasWnd from "./nc-atlas-wnd";
 import Skin, { type AbnormalStatusWndView_T, type ChatWndView_T, type MessengerWndView_T, type ChatFilterWndView_T, type CommandInfoWndView_T, type CommunityWndView_T, type DeliverWndView_T, type DialogBoxView_T, type WarningDialogBoxView_T, type FishViewportWndView_T, type GMClanWndView_T, type GMDetailStatusWndView_T, type GMInventoryWndView_T, type GMMagicSkillWndView_T, type GMQuestWndView_T, type GMStoreWndView_T, type GMWndView_T, type GMSnoopWndView_T, type GMSnoopManagerView_T, type GMPetitionWndView_T, type HennaInfoWndView_T, type HennaListWndView_T, type HeroTowerWndView_T, type InventoryWndView_T, type ItemEnchantWndView_T, type LoadingWndView_T, type LobbyWndView_T, type LoginServerWndView_T, type LoginWndView_T, type ReplayWndView_T, type ReplayLogoWndView_T, type MacroWndView_T, type MainWndView_T, type ManorShopWndView_T, type MapWndView_T, type TownMapWndView_T, type MatchWndView_T, type MenuWndView_T, type MessageWndView_T, type NPCHtmlViewerView_T, type ObserverWndView_T, type OlympiadControlWndView_T, type OlympiadPlayerWndView_T, type OlympiadTargetWndView_T, type OptionWndView_T, type PartyRoomMakingWndView_T, type PartyRoomWndView_T, type PawnCreateWndView_T, type PetStatusWndView_T, type PetWndView_T, type PetitionBeginWndView_T, type PetitionWndView_T, type PetitionFeedBackWndView_T, type PartyWndView_T, type CalcWndView_T, type QuestListInfoWndView_T, type TutorialViewerWndView_T, type TutorialBtnView_T, type SiegeInfoWndView_T, type ManorInfoWndView_T, type ManorSeedSettingWndView_T, type ManorCropSettingWndView_T, type ManorCropSellWndView_T, type XMasSealWndView_T, type PlayerStatusWndView_T, type PledgePowerWndView_T, type PrivateBuyWndView_T, type PrivateShopWndView_T, type RecipeBookWndView_T, type RecipeBuyListWndView_T, type RecipeBuyManufactureWndView_T, type RecipeManufactureWndView_T, type RecipeShopWndView_T, type RecipeTreeWndView_T, type RecordMarkView_T, type RestartMenuWndView_T, type SSQMainBoardView_T, type SelectDeliverWndView_T, type ShopWndView_T, type ShortCutWndView_T, type SkillWndView_T, type StoreWndView_T, type SummonedWndView_T, type SystemMenuWndView_T, type TargetStatusWndView_T, type TradeWndView_T, type TrainWndView_T, type VIPShopWndView_T, type ZoneTitleWndView_T } from "./skin";
 import type GameManager from "../game/game-manager";
 import SystemMessage_T from "./system-message";
@@ -62,6 +63,7 @@ import { getSafeInsets, isTouchMode } from "../touch/touch-mode";
 
 export type Nameplate_T = { actor: BaseActor, name: string, title: string, isNpc: boolean, hasQuestMark: boolean, isSummon: boolean, isAttackable: boolean, isSelf: boolean, isPartyMember: boolean, isPledgeMember: boolean, isDead: boolean, isSitting: boolean, isChairSitting: boolean, abnormalState: number, karma: number, pvpFlag: GamePackets.PvpFlag_T, recommendations: number, nameColor: number, titleColor: number, clanCrestId: number, allyCrestId: number, isTarget: boolean, isMouseTarget: boolean, isChatRange: boolean, privateStoreType: GamePackets.PrivateStoreType_T, matchedStoreType: GamePackets.PrivateStoreType_T, storeMessage: string, chatMessage: string };
 
+const EXTRA_SHORTCUT_BARS = 2;
 const TEX_TARGET_BRACKET = "L2ui.NWindow.target";
 const TEX_MOUSE_TARGET_BRACKET = "L2ui.NWindow.normal"; // UCanvas::Init 0x7f0769, TargetRenderType 1
 const arrGaugeTextures = ["L2UI_CH3.Etc.Minibar_Magic", "L2UI_CH3.Etc.Minibar_Arrow", "L2UI_CH3.Etc.Minibar_water", "L2UI_CH3.Etc.Minibar_Food"];
@@ -175,6 +177,8 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     protected restartMenuWnd: RestartMenuWndView_T = null;
     protected readonly skillCoolTimes = new Map<number, NCCoolTimeIcon>();
     protected shortCutWnd: ShortCutWndView_T = null;
+    protected extraShortCutWnds: ShortCutWndView_T[] = [];
+    protected atlasWnd: NCAtlasWnd = null;
     protected chatWnd: ChatWndView_T = null;
     protected messengerWnd: MessengerWndView_T = null;
     protected chatFilterWnd: ChatFilterWndView_T = null;
@@ -316,7 +320,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
 
         if (!action) return;
         if ((target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable) &&
-            (!event.altKey && chord !== "Tab" || !this.chatWnd.isInputFocused())) return; // the chat keeps the focus after a line, windows still open as in the original client
+            (!event.altKey && chord !== "Tab" || !this.chatWnd.isInputFocused() && !this.atlasWnd.element.contains(target))) return; // the chat keeps the focus after a line, windows still open as in the original client
         if (this.layer.getModalWindows().length || this.optionWnd.element.contains(target)) return;
         if ((action === "gm" || action === "gmPetitions") && (this.windowGroup !== WindowGroup_T.Game || !this.statusInfo || !(this.statusInfo.gmLevel > 0 && this.statusInfo.gmLevel < 7))) return;
 
@@ -338,6 +342,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             case "macro": this.macroWnd.setVisible(!this.macroWnd.isVisible()); break;
             case "friends": this.toggleFriends(); break;
             case "plugins": this.pluginsWnd.setVisible(!this.pluginsWnd.isVisible()); break;
+            case "atlas": this.atlasWnd.setVisible(!this.atlasWnd.isVisible()); break;
             case "gm": this.gmWnd.toggle(); break;
             case "gmPetitions": this.gmPetitionWnd.setVisible(true); this.gmPetitionWnd.focus(); break;
             default: throw new Error(`Unknown window action '${action}'.`);
@@ -431,6 +436,13 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         window.addEventListener("keydown", event => { // UL2Console 0x100760c4..0x100760e1.
             if (!this.manGame.getComponent("input").isFollowingPlayer() && !event.altKey && !event.ctrlKey && !event.metaKey && /^F[12]$/.test(event.code || event.key)) return;
             if (this.screen === "world") this.shortCutWnd.onKeyDown(event);
+        }, true);
+        window.addEventListener("keydown", event => {
+            const target = event.target as HTMLElement, isTyping = target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable;
+
+            if (this.screen !== "world" || event.isComposing || isTyping && !(event.altKey && this.chatWnd.isInputFocused())) return;
+            for (const wnd of this.extraShortCutWnds) if (wnd.isVisible()) wnd.onKeyDown(event);
+            if (event.defaultPrevented) event.stopImmediatePropagation();
         }, true);
         window.addEventListener("keydown", event => { // UL2Console 0x100760e7..0x10076126.
             if (event.isComposing || event.key !== "Escape" || this.screen !== "world") return;
@@ -565,7 +577,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
 
         if (this.screen !== "world" || !skillType && !actionType) return;
 
-        const slot = this.getShortCutSlot(event.clientX, event.clientY);
+        const [wnd, slot] = this.getShortCutSlot(event.clientX, event.clientY);
 
         if (slot < 0) return;
 
@@ -574,8 +586,8 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         event.dataTransfer.dropEffect = "copy";
 
         if (event.type === "drop") {
-            if (skillType) this.manNetwork.registerSkillShortCut(Number(event.dataTransfer.getData("application/x-lineage-skill")), this.shortCutWnd.getPage(), slot);
-            else this.manNetwork.registerActionShortCut(Number(event.dataTransfer.getData("application/x-lineage-action")), this.shortCutWnd.getPage(), slot);
+            if (skillType) this.manNetwork.registerSkillShortCut(Number(event.dataTransfer.getData("application/x-lineage-skill")), wnd.getPage(), slot);
+            else this.manNetwork.registerActionShortCut(Number(event.dataTransfer.getData("application/x-lineage-action")), wnd.getPage(), slot);
         }
     }
 
@@ -621,7 +633,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             event.preventDefault();
             return;
         }
-        if (event.target instanceof Element && event.target.closest(".ndom-layer") && !this.shortCutWnd.element.contains(event.target)) return;
+        if (event.target instanceof Element && event.target.closest(".ndom-layer") && !this.getShortCutWnds().some(wnd => wnd.element.contains(event.target as Element))) return;
 
         event.preventDefault();
         this.registerSkillDrop(drag.type, drag.id, event.clientX, event.clientY);
@@ -641,27 +653,56 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         document.documentElement.classList.remove("ndom-item-drag");
     }
 
-    protected getShortCutSlot(clientX: number, clientY: number) {
-        const target = document.elementFromPoint(clientX, clientY);
+    protected getShortCutWnds() { return [this.shortCutWnd, ...this.extraShortCutWnds]; }
 
-        if (!target || !this.shortCutWnd.element.contains(target)) return -1;
+    protected getShortCutSlot(clientX: number, clientY: number): [ShortCutWndView_T, number] {
+        const target = document.elementFromPoint(clientX, clientY), wnd = this.getShortCutWnds().find(wnd => wnd.element.contains(target));
 
-        return this.shortCutWnd.getSlotAtClient(clientX, clientY);
+        return wnd ? [wnd, wnd.getSlotAtClient(clientX, clientY)] : [null, -1];
+    }
+
+    protected getShortCutBarCount() { return this.isTouch ? 0 : Number(localStorage.getItem(this.getShortCutBarsKey()) ?? EXTRA_SHORTCUT_BARS); }
+
+    protected clearShortCutBars() { // skills and items are dragged to the bars, so no window opens over them
+        const bar = this.shortCutWnd.element, top = parseFloat(bar.style.top), bottom = top + parseFloat(bar.style.height), limit = this.nwindow.canvas.width - 46 * (this.getShortCutBarCount() + 1);
+
+        for (const { element } of this.getDOMWindows()) {
+            const left = parseFloat(element.style.left), width = parseFloat(element.style.width), y = parseFloat(element.style.top);
+
+            if (element.classList.contains("ndom-opaque") || width > limit || left + width <= limit || y >= bottom || y + parseFloat(element.style.height) <= top) continue;
+
+            this.layer.place(element, limit - width, y);
+        }
+    }
+
+    protected showShortCutBars(isVisible: boolean) {
+        const count = this.getShortCutBarCount();
+
+        this.shortCutWnd.setVisible(isVisible);
+        this.extraShortCutWnds.forEach((wnd, index) => wnd.setVisible(isVisible && index < count));
+    }
+
+    protected getShortCutBarsKey() { return `wnd:${this.nwindow.getWindowOwner()}:ShortCutWnd:bars`; }
+
+    protected toggleShortCutBars() { // none, one, two and round again
+        localStorage.setItem(this.getShortCutBarsKey(), String((this.getShortCutBarCount() + 1) % (EXTRA_SHORTCUT_BARS + 1)));
+        this.placeScreens();
+        this.showShortCutBars(true);
     }
 
     protected registerSkillDrop(type: "skill" | "action" | "item" | "petItem" | "macro" | "recipe", id: number, clientX: number, clientY: number) {
         if (this.screen !== "world") return false;
 
-        const slot = this.getShortCutSlot(clientX, clientY);
+        const [wnd, slot] = this.getShortCutSlot(clientX, clientY);
 
         if (slot < 0) return false;
 
-        if (type === "skill") this.manNetwork.registerSkillShortCut(id, this.shortCutWnd.getPage(), slot);
-        else if (type === "action") this.manNetwork.registerActionShortCut(id, this.shortCutWnd.getPage(), slot);
-        else if (type === "recipe") this.manNetwork.registerRecipeShortCut(id, this.shortCutWnd.getPage(), slot);
-        else if (type === "macro") this.manNetwork.registerMacroShortCut(id, this.shortCutWnd.getPage(), slot);
-        else if (type === "petItem") this.manNetwork.registerPetItemShortCut(id, this.shortCutWnd.getPage(), slot);
-        else this.manNetwork.registerItemShortCut(id, this.shortCutWnd.getPage(), slot); // 0x1007a1e0(1, page * 12 + slot, objectId, 1)
+        if (type === "skill") this.manNetwork.registerSkillShortCut(id, wnd.getPage(), slot);
+        else if (type === "action") this.manNetwork.registerActionShortCut(id, wnd.getPage(), slot);
+        else if (type === "recipe") this.manNetwork.registerRecipeShortCut(id, wnd.getPage(), slot);
+        else if (type === "macro") this.manNetwork.registerMacroShortCut(id, wnd.getPage(), slot);
+        else if (type === "petItem") this.manNetwork.registerPetItemShortCut(id, wnd.getPage(), slot);
+        else this.manNetwork.registerItemShortCut(id, wnd.getPage(), slot); // 0x1007a1e0(1, page * 12 + slot, objectId, 1)
 
         return true;
     }
@@ -724,6 +765,8 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.targetStatusWnd = this.skin.createTargetStatusWnd(this.layer);
         this.restartMenuWnd = this.skin.createRestartMenuWnd(this.layer);
         this.shortCutWnd = this.skin.createShortCutWnd(this.layer, this.skillCoolTimes);
+        this.extraShortCutWnds = Array.from({ length: EXTRA_SHORTCUT_BARS }, (_, i) => this.skin.createShortCutWnd(this.layer, this.skillCoolTimes, i + 1));
+        this.shortCutWnd.onToggleBars = () => this.toggleShortCutBars();
         this.chatFilterWnd = this.skin.createChatFilterWnd(this.layer);
         this.chatWnd = this.skin.createChatWnd(this.layer, this.chatFilterWnd.element);
         this.messengerWnd = this.skin.createMessengerWnd(this.layer, true);
@@ -753,16 +796,32 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         }
         this.targetStatusWnd.onClose = () => network.cancelTarget();
         this.restartMenuWnd.onRestart = type => network.requestRestartPoint(type);
-        this.shortCutWnd.onUse = (page, slot) => network.useShortCut(page, slot, this.inputCtrl, this.inputShift);
-        this.shortCutWnd.onMove = (page, slot, targetPage, targetSlot) => network.moveShortCut(page, slot, targetPage, targetSlot);
-        this.shortCutWnd.onDelete = (page, slot) => network.deleteShortCut(page, slot);
-        this.shortCutWnd.onDrop = (page, slot, x, y) => this.macroWnd.dropCommand(`/${this.getStrings().commands[27]} ${page + 1} ${slot + 1}`, x * this.nwindow.canvas.cssScale, y * this.nwindow.canvas.cssScale);
-        this.shortCutWnd.onDragMove = (x, y) => this.macroWnd.highlightCommand(x * this.nwindow.canvas.cssScale, y * this.nwindow.canvas.cssScale);
-        this.shortCutWnd.onDrag = entry => {
-            this.nwindow.setCursor(entry ? `url(${this.layer.getWrapUrl(entry.icon)}) 16 16, default` : "");
-            document.documentElement.classList.toggle("ndom-item-drag", !!entry);
+        for (const wnd of this.getShortCutWnds()) {
+            wnd.onUse = (page, slot) => network.useShortCut(page, slot, this.inputCtrl, this.inputShift);
+            wnd.onMove = (page, slot, targetPage, targetSlot) => network.moveShortCut(page, slot, targetPage, targetSlot);
+            wnd.onDelete = (page, slot) => network.deleteShortCut(page, slot);
+            wnd.onDrop = (page, slot, x, y) => {
+                const clientX = x * this.nwindow.canvas.cssScale, clientY = y * this.nwindow.canvas.cssScale, [targetWnd, targetSlot] = this.getShortCutSlot(clientX, clientY);
+
+                if (!targetWnd || targetWnd === wnd) return this.macroWnd.dropCommand(`/${this.getStrings().commands[27]} ${page + 1} ${slot + 1}`, clientX, clientY);
+                if (targetSlot >= 0 && (targetWnd.getPage() !== page || targetSlot !== slot)) network.moveShortCut(page, slot, targetWnd.getPage(), targetSlot);
+                return true;
+            };
+            wnd.onDragMove = (x, y) => this.macroWnd.highlightCommand(x * this.nwindow.canvas.cssScale, y * this.nwindow.canvas.cssScale);
+            wnd.onDrag = entry => {
+                this.nwindow.setCursor(entry ? `url(${this.layer.getWrapUrl(entry.icon)}) 16 16, default` : "");
+                document.documentElement.classList.toggle("ndom-item-drag", !!entry);
+            };
+            wnd.onAutoSoulShot = (page, slot) => network.toggleShortCut(page, slot);
+        }
+        this.atlasWnd = new NCAtlasWnd(this.layer);
+        this.atlasWnd.getPlayer = () => ({ x: render.player.position.x, y: render.player.position.y, z: render.player.position.z, level: this.statusInfo.level });
+        this.atlasWnd.onGuide = place => {
+            network.community.questArrowDestination = place;
+            network.community.isQuestArrowOn = !!place;
         };
-        this.shortCutWnd.onAutoSoulShot = (page, slot) => network.toggleShortCut(page, slot);
+        this.targetStatusWnd.hasAtlas = npcId => this.atlasWnd.hasMonster(npcId);
+        this.targetStatusWnd.onAtlas = npcId => this.atlasWnd.showMonster(npcId);
         this.playerStatusWnd.onClick = () => network.requestAction(render.player, this.inputShift);
         this.chatWnd.onSend = (text, type, target) => network.say(text, type, target);
         this.chatWnd.onBuildCommand = command => network.sendBypassBuildCmd(command);
@@ -1444,6 +1503,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         void this.petWnd.setActions(this.strings);
         void this.summonedWnd.setActions(this.strings);
         this.mapWnd = this.skin.createMapWnd(this.layer);
+        this.mapWnd.onAtlas = () => this.atlasWnd.setVisible(true);
         this.mapWnd.onShow = () => {
             const position = this.manRender.player.position;
 
@@ -1504,7 +1564,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.optionWnd.onApplyUIScale = scale => this.setUIScale(scale);
         this.optionWnd.onInitialize = () => {
             this.layer.cancelDrag();
-            this.shortCutWnd.resetLayout();
+            for (const wnd of this.getShortCutWnds()) wnd.resetLayout();
             this.chatWnd.resetLayout();
             this.nwindow.resetWindowPositions();
             this.layer.resetWindowPositions();
@@ -1571,9 +1631,9 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         await this.touchHud?.create();
     }
 
-    protected getDOMWindows() { return [this.loginWnd, this.replayWnd, this.replayLogoWnd, this.loginServerWnd, this.lobbyWnd, this.pawnCreateWnd, this.loadingWnd, this.npcHtmlViewer, this.tutorialViewerWnd, this.tutorialBtn, this.npcItemHtmlViewer, this.communityWnd, this.helpWnd, this.inventoryWnd, this.tradeWnd, this.shopWnd, this.manorShopWnd, this.recipeBookWnd, this.recipeManufactureWnd, this.recipeTreeWnd, this.recipeShopWnd, this.recipeBuyListWnd, this.recipeBuyManufactureWnd, this.hennaListWnd, this.hennaInfoWnd, this.ssqMainBoard, this.itemEnchantWnd, this.refineryWnd, this.unrefineryWnd, this.matchWnd, this.partyRoomMakingWnd, this.partyRoomWnd, this.heroTowerWnd, this.fishViewportWnd, this.commandInfoWnd, this.trainWnd, this.gmSkillWnd, this.gmInventoryWnd, this.gmStoreWnd, this.gmQuestWnd, this.gmDetailWnd, this.gmClanWnd, this.gmWnd, this.olympiadControlWnd, this.broadcastObserverWnd, this.broadcastGMWnd, this.observerWnd, this.previewShopWnd, this.storeWnd, this.deliverWnd, this.privateShopWnd, this.privateBuyWnd, this.vipShopWnd, this.selectDeliverWnd, this.menuWnd, this.mainWnd, this.mapWnd, this.townMapWnd, this.macroWnd, this.pluginsWnd, this.systemMenuWnd, this.optionWnd, this.zoneTitleWnd, this.screenMessageWnd, this.recordMark, this.messageWnd, this.warningDialogBox, this.godDialogBox, this.lobbyDialogBox, this.dialogBox, this.yesNoDialogBox, this.playerStatusWnd, this.petStatusWnd, this.partyWnd, this.calcWnd, this.questListInfoWnd, this.siegeInfoWnd, this.manorInfoWnd, this.manorSeedSettingWnd, this.manorCropSettingWnd, this.manorCropSellWnd, this.manorCropSellWnd.changeWnd, this.xmasSealWnd, this.summonedStatusWnd, this.abnormalStatusWnd, this.targetStatusWnd, this.restartMenuWnd, this.shortCutWnd, this.chatWnd, this.messengerWnd, this.chatFilterWnd, this.petitionBeginWnd, this.petitionWnd, this.petitionFeedBackWnd, this.gmPetitionWnd, this.gmSnoopManager, ...this.gmSnoopWnds, ...this.olympiadPlayerWnds, ...this.olympiadAbnormalWnds, this.olympiadTargetWnd]; }
+    protected getDOMWindows() { return [this.loginWnd, this.replayWnd, this.replayLogoWnd, this.loginServerWnd, this.lobbyWnd, this.pawnCreateWnd, this.loadingWnd, this.npcHtmlViewer, this.tutorialViewerWnd, this.tutorialBtn, this.npcItemHtmlViewer, this.communityWnd, this.helpWnd, this.inventoryWnd, this.tradeWnd, this.shopWnd, this.manorShopWnd, this.recipeBookWnd, this.recipeManufactureWnd, this.recipeTreeWnd, this.recipeShopWnd, this.recipeBuyListWnd, this.recipeBuyManufactureWnd, this.hennaListWnd, this.hennaInfoWnd, this.ssqMainBoard, this.itemEnchantWnd, this.refineryWnd, this.unrefineryWnd, this.matchWnd, this.partyRoomMakingWnd, this.partyRoomWnd, this.heroTowerWnd, this.fishViewportWnd, this.commandInfoWnd, this.trainWnd, this.gmSkillWnd, this.gmInventoryWnd, this.gmStoreWnd, this.gmQuestWnd, this.gmDetailWnd, this.gmClanWnd, this.gmWnd, this.olympiadControlWnd, this.broadcastObserverWnd, this.broadcastGMWnd, this.observerWnd, this.previewShopWnd, this.storeWnd, this.deliverWnd, this.privateShopWnd, this.privateBuyWnd, this.vipShopWnd, this.selectDeliverWnd, this.menuWnd, this.mainWnd, this.mapWnd, this.atlasWnd, this.townMapWnd, this.macroWnd, this.pluginsWnd, this.systemMenuWnd, this.optionWnd, this.zoneTitleWnd, this.screenMessageWnd, this.recordMark, this.messageWnd, this.warningDialogBox, this.godDialogBox, this.lobbyDialogBox, this.dialogBox, this.yesNoDialogBox, this.playerStatusWnd, this.petStatusWnd, this.partyWnd, this.calcWnd, this.questListInfoWnd, this.siegeInfoWnd, this.manorInfoWnd, this.manorSeedSettingWnd, this.manorCropSettingWnd, this.manorCropSellWnd, this.manorCropSellWnd.changeWnd, this.xmasSealWnd, this.summonedStatusWnd, this.abnormalStatusWnd, this.targetStatusWnd, this.restartMenuWnd, this.shortCutWnd, ...this.extraShortCutWnds, this.chatWnd, this.messengerWnd, this.chatFilterWnd, this.petitionBeginWnd, this.petitionWnd, this.petitionFeedBackWnd, this.gmPetitionWnd, this.gmSnoopManager, ...this.gmSnoopWnds, ...this.olympiadPlayerWnds, ...this.olympiadAbnormalWnds, this.olympiadTargetWnd]; }
 
-    protected getSavedWindows(): [string, HTMLElement][] { return [["DebugStatsWnd", this.manNetwork.getParent().getComponent("ui").getStatsWindow()], ["InventoryWnd", this.inventoryWnd.element], ["MainWnd", this.mainWnd.element], ["MenuWnd", this.menuWnd.element], ["SystemMenuWnd", this.systemMenuWnd.element], ["OptionWnd", this.optionWnd.element], ["MapWnd", this.mapWnd.element], ["TownMapWnd", this.townMapWnd.element], ["MacroWnd", this.macroWnd.element], ["CommunityWnd", this.communityWnd.element], ["PetWnd", this.petWnd.element], ["SummonedWnd", this.summonedWnd.element], ["PledgePowerWnd", this.pledgePowerWnd.element], ["NPCHtmlViewer", this.npcHtmlViewer.element], ["NPCItemHtmlViewer", this.npcItemHtmlViewer.element], ["HelpHtmlViewer", this.helpWnd.element], ["TradeWnd", this.tradeWnd.element], ["ShopWnd", this.shopWnd.element], ["PreviewShopWnd", this.previewShopWnd.element], ["ManorShopWnd", this.manorShopWnd.element], ["StoreWnd", this.storeWnd.element], ["DeliverWnd", this.deliverWnd.element], ["SelectDeliverWnd", this.selectDeliverWnd.element], ["PrivateShopWnd", this.privateShopWnd.element], ["PrivateBuyWnd", this.privateBuyWnd.element], ["VIPShopWnd", this.vipShopWnd.element], ["RecipeBookWnd", this.recipeBookWnd.element], ["RecipeManufactureWnd", this.recipeManufactureWnd.element], ["RecipeBuyManufactureWnd", this.recipeBuyManufactureWnd.element], ["RecipeTreeWnd", this.recipeTreeWnd.element], ["RecipeShopWnd", this.recipeShopWnd.element], ["RecipeBuyListWnd", this.recipeBuyListWnd.element], ["HennaListWnd", this.hennaListWnd.element], ["HennaInfoWnd", this.hennaInfoWnd.element], ["SSQMainBoard", this.ssqMainBoard.element], ["ItemEnchantWnd", this.itemEnchantWnd.element], ["RefineryWnd", this.refineryWnd.element], ["UnrefineryWnd", this.unrefineryWnd.element], ["MatchWnd", this.matchWnd.element], ["PartyRoomWnd", this.partyRoomWnd.element], ["HeroTowerWnd", this.heroTowerWnd.element], ["TrainWnd", this.trainWnd.element], ["FishViewportWnd", this.fishViewportWnd.element], ["CommandInfoWnd", this.commandInfoWnd.element], ["OlympiadControlWnd", this.olympiadControlWnd.element], ["GMWnd", this.gmWnd.element], ["GMMagicSkillWnd", this.gmSkillWnd.element], ["GMInventoryWnd", this.gmInventoryWnd.element], ["GMStoreWnd", this.gmStoreWnd.element], ["GMQuestWnd", this.gmQuestWnd.element], ["GMDetailStatusWnd", this.gmDetailWnd.element], ["GMClanWnd", this.gmClanWnd.element], ["PlayerStatusWnd", this.playerStatusWnd.element], ["PetStatusWnd", this.petStatusWnd.element], ["PartyWnd", this.partyWnd.element], ["CalcWnd", this.calcWnd.element], ["QuestListInfoWnd", this.questListInfoWnd.element], ["SiegeInfoMainWnd", this.siegeInfoWnd.element], ["ManorInfoWnd", this.manorInfoWnd.element], ["ManorSeedInfoSettingWnd", this.manorSeedSettingWnd.element], ["ManorCropInfoSettingWnd", this.manorCropSettingWnd.element], ["ManorCropSellWnd", this.manorCropSellWnd.element], ["ManorCropSellChangeWnd", this.manorCropSellWnd.changeWnd.element], ["XMasSealWnd", this.xmasSealWnd.element], ["SummonedStatusWnd", this.summonedStatusWnd.element], ["AbnormalStatusWnd", this.abnormalStatusWnd.element], ["TargetStatusWnd", this.targetStatusWnd.element], ["ShortCutWnd", this.shortCutWnd.element], ["ChatWnd", this.chatWnd.element], ["OlympiadPlayerWnd1", this.olympiadPlayerWnds[0].element], ["OlympiadPlayerWnd2", this.olympiadPlayerWnds[1].element], ["OlympiadAbnormalWnd1", this.olympiadAbnormalWnds[0].element], ["OlympiadAbnormalWnd2", this.olympiadAbnormalWnds[1].element], ["OlympiadTargetWnd", this.olympiadTargetWnd.element]]; }
+    protected getSavedWindows(): [string, HTMLElement][] { return [["DebugStatsWnd", this.manNetwork.getParent().getComponent("ui").getStatsWindow()], ["InventoryWnd", this.inventoryWnd.element], ["MainWnd", this.mainWnd.element], ["MenuWnd", this.menuWnd.element], ["SystemMenuWnd", this.systemMenuWnd.element], ["OptionWnd", this.optionWnd.element], ["MapWnd", this.mapWnd.element], ["TownMapWnd", this.townMapWnd.element], ["MacroWnd", this.macroWnd.element], ["CommunityWnd", this.communityWnd.element], ["PetWnd", this.petWnd.element], ["SummonedWnd", this.summonedWnd.element], ["PledgePowerWnd", this.pledgePowerWnd.element], ["NPCHtmlViewer", this.npcHtmlViewer.element], ["NPCItemHtmlViewer", this.npcItemHtmlViewer.element], ["HelpHtmlViewer", this.helpWnd.element], ["TradeWnd", this.tradeWnd.element], ["ShopWnd", this.shopWnd.element], ["PreviewShopWnd", this.previewShopWnd.element], ["ManorShopWnd", this.manorShopWnd.element], ["StoreWnd", this.storeWnd.element], ["DeliverWnd", this.deliverWnd.element], ["SelectDeliverWnd", this.selectDeliverWnd.element], ["PrivateShopWnd", this.privateShopWnd.element], ["PrivateBuyWnd", this.privateBuyWnd.element], ["VIPShopWnd", this.vipShopWnd.element], ["RecipeBookWnd", this.recipeBookWnd.element], ["RecipeManufactureWnd", this.recipeManufactureWnd.element], ["RecipeBuyManufactureWnd", this.recipeBuyManufactureWnd.element], ["RecipeTreeWnd", this.recipeTreeWnd.element], ["RecipeShopWnd", this.recipeShopWnd.element], ["RecipeBuyListWnd", this.recipeBuyListWnd.element], ["HennaListWnd", this.hennaListWnd.element], ["HennaInfoWnd", this.hennaInfoWnd.element], ["SSQMainBoard", this.ssqMainBoard.element], ["ItemEnchantWnd", this.itemEnchantWnd.element], ["RefineryWnd", this.refineryWnd.element], ["UnrefineryWnd", this.unrefineryWnd.element], ["MatchWnd", this.matchWnd.element], ["PartyRoomWnd", this.partyRoomWnd.element], ["HeroTowerWnd", this.heroTowerWnd.element], ["TrainWnd", this.trainWnd.element], ["FishViewportWnd", this.fishViewportWnd.element], ["CommandInfoWnd", this.commandInfoWnd.element], ["OlympiadControlWnd", this.olympiadControlWnd.element], ["GMWnd", this.gmWnd.element], ["GMMagicSkillWnd", this.gmSkillWnd.element], ["GMInventoryWnd", this.gmInventoryWnd.element], ["GMStoreWnd", this.gmStoreWnd.element], ["GMQuestWnd", this.gmQuestWnd.element], ["GMDetailStatusWnd", this.gmDetailWnd.element], ["GMClanWnd", this.gmClanWnd.element], ["PlayerStatusWnd", this.playerStatusWnd.element], ["PetStatusWnd", this.petStatusWnd.element], ["PartyWnd", this.partyWnd.element], ["CalcWnd", this.calcWnd.element], ["QuestListInfoWnd", this.questListInfoWnd.element], ["SiegeInfoMainWnd", this.siegeInfoWnd.element], ["ManorInfoWnd", this.manorInfoWnd.element], ["ManorSeedInfoSettingWnd", this.manorSeedSettingWnd.element], ["ManorCropInfoSettingWnd", this.manorCropSettingWnd.element], ["ManorCropSellWnd", this.manorCropSellWnd.element], ["ManorCropSellChangeWnd", this.manorCropSellWnd.changeWnd.element], ["XMasSealWnd", this.xmasSealWnd.element], ["SummonedStatusWnd", this.summonedStatusWnd.element], ["AbnormalStatusWnd", this.abnormalStatusWnd.element], ["TargetStatusWnd", this.targetStatusWnd.element], ["ShortCutWnd", this.shortCutWnd.element], ...this.extraShortCutWnds.map((wnd, i): [string, HTMLElement] => [`ShortCutWnd${i + 2}`, wnd.element]), ["AtlasWnd", this.atlasWnd.element], ["ChatWnd", this.chatWnd.element], ["OlympiadPlayerWnd1", this.olympiadPlayerWnds[0].element], ["OlympiadPlayerWnd2", this.olympiadPlayerWnds[1].element], ["OlympiadAbnormalWnd1", this.olympiadAbnormalWnds[0].element], ["OlympiadAbnormalWnd2", this.olympiadAbnormalWnds[1].element], ["OlympiadTargetWnd", this.olympiadTargetWnd.element]]; }
 
     protected placeScreens(isReset: boolean = false) {
         if (!this.loginWnd) return;
@@ -1581,6 +1641,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         const width = this.nwindow.canvas.width, height = this.nwindow.canvas.height;
 
         for (const wnd of this.getDOMWindows()) wnd.placeOnScreen(width, height);
+        if (!this.isTouch) this.clearShortCutBars();
         for (const [name, element] of this.getSavedWindows()) this.layer.restoreWindow(element, name);
         this.inventoryWnd.placeFoldedOnScreen?.(isReset);
         this.manRender.radar.uiScale = this.nwindow.canvas.cssScale;
@@ -2102,7 +2163,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.menuWnd.setVisible(!isReplay);
         this.playerStatusWnd.setVisible(!isReplay);
         this.abnormalStatusWnd.setVisible(true);
-        this.shortCutWnd.setVisible(!isReplay);
+        this.showShortCutBars(!isReplay);
         this.chatWnd.setVisible(true);
         if (isReplay) this.targetStatusWnd.setVisible(false);
     }
@@ -2155,7 +2216,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.macroWnd.setInfoVisible(false);
         this.macroWnd.setEditorVisible(false);
         this.helpWnd.setVisible(false);
-        this.shortCutWnd.setVisible(true);
+        this.showShortCutBars(true);
         this.chatWnd.setVisible(true);
         this.inventoryWnd.setVisible(false);
         this.targetStatusWnd.setVisible(false);
@@ -2568,6 +2629,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.menuWnd.setVisible(false);
         this.mainWnd.setVisible(false);
         this.mapWnd.setVisible(false);
+        this.atlasWnd.setVisible(false);
         this.townMapWnd.setVisible(false);
         this.systemMenuWnd.setVisible(false);
         this.optionWnd.setVisible(false);
@@ -2586,7 +2648,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.manorSeedSettingWnd.changeWnd.setVisible(false);
         this.manorCropSettingWnd.changeWnd.setVisible(false);
         this.xmasSealWnd.setVisible(false);
-        this.shortCutWnd.setVisible(false);
+        for (const wnd of this.getShortCutWnds()) wnd.setVisible(false);
         this.chatWnd.setVisible(false);
         this.chatWnd.setPledgeChat(0, 0);
         this.chatWnd.resetRecipients();
@@ -2602,7 +2664,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     public setAbnormalStatus(effects: GamePackets.AbnormalStatus_T[]) {
         const active = new Set(effects.filter(effect => this.strings.skillInfos[`${effect.id}:${effect.level}`]?.isToggle).map(effect => `${effect.id}:${effect.level}`));
 
-        this.shortCutWnd.setActiveSkills(active);
+        for (const wnd of this.getShortCutWnds()) wnd.setActiveSkills(active);
         this.skillWnd.setActiveSkills(active);
         this.abnormalStatusWnd.setEffects(effects.slice(0, 31));
     }
@@ -2627,11 +2689,12 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             const wasFinishing = coolTime.isFinishing;
 
             coolTime.update(now);
-            if (coolTime.isFinishing && !wasFinishing && coolTime.texture && this.shortCutWnd.hasCoolTime(key)) void this.manNetwork.getParent().getComponent("audio").playInterfaceSound("ItemSound.cooltime_end"); // NCShortCutWnd::OnPaint, NWindow RVA 0x106d2d.
+            if (coolTime.isFinishing && !wasFinishing && coolTime.texture && this.getShortCutWnds().some(wnd => wnd.hasCoolTime(key))) void this.manNetwork.getParent().getComponent("audio").playInterfaceSound("ItemSound.cooltime_end"); // NCShortCutWnd::OnPaint, NWindow RVA 0x106d2d.
             if (!coolTime.texture) this.skillCoolTimes.delete(key);
         }
         if (this.skillWnd) this.skillWnd.renderCoolTimes();
-        if (this.shortCutWnd) this.shortCutWnd.renderCoolTimes();
+        if (this.shortCutWnd) for (const wnd of this.getShortCutWnds()) wnd.renderCoolTimes();
+        this.atlasWnd?.render();
 
         if (this.mapWnd && this.mapWnd.isVisible()) {
             const position = this.manRender.player.position;
@@ -3753,8 +3816,8 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         } else this.chatWnd.addSystemMessage(text, color, group);
     }
 
-    public clearShortCuts() { this.shortCutWnd.clearSlots(); }
-    public removeShortCut(slot: number) { this.shortCutWnd.setSlot(Math.trunc(slot / GamePackets.SHORTCUT_SLOTS_PER_PAGE), slot % GamePackets.SHORTCUT_SLOTS_PER_PAGE, null); }
+    public clearShortCuts() { for (const wnd of this.getShortCutWnds()) wnd.clearSlots(); }
+    public removeShortCut(slot: number) { for (const wnd of this.getShortCutWnds()) wnd.setSlot(Math.trunc(slot / GamePackets.SHORTCUT_SLOTS_PER_PAGE), slot % GamePackets.SHORTCUT_SLOTS_PER_PAGE, null); }
 
     public setShortCut(shortcut: GamePackets.ShortCut_T, item: GamePackets.InventoryItem_T = null, isAutoSoulShot = false, macro: GamePackets.Macro_T = null) {
         const strings = this.strings;
@@ -3788,7 +3851,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             default: break;
         }
 
-        this.shortCutWnd.setSlot(Math.trunc(shortcut.slot / GamePackets.SHORTCUT_SLOTS_PER_PAGE), shortcut.slot % GamePackets.SHORTCUT_SLOTS_PER_PAGE, entry && entry.icon ? entry : null);
+        for (const wnd of this.getShortCutWnds()) wnd.setSlot(Math.trunc(shortcut.slot / GamePackets.SHORTCUT_SLOTS_PER_PAGE), shortcut.slot % GamePackets.SHORTCUT_SLOTS_PER_PAGE, entry && entry.icon ? entry : null);
     }
 
     public showDeath(options: boolean[]) {

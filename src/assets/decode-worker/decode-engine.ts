@@ -4,6 +4,7 @@ import { refreshSoundBlobUris } from "../sound-uris";
 import { DDSConstants } from "../unreal/dds/dds-constants";
 import type { APackage, UClass } from "@l2js/core";
 import AssetLoader from "../asset-loader";
+import { getEnchantTier } from "../../game/enchant-tiers";
 import UConfigEnv from "@l2js/engine/conf-files/un-conf-env";
 import { ETextureFormat } from "@l2js/engine/un-tex-format";
 import UDataFile from "@l2js/engine/datafile/un-datafile";
@@ -3731,7 +3732,7 @@ export class DecodeEngine {
             if (!skin) throw new Error(`EnchantEffect has no ${isHero ? "HeroWeaponTex" : "CubeTexName"}.`);
 
             await this.pullScriptAssets(library, builder, null, { Mesh: mesh, Skins: [skin] });
-            item.enchantMesh = { mesh, skin, scale: weapon.enchantedMeshScale[index], offset: weapon.enchantedMeshOffset[index], colors: isHero ? null : [1, 2].map(n => ["r", "g", "b"].map(c => Number(values[`${c}${n}`] ?? 100) / 255)) };
+            item.enchantMesh = { mesh, skin, scale: weapon.enchantedMeshScale[index], offset: weapon.enchantedMeshOffset[index], colors: isHero ? null : getEnchantTier(level)?.glow.map(color => color.map(value => value / 255)) ?? [1, 2].map(n => ["r", "g", "b"].map(c => Number(values[`${c}${n}`] ?? 100) / 255)) };
         }
 
         if (effectShow >= 0 && (isHero || level >= effectShow) && effect && effect.toLowerCase() !== "none") {

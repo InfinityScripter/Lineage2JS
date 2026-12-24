@@ -1,6 +1,7 @@
 import { SHORTCUT_SLOTS_PER_PAGE, SHORTCUT_PAGE_COUNT } from "../network/game-packets";
 import NCFrameCtrl from "./nc-frame-ctrl";
 import NCTooltip, { type TooltipInfo_T } from "./nc-tooltip";
+import { DigitFont_T } from "./nwindow-canvas";
 import type NCCoolTimeIcon from "./nc-cool-time-icon";
 import type NDomLayer from "./ndom";
 import type { NDomButton_T } from "./ndom";
@@ -24,7 +25,7 @@ const TEX_SMALLBAR_H1 = "L2UI_CH3.FrameCtrl.smallbar_h1";
 const TEX_SMALLBAR_H2 = "L2UI_CH3.FrameCtrl.smallbar_h2";
 const TEX_SMALLBAR_H3 = "L2UI_CH3.FrameCtrl.smallbar_h3";
 const TEX_FKEYS = Array.from({ length: SHORTCUT_SLOTS_PER_PAGE }, (_, i) => `L2UI_CH3.ShortcutWnd.shortcut_f${String(i + 1).padStart(2, "0")}`);
-const WINDOW_NAME = "ShortCutWnd";
+const BAR_KEYS = "1234567890-=";
 
 const ICON_SIZE = 32;
 
@@ -33,6 +34,7 @@ const SLOT_OFFSETS = [33, 70, 107, 144, 186, 223, 260, 297, 339, 376, 413, 450];
 const RECT_NEXT = [[31, 13, 14, 14], [13, 1, 14, 14]]; // [x, y, w, h] vertical / horizontal: 0x10109377, 0x1010942d, 0x101094e3; relayout 0x10105b4c, 0x10105b28, 0x10105b6e.
 const RECT_PREV = [[1, 13, 14, 14], [13, 31, 14, 14]];
 const RECT_ROTATE = [[16, 489, 15, 15], [489, 16, 15, 15]];
+const RECT_BARS = [[1, 490], [490, 1]]; // our own button next to the rotate one
 const RECT_GRIP = [[0, 0, 46, 12], [0, 0, 12, 46]];
 
 const TOUCH_SIZE = 190;
@@ -51,7 +53,7 @@ export type ShortcutEntry_T = { icon: string, label: string, tooltip: string | T
 
 export type ShortcutTouch_T = { scale: number, insetX: number, insetY: number, isMirrored: boolean };
 
-type ShortcutSlot_T = { touch: HTMLDivElement, icon: HTMLDivElement, outline: HTMLDivElement, outlineDown: HTMLDivElement, toggle: HTMLDivElement, acronym: HTMLDivElement, coolTime: HTMLDivElement, fkey: HTMLDivElement, coolTexture: string, coolColor: number };
+type ShortcutSlot_T = { touch: HTMLDivElement, icon: HTMLDivElement, outline: HTMLDivElement, outlineDown: HTMLDivElement, toggle: HTMLDivElement, acronym: HTMLDivElement, coolTime: HTMLDivElement, fkey: HTMLDivElement, digits: HTMLDivElement, seconds: number, coolTexture: string, coolColor: number };
 
 export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos(W - 46, H/2 - 252, 46, 504); paint 0x10106860.
     public static getTextures(): string[] {
@@ -76,7 +78,9 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
     protected activeSkills = new Set<string>();
     protected hoveredTooltip: HTMLDivElement = null;
     protected isHorizontal = false;
-    protected page = 0;
+    protected page: number;
+    protected readonly name: string;
+    protected readonly barsButton: NDomButton_T = null;
     protected hoveredSlot = -1;
     protected hoveredInfo: ShortcutEntry_T["tooltip"] = null;
     protected pressedSlot = -1;
@@ -93,8 +97,11 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
     public onDrag: (entry: ShortcutEntry_T) => void = null;
     public onDragMove: (x: number, y: number) => void = null;
     public onAutoSoulShot: (page: number, slot: number) => void = null;
+    public onToggleBars: () => void = null;
 
-    public constructor(protected readonly layer: NDomLayer, protected readonly coolTimes: Map<number, NCCoolTimeIcon>) {
+    public constructor(protected readonly layer: NDomLayer, protected readonly coolTimes: Map<number, NCCoolTimeIcon>, protected readonly bar = 0) { // Bar 0 is the original one, the others are our additions to its left.
+        this.page = bar;
+        this.name = bar ? `ShortCutWnd${bar + 1}` : "ShortCutWnd";
         this.element = layer.createWindow(0, 0, 46, 504);
         this.element.hidden = true;
         this.element.classList.add("ndom-opaque");
@@ -122,13 +129,14 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
             const acronym = layer.createWindow(0, 0, 0, 0, this.element);
             const coolTime = layer.tile(this.element, 0, 0, ICON_SIZE, ICON_SIZE, 0, 0, ICON_SIZE, ICON_SIZE, TEX_OUTLINE);
 
-            this.arrSlots.push({ touch, icon, outline, outlineDown, toggle, acronym, coolTime, fkey: layer.tile(this.element, 0, 0, 16, 16, 0, 0, 16, 16, TEX_FKEYS[i]), coolTexture: null, coolColor: NWindowStyle.NO_TINT });
+            this.arrSlots.push({ touch, icon, outline, outlineDown, toggle, acronym, coolTime, fkey: bar ? layer.text(this.element, `${bar === 2 ? "A" : ""}${BAR_KEYS[i]}`, TEXT_COLOR, undefined, 0, 0) : layer.tile(this.element, 0, 0, 16, 16, 0, 0, 16, 16, TEX_FKEYS[i]), digits: layer.digits(this.element, "", NWindowStyle.COOLDOWN_DIGIT_COLOR, DigitFont_T.LARGE, 0, 0), seconds: 0, coolTexture: null, coolColor: NWindowStyle.NO_TINT });
         }
 
         this.grip = NCFrameCtrl.createGrip(layer, this.element, 0, 0, 46, 12);
         this.nextButton = layer.button(this.element, 0, 0, 14, 14, TEX_NEXT, `${TEX_NEXT}_down`, null, null, () => this.nextPage());
         this.prevButton = layer.button(this.element, 0, 0, 14, 14, TEX_PREV, `${TEX_PREV}_down`, null, null, () => this.prevPage());
         this.rotateButton = layer.button(this.element, 0, 0, 15, 15, TEX_ROTATE, `${TEX_ROTATE}_down`, null, null, () => this.rotate());
+        if (!bar) this.barsButton = layer.button(this.element, 0, 0, 14, 14, TEX_PREV, `${TEX_PREV}_down`, null, null, () => this.onToggleBars?.());
         this.layoutChildren();
         this.element.addEventListener("mousedown", event => this.onMouseDown(event));
         this.element.addEventListener("mousemove", event => { if (!this.isPressed) this.setHoveredSlot(this.getSlotAtClient(event.clientX, event.clientY)); });
@@ -159,13 +167,20 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
     }
 
     public onKeyDown(event: KeyboardEvent) {
-        const match = /^F(\d+)$/.exec(event.key);
+        const slot = this.getKeySlot(event);
 
-        if (!match || Number(match[1]) > SHORTCUT_SLOTS_PER_PAGE) return;
+        if (slot < 0) return;
 
         event.preventDefault();
 
-        if (this.onUse) this.onUse(this.page, Number(match[1]) - 1, event.ctrlKey, event.shiftKey);
+        if (this.onUse) this.onUse(this.page, slot, event.ctrlKey, event.shiftKey);
+    }
+
+    protected getKeySlot(event: KeyboardEvent) { // F1-F12, 1-= and Alt+1-= for the three bars
+        if (!this.bar) return Array.from(BAR_KEYS, (_, i) => `F${i + 1}`).indexOf(event.key);
+        if (event.altKey !== (this.bar === 2) || event.ctrlKey || event.metaKey) return -1;
+
+        return [...Array.from("1234567890", key => `Digit${key}`), "Minus", "Equal"].indexOf(event.code);
     }
 
     public isVisible() { return !this.element.hidden; }
@@ -188,14 +203,16 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
         }
 
         const owner = this.layer.getManager().getWindowOwner();
-        const saved = owner === null ? null : localStorage.getItem(`wnd:${owner}:${WINDOW_NAME}:horizontal`);
+        const saved = owner === null ? null : localStorage.getItem(`wnd:${owner}:${this.name}:horizontal`);
         const horizontal = saved === null ? false : JSON.parse(saved);
+        const page = this.bar && owner !== null ? Number(localStorage.getItem(`wnd:${owner}:${this.name}:page`) ?? this.bar) : this.page;
 
         if (typeof horizontal !== "boolean") throw new Error(`Invalid shortcut orientation.`);
         if (horizontal !== this.isHorizontal) this.rotate(false);
+        if (page !== this.page) this.setPage(page);
         if (this.isHorizontal) return;
 
-        this.layer.place(this.element, Math.trunc(screenWidth - 46), Math.trunc(screenHeight * 0.5 - 252));
+        this.layer.place(this.element, Math.trunc(screenWidth - 46 * (this.bar + 1)), Math.trunc(screenHeight * 0.5 - 252));
     }
 
     public getPage() { return this.page; }
@@ -233,12 +250,18 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
     }
 
     protected nextPage() { // 0x10108c30 / 0x10108ca0 wrap between the first and last page.
-        this.page = this.page < SHORTCUT_PAGE_COUNT - 1 ? this.page + 1 : 0;
-        this.update();
+        this.setPage(this.page < SHORTCUT_PAGE_COUNT - 1 ? this.page + 1 : 0);
     }
 
     protected prevPage() {
-        this.page = this.page > 0 ? this.page - 1 : SHORTCUT_PAGE_COUNT - 1;
+        this.setPage(this.page > 0 ? this.page - 1 : SHORTCUT_PAGE_COUNT - 1);
+    }
+
+    protected setPage(page: number) {
+        const owner = this.layer.getManager().getWindowOwner();
+
+        this.page = page;
+        if (this.bar && owner !== null) localStorage.setItem(`wnd:${owner}:${this.name}:page`, String(page));
         this.update();
     }
 
@@ -253,7 +276,7 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
         const owner = this.layer.getManager().getWindowOwner();
 
         if (save && owner !== null) {
-            localStorage.setItem(`wnd:${owner}:${WINDOW_NAME}:horizontal`, JSON.stringify(this.isHorizontal));
+            localStorage.setItem(`wnd:${owner}:${this.name}:horizontal`, JSON.stringify(this.isHorizontal));
             this.layer.saveWindowPosition(this.element);
         }
     }
@@ -261,7 +284,7 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
     protected layoutChildren() {
         const layout = this.isHorizontal ? 1 : 0, layer = this.layer;
 
-        for (const child of [this.grip, this.nextButton, this.prevButton, this.rotateButton, this.back, ...this.arrBars]) child.hidden = !!this.touch;
+        for (const child of [this.grip, this.nextButton, this.prevButton, this.rotateButton, this.barsButton, this.back, ...this.arrBars]) if (child) child.hidden = !!this.touch;
         for (const area of [this.touchPage, ...this.arrSlots.map(slot => slot.touch)]) area.hidden = !this.touch;
         if (this.touch) {
             layer.place(this.touchPage, ...TOUCH_PAGE as [number, number, number, number]);
@@ -274,6 +297,7 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
         layer.place(this.nextButton, RECT_NEXT[layout][0], RECT_NEXT[layout][1]);
         layer.place(this.prevButton, RECT_PREV[layout][0], RECT_PREV[layout][1]);
         layer.place(this.rotateButton, RECT_ROTATE[layout][0], RECT_ROTATE[layout][1]);
+        if (this.barsButton) layer.place(this.barsButton, ...RECT_BARS[layout] as [number, number]);
 
         for (const [button, texture] of [[this.nextButton, this.isHorizontal ? TEX_NEXTV : TEX_NEXT], [this.prevButton, this.isHorizontal ? TEX_PREVV : TEX_PREV]] as [NDomButton_T, string][]) // The vertical bar shows the left/right arrows (L2.4_20 capture); the "v" up/down pair belongs to the horizontal bar.
             button.setTextures(texture, `${texture}_down`, layer.hasTexture(`${texture}_over`) ? `${texture}_over` : texture);
@@ -328,7 +352,7 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
 
     public getSlotAtClient(clientX: number, clientY: number) { return this.getSlotAt(...this.getLocal(clientX, clientY)); }
 
-    protected isOwnTarget(target: Element) { return !!target && this.element.contains(target) && ![this.grip, this.nextButton, this.prevButton, this.rotateButton].some(child => child.contains(target)); }
+    protected isOwnTarget(target: Element) { return !!target && this.element.contains(target) && ![this.grip, this.nextButton, this.prevButton, this.rotateButton, this.barsButton].some(child => child?.contains(target)); }
 
     protected onMouseDown(event: MouseEvent) {
         if (!this.isOwnTarget(event.target as Element)) return;
@@ -430,6 +454,7 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
             const slot = this.arrSlots[i], entry = this.entries[this.page * SHORTCUT_SLOTS_PER_PAGE + i];
             const coolTime = entry && this.coolTimes.get(entry.skillId), texture = coolTime && coolTime.texture && this.layer.hasTexture(coolTime.texture) ? coolTime.texture : null, color = coolTime ? coolTime.color : NWindowStyle.NO_TINT;
 
+            this.renderSeconds(slot, i, texture ? coolTime.seconds : 0);
             if (texture === slot.coolTexture && color === slot.coolColor) continue;
 
             slot.coolTexture = texture;
@@ -437,6 +462,17 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
             slot.coolTime.hidden = !texture;
             if (texture) this.placeSlotTile(slot.coolTime, i, 0, 0, ICON_SIZE, texture, color);
         }
+    }
+
+    protected renderSeconds(slot: ShortcutSlot_T, index: number, seconds: number) {
+        if (seconds === slot.seconds) return;
+
+        const text = seconds < 100 ? String(seconds) : `${Math.min(99, Math.floor(seconds / 60))}M`, isLong = seconds >= 100, width = text.length * (isLong ? 8 : 11), [x, y] = this.getSlotOrigin(index);
+
+        slot.seconds = seconds;
+        slot.digits.hidden = !seconds;
+        this.layer.renderDigits(slot.digits, text, NWindowStyle.COOLDOWN_DIGIT_COLOR, isLong ? DigitFont_T.NORMAL : DigitFont_T.LARGE);
+        this.layer.place(slot.digits, x + Math.trunc((ICON_SIZE - width) / 2), y + (isLong ? 12 : 9));
     }
 
     protected update() {
@@ -461,8 +497,10 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
             slot.acronym.replaceChildren();
             slot.coolTexture = null;
             slot.coolColor = NWindowStyle.NO_TINT;
-            slot.coolTime.hidden = true;
-            this.placeSlotTile(slot.fkey, i, this.touch ? 8 : -3, this.touch ? 8 : -1, 16, TEX_FKEYS[i]);
+            slot.coolTime.hidden = slot.digits.hidden = true;
+            slot.seconds = 0;
+            if (this.bar) layer.place(slot.fkey, this.getSlotOrigin(i)[0] + 1, this.getSlotOrigin(i)[1] - 1);
+            else this.placeSlotTile(slot.fkey, i, this.touch ? 8 : -3, this.touch ? 8 : -1, 16, TEX_FKEYS[i]);
 
             if (!entry) continue;
 

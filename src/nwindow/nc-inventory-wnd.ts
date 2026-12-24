@@ -1,3 +1,4 @@
+import { createEnchantLabel, getEnchantColor } from "./enchant-label";
 import getCrystalGradeSymbol from "./item-symbol";
 import NDomLayer, { NDOM_SCROLL_TEXTURES, type NDomButton_T, type NDomScrollPane_T } from "./ndom";
 import { DigitFont_T, FontType_T } from "./nwindow-canvas";
@@ -692,6 +693,7 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
         else {
             this.frames.set(item.objectId, [this.layer.tile(button, 0, 0, 34, 34, 0, 0, 34, 34, TEX_OUTLINE_DOWN), this.layer.tile(button, 0, 0, 35, 35, 0, 0, 35, 35, TEX_OUTLINE)]);
             this.paintFrame(item.objectId, this.selection.get(parent) === item.objectId);
+            if (item.itemClass < ItemType2_T.TYPE2_MONEY) createEnchantLabel(this.layer, button, item.enchant);
         }
 
         const choose = () => {
@@ -946,7 +948,7 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
     public getItemTitle(item: InventoryEntry_T, context = ItemTooltipContext_T.None, isDetailed = false): [string, number][] { // 0x100301f0 / 0x1002f750 first line.
         const runs: [string, number][] = [];
 
-        if ((isDetailed || !(context & ItemTooltipContext_T.HideEnchant)) && item.enchant > 0 && item.itemClass < ItemType2_T.TYPE2_MONEY) runs.push([`+${item.enchant} `, NWindowStyle.VALUE_COLOR]);
+        if ((isDetailed || !(context & ItemTooltipContext_T.HideEnchant)) && item.enchant > 0 && item.itemClass < ItemType2_T.TYPE2_MONEY) runs.push([`+${item.enchant} `, getEnchantColor(item.enchant, NWindowStyle.VALUE_COLOR)]);
 
         runs.push([item.augmentationId ? `${this.layer.getManager().strings.refineryName} ${item.name}` : item.name, NWindowStyle.DEFAULT_COLOR]);
 

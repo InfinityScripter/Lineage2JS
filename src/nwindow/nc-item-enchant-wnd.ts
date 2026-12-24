@@ -1,5 +1,7 @@
 import NCFrameCtrl from "./nc-frame-ctrl";
-import NDomLayer, { NDOM_SCROLL_TEXTURES, type NDomScrollPane_T } from "./ndom";
+import NDomLayer, { NDOM_SCROLL_TEXTURES, type NDomButton_T, type NDomScrollPane_T } from "./ndom";
+import { getEnchantChance } from "../game/enchant-tiers";
+import { createEnchantLabel, getEnchantColor } from "./enchant-label";
 import { FontType_T } from "./nwindow-canvas";
 import type { InventoryEntry_T } from "./nc-inventory-wnd";
 import { SKIN_SLOTS } from "./skin-textures";
@@ -12,6 +14,8 @@ const TEX_SELECTED = "L2UI.NWindow.item_click";
 const TEX_BUTTON = SKIN_SLOTS.button;
 const TEX_BUTTON_DOWN = SKIN_SLOTS.buttonDown;
 
+const FULL_ARMOR = 0x8000;
+
 export class NCItemEnchantWnd {
     public static getTextures() { return [TEX_BACK, TEX_OUTLINE, TEX_SELECTED, TEX_BUTTON, TEX_BUTTON_DOWN, ...NCFrameCtrl.getTextures(), ...NDOM_SCROLL_TEXTURES]; }
     public readonly element: HTMLDivElement;
@@ -19,6 +23,8 @@ export class NCItemEnchantWnd {
     public onTooltip: (item: InventoryEntry_T, button: HTMLElement, isDetailed: boolean) => void = null;
     public onHideTooltip: () => void = null;
     protected readonly caption: HTMLDivElement;
+    protected readonly hint: HTMLDivElement;
+    protected readonly okButton: NDomButton_T;
     protected readonly list: NDomScrollPane_T;
     protected readonly frames: HTMLDivElement[] = [];
     protected items: InventoryEntry_T[] = [];
@@ -33,14 +39,14 @@ export class NCItemEnchantWnd {
         layer.tile(this.element, 0, 20, 256, 381, 0, 0, 256, 381, TEX_BACK);
         this.caption = NCFrameCtrl.createDOM(layer, this.element, 256, manager.getSysString(SysString_T.ItemEnchant), false, () => this.setVisible(false));
         this.caption.parentElement.style.overflow = "hidden";
-        layer.text(this.element, manager.getSysString(SysString_T.ChooseEnchantTarget), NWindowStyle.DEFAULT_COLOR, FontType_T.SMALL, 11, 32);
+        this.hint = layer.text(this.element, manager.getSysString(SysString_T.ChooseEnchantTarget), NWindowStyle.DEFAULT_COLOR, FontType_T.SMALL, 11, 32);
         this.list = layer.scrollPane(this.element, 9, 48, 240, 318, 35, false, 9);
         this.list.content.addEventListener("mousedown", event => {
             if (event.button !== 0 || event.target !== this.list.content) return;
 
             this.select(-1);
         });
-        layer.button(this.element, 51, 372, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, manager.getSysString(SysString_T.OK), () => {
+        this.okButton = layer.button(this.element, 51, 372, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, manager.getSysString(SysString_T.OK), () => {
             const item = this.items[this.selected];
             if (item && this.onConfirm) this.onConfirm(item.objectId);
         });
@@ -72,6 +78,8 @@ export class NCItemEnchantWnd {
         await this.layer.loadTextures([...new Set(items.map(item => item.icon))]);
         if (this.items !== items) return;
 
+        this.renderHint(null);
+
         const manager = this.layer.getManager();
         const title = `${manager.strings.itemNames[itemId]}(${manager.getSysString(SysString_T.ItemEnchant)})`;
 
@@ -90,6 +98,7 @@ export class NCItemEnchantWnd {
             this.layer.place(button, index % 6 * 37, Math.trunc(index / 6) * 35, 37, 35);
             this.layer.tile(button, 0, 0, 34, 34, 0, 0, 34, 34, TEX_OUTLINE);
             this.layer.tile(button, 1, 1, 32, 32, 0, 0, 32, 32, item.icon);
+            createEnchantLabel(this.layer, button, item.enchant);
             const frame = this.layer.tile(button, 0, 0, 34, 34, 0, 0, 34, 34, TEX_SELECTED);
 
             frame.hidden = true;
@@ -120,6 +129,15 @@ export class NCItemEnchantWnd {
         if (this.onHideTooltip) this.onHideTooltip();
         const item = this.items[index], button = this.list.content.children[index] as HTMLElement;
         if (item && this.onTooltip) this.onTooltip(item, button, true);
+        this.renderHint(item);
+    }
+
+    protected renderHint(item: InventoryEntry_T) {
+        const chance = item && getEnchantChance(item.enchant, item.bodyPart === FULL_ARMOR);
+
+        this.okButton.setLabel(`${this.layer.getManager().getSysString(SysString_T.OK)}${chance > 0 && chance < 100 ? ` (${chance}%)` : ""}`); // the tooltip may cover the line above
+        this.layer.renderText(this.hint, !item ? this.layer.getManager().getSysString(SysString_T.ChooseEnchantTarget) : chance ? `+${item.enchant} > +${item.enchant + 1}: шанс ${chance}%` : `+${item.enchant}: выше не точится`,
+            getEnchantColor(chance ? item.enchant + 1 : 0));
     }
 }
 

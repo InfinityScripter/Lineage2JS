@@ -8,7 +8,7 @@ import NWindowStyle from "./nwindow-style";
 const timerSecondsPerMillisecond = Math.fround(0.001);
 
 type EffectItem_T = AbnormalStatus_T & { alpha: number, isFading: boolean, tooltipTime: number };
-type EffectSlot_T = { back: HTMLDivElement, icon: HTMLDivElement, debuff: HTMLDivElement, digits: HTMLDivElement, remaining: number };
+type EffectSlot_T = { back: HTMLDivElement, icon: HTMLDivElement, debuff: HTMLDivElement, digits: HTMLDivElement, shown: string };
 
 const TEX_BACK = "L2UI.EtcWndBack.AbnormalBack";
 const TEX_DEBUFF = "L2UI_CH3.PlayerStatusWnd.debuff";
@@ -176,7 +176,7 @@ export class NCAbnormalStatusWnd {
             const icon = layer.tile(this.slots, 0, 0, 24, 24, 0, 0, 32, 32, TEX_BACK);
             const debuff = layer.tile(this.slots, 0, 0, 24, 24, 0, 0, 26, 26, TEX_DEBUFF);
 
-            this.arrSlots.push({ back, icon, debuff, digits: layer.digits(this.slots, "", NWindowStyle.COOLDOWN_DIGIT_COLOR, DigitFont_T.LARGE, 0, 0), remaining: -1 });
+            this.arrSlots.push({ back, icon, debuff, digits: layer.digits(this.slots, "", NWindowStyle.COOLDOWN_DIGIT_COLOR, DigitFont_T.LARGE, 0, 0), shown: "" });
         }
 
         return this.arrSlots[index];
@@ -185,7 +185,7 @@ export class NCAbnormalStatusWnd {
     protected paintSlot(index: number, x: number, y: number, effect: AbnormalStatus_T, alpha: number, isDebuff: boolean, remaining: number) {
         const slot = this.getSlot(index);
         const layer = this.layer;
-        const showDigits = !isDebuff && remaining >= 0 && remaining < 60;
+        const showDigits = !isDebuff && remaining >= 0, isLong = remaining >= 60, shown = isLong ? `${Math.min(99, Math.floor(remaining / 60))}M` : String(remaining); // the original shows the last minute only
         const icon = this.getIcon(effect);
 
         slot.back.hidden = false;
@@ -203,11 +203,11 @@ export class NCAbnormalStatusWnd {
         }
         slot.digits.hidden = !showDigits;
         if (showDigits) {
-            if (slot.remaining !== remaining) {
-                layer.renderDigits(slot.digits, String(remaining), NWindowStyle.COOLDOWN_DIGIT_COLOR, DigitFont_T.LARGE);
-                slot.remaining = remaining;
+            if (slot.shown !== shown) {
+                layer.renderDigits(slot.digits, shown, isLong ? NWindowStyle.DEFAULT_COLOR : NWindowStyle.COOLDOWN_DIGIT_COLOR, isLong ? DigitFont_T.NORMAL : DigitFont_T.LARGE);
+                slot.shown = shown;
             }
-            layer.place(slot.digits, x + (remaining < 10 ? 7 : 2), y + 10);
+            layer.place(slot.digits, isLong ? x + 24 - shown.length * 8 : x + (remaining < 10 ? 7 : 2), y + (isLong ? 15 : 10));
         }
     }
 
