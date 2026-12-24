@@ -61,7 +61,7 @@ export class NCMainWnd { // C4 NWindow RVA 0x5d8a0: five 44x41 tabs at (12,25), 
         this.selectTab("status");
     }
 
-    public placeOnScreen(width: number, height: number) { this.minimized.place(width - 266, Math.max(0, height * 0.5 - 252)); }
+    public placeOnScreen(width: number, height: number) { this.minimized.place(0, Math.max(0, height * 0.5 - 270)); } // MainWnd in interface.xdat: left edge, 70 above the middle.
     public isVisible() { return !this.element.hidden; }
     protected minimize() {
         const tab = arrTabs.find(tab => tab.type === this.selectedTab);
