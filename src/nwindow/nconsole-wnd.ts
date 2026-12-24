@@ -51,6 +51,8 @@ import type { ClanAction_T } from "./nc-clan-wnd";
 import { saveLastStore } from "./last-store";
 import DamageText from "./damage-text";
 import NCStoresWnd from "./nc-stores-wnd";
+import NCBotsWnd, { type BotsWindow_T } from "./nc-bots-wnd";
+import HuntStats from "./hunt-stats";
 import NCAtlasWnd from "./nc-atlas-wnd";
 import NCGuideWnd from "./nc-guide-wnd";
 import Skin, { type AbnormalStatusWndView_T, type ChatWndView_T, type MessengerWndView_T, type ChatFilterWndView_T, type UnionWndView_T, type CommunityWndView_T, type DeliverWndView_T, type DialogBoxView_T, type WarningDialogBoxView_T, type FishViewportWndView_T, type GMClanWndView_T, type GMDetailStatusWndView_T, type GMInventoryWndView_T, type GMMagicSkillWndView_T, type GMQuestWndView_T, type GMStoreWndView_T, type GMWndView_T, type GMSnoopWndView_T, type GMSnoopManagerView_T, type GMPetitionWndView_T, type HennaInfoWndView_T, type HennaListWndView_T, type HeroTowerWndView_T, type InventoryWndView_T, type ItemEnchantWndView_T, type LoadingWndView_T, type LobbyWndView_T, type LoginServerWndView_T, type LoginWndView_T, type ReplayWndView_T, type ReplayLogoWndView_T, type MacroWndView_T, type MainWndView_T, type ManorShopWndView_T, type MapWndView_T, type TownMapWndView_T, type MatchWndView_T, type MenuWndView_T, type MessageWndView_T, type NPCHtmlViewerView_T, type ObserverWndView_T, type OlympiadControlWndView_T, type OlympiadPlayerWndView_T, type OlympiadTargetWndView_T, type OptionWndView_T, type PartyRoomMakingWndView_T, type PartyRoomWndView_T, type PartyWaitWndView_T, type PawnCreateWndView_T, type PetStatusWndView_T, type PetWndView_T, type PetitionBeginWndView_T, type PetitionWndView_T, type PetitionFeedBackWndView_T, type PartyWndView_T, type CalcWndView_T, type QuestListInfoWndView_T, type TutorialViewerWndView_T, type TutorialBtnView_T, type SiegeInfoWndView_T, type ManorInfoWndView_T, type ManorSeedSettingWndView_T, type ManorCropSettingWndView_T, type ManorCropSellWndView_T, type XMasSealWndView_T, type PlayerStatusWndView_T, type ClanDrawerWndView_T, type InviteClanWndView_T, type PrivateBuyWndView_T, type PrivateShopWndView_T, type RecipeBookWndView_T, type RecipeBuyListWndView_T, type RecipeBuyManufactureWndView_T, type RecipeManufactureWndView_T, type RecipeShopWndView_T, type RecipeTreeWndView_T, type RecordMarkView_T, type RestartMenuWndView_T, type SSQMainBoardView_T, type SelectDeliverWndView_T, type ShopWndView_T, type ShortCutWndView_T, type SkillWndView_T, type StoreWndView_T, type SummonedWndView_T, type SystemMenuWndView_T, type TargetStatusWndView_T, type TradeWndView_T, type TrainWndView_T, type VIPShopWndView_T, type ZoneTitleWndView_T } from "./skin";
@@ -221,7 +223,10 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     protected extraShortCutWnds: ShortCutWndView_T[] = [];
     protected atlasWnd: NCAtlasWnd = null;
     protected storesWnd: NCStoresWnd = null;
+    protected botsWnd: NCBotsWnd = null;
+    protected readonly huntStats = new HuntStats();
     protected damageText: DamageText = null;
+    protected lowHpEdges: HTMLDivElement = null;
     protected whisperFrom = "";
     protected guideWnd: NCGuideWnd = null;
     protected chatWnd: ChatWndView_T = null;
@@ -369,7 +374,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
 
         if (!action) return;
         if ((target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable) &&
-            (!event.altKey && chord !== "Tab" || !this.chatWnd.isInputFocused() && ![this.atlasWnd, this.storesWnd].some(wnd => wnd.element.contains(target)))) return; // the chat keeps the focus after a line, windows still open as in the original client
+            (!event.altKey && chord !== "Tab" || !this.chatWnd.isInputFocused() && ![this.atlasWnd, this.storesWnd, this.botsWnd].some(wnd => wnd.element.contains(target)))) return; // the chat keeps the focus after a line, windows still open as in the original client
         if (this.layer.getModalWindows().length) return; // a key being rebound never gets here, see captureKeyEvent
         if ((action === "gm" || action === "gmPetitions") && (this.windowGroup !== WindowGroup_T.Game || !this.statusInfo || !(this.statusInfo.gmLevel > 0 && this.statusInfo.gmLevel < 7))) return;
 
@@ -411,6 +416,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             case "plugins": this.pluginsWnd.setVisible(!this.pluginsWnd.isVisible()); break;
             case "atlas": this.atlasWnd.setVisible(!this.atlasWnd.isVisible()); break;
             case "stores": this.storesWnd.setVisible(!this.storesWnd.isVisible()); break;
+            case "bots": this.botsWnd.setVisible(!this.botsWnd.isVisible()); break;
             case "gm": this.gmWnd.toggle(); break;
             case "gmPetitions": this.gmPetitionWnd.setVisible(true); this.gmPetitionWnd.focus(); break;
             default: throw new Error(`Unknown window action '${action}'.`);
@@ -456,7 +462,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         const render = this.manGame.getComponent("render");
 
         this.manNetwork = network;
-        this.options = { ...asset.userConfig, game: { ...asset.userConfig.game, extendedShadows: false, extendedGroundDetail: false, enhancedFog: false, invertMouseWheel: false, forceAttackKey: "ctrl", fixedAttackKey: "shift", corpseSelectKey: "shift", windowKeyBindings: getDefaultWindowKeyBindings(), titleStatus: true, titleStatusCp: false, titleStatusHp: true, titleStatusMp: true, chatTime: true, whisperAlert: true, buffAlert: true, damageText: true }, audio: { ...asset.userConfig.audio, backgroundAudio: "notices", enhancedAudio: false }, display: { ...asset.userConfig.display } };
+        this.options = { ...asset.userConfig, game: { ...asset.userConfig.game, extendedShadows: false, extendedGroundDetail: false, enhancedFog: false, invertMouseWheel: false, forceAttackKey: "ctrl", fixedAttackKey: "shift", corpseSelectKey: "shift", windowKeyBindings: getDefaultWindowKeyBindings(), titleStatus: true, titleStatusCp: false, titleStatusHp: true, titleStatusMp: true, chatTime: true, whisperAlert: true, buffAlert: true, damageText: true, lowHpAlert: true }, audio: { ...asset.userConfig.audio, backgroundAudio: "notices", enhancedAudio: false }, display: { ...asset.userConfig.display } };
         this.manRender = render;
         this.nwindow = new NWindowManager(asset, this.skin.textures);
         this.nwindow.canvas.onSkinImageError = text => this.reportPluginError(text);
@@ -580,7 +586,10 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     }
 
     public getStrings() { return this.strings; }
-    public addPartyMember(member: GamePackets.PartyMember_T, leaderId: number, lootType: GamePackets.PartyLootType_T) { this.partyWnd.addMember(member, leaderId, lootType); }
+    public addPartyMember(member: GamePackets.PartyMember_T, leaderId: number, lootType: GamePackets.PartyLootType_T) {
+        this.partyWnd.addMember(member, leaderId, lootType);
+        this.botsWnd.onPartyMember(member.name);
+    }
     public updatePartyMember(member: GamePackets.PartyMember_T) { this.partyWnd.updateMember(member); }
     public deletePartyMember(name: string) { this.partyWnd.deleteMember(name); }
     public deleteAllPartyMembers() { this.partyWnd.deleteAll(); }
@@ -905,6 +914,17 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             wnd.onAutoSoulShot = (page, slot) => network.toggleShortCut(page, slot);
         }
         this.damageText = new DamageText(this.layer);
+        this.lowHpEdges = document.createElement("div");
+        this.lowHpEdges.className = "low-hp";
+        this.lowHpEdges.hidden = true;
+        this.layer.root.prepend(this.lowHpEdges);
+        this.botsWnd = new NCBotsWnd(this.layer);
+        this.botsWnd.onSay = (text, type) => network.say(text, type);
+        this.botsWnd.onInvite = name => this.chatWnd.sendText(`/invite ${name}`);
+        this.botsWnd.onWindow = window => this.openFromBots(window);
+        this.botsWnd.getLevel = () => this.statusInfo.level;
+        this.botsWnd.getHunt = () => this.huntStats.getText(this.statusInfo.level, this.statusInfo.exp);
+        this.botsWnd.onHuntReset = () => this.huntStats.reset();
         this.storesWnd = new NCStoresWnd(this.layer);
         this.storesWnd.getStores = () => network.items.getNearStores();
         this.storesWnd.getTargetId = () => network.getTargetId();
@@ -1619,8 +1639,9 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
                 case "inventory": this.toggleInventory(); break;
                 case "map": this.toggleMap(); break;
                 case "system": this.toggleSystemMenu(); break;
+                case "bots": this.botsWnd.setVisible(!this.botsWnd.isVisible()); break;
                 case "stores": this.storesWnd.setVisible(!this.storesWnd.isVisible()); break;
-                case "shop": this.communityWnd.openTab(0, "bypass _bbstop;merchant/main.html"); break; // the merchant page of the board, the server decides who may open it
+                case "shop": this.openShop(); break;
                 default: throw new Error(`Unknown menu button '${button}'.`);
             }
         };
@@ -1792,9 +1813,9 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         await this.touchHud?.create();
     }
 
-    protected getDOMWindows() { return [this.loginWnd, this.replayWnd, this.replayLogoWnd, this.loginServerWnd, this.lobbyWnd, this.pawnCreateWnd, this.loadingWnd, this.npcHtmlViewer, this.tutorialViewerWnd, this.tutorialBtn, this.questBtn, this.mailBtn, this.npcItemHtmlViewer, this.communityWnd, this.helpWnd, this.inventoryWnd, this.tradeWnd, this.shopWnd, this.manorShopWnd, this.recipeBookWnd, this.recipeManufactureWnd, this.recipeTreeWnd, this.recipeShopWnd, this.recipeBuyListWnd, this.recipeBuyManufactureWnd, this.hennaListWnd, this.hennaInfoWnd, this.ssqMainBoard, this.itemEnchantWnd, this.refineryWnd, this.unrefineryWnd, this.matchWnd, this.partyRoomMakingWnd, this.partyRoomWnd, this.partyWaitWnd, this.heroTowerWnd, this.fishViewportWnd, this.unionWnd, this.unionWnd.detail, this.trainWnd, this.gmSkillWnd, this.gmInventoryWnd, this.gmStoreWnd, this.gmQuestWnd, this.gmDetailWnd, this.gmClanWnd, this.gmWnd, this.olympiadControlWnd, this.broadcastObserverWnd, this.broadcastGMWnd, this.observerWnd, this.previewShopWnd, this.storeWnd, this.deliverWnd, this.privateShopWnd, this.privateBuyWnd, this.vipShopWnd, this.inviteClanWnd, this.selectDeliverWnd, this.menuWnd, this.mainWnd, this.mapWnd, this.guideWnd, this.atlasWnd, this.storesWnd, this.townMapWnd, this.macroWnd, this.pluginsWnd, this.systemMenuWnd, this.optionWnd, this.zoneTitleWnd, this.screenMessageWnd, this.zoneKindWnd, this.recordMark, this.messageWnd, this.warningDialogBox, this.godDialogBox, this.lobbyDialogBox, this.dialogBox, this.yesNoDialogBox, this.playerStatusWnd, this.petStatusWnd, this.partyWnd, this.calcWnd, this.questListInfoWnd, this.siegeInfoWnd, this.manorInfoWnd, this.manorSeedSettingWnd, this.manorCropSettingWnd, this.manorCropSellWnd, this.manorCropSellWnd.changeWnd, this.xmasSealWnd, this.summonedStatusWnd, this.abnormalStatusWnd, this.targetStatusWnd, this.restartMenuWnd, this.shortCutWnd, ...this.extraShortCutWnds, this.chatWnd, this.messengerWnd, this.chatFilterWnd, this.petitionBeginWnd, this.petitionWnd, this.petitionFeedBackWnd, this.gmPetitionWnd, this.gmSnoopManager, ...this.gmSnoopWnds, ...this.olympiadPlayerWnds, ...this.olympiadAbnormalWnds, this.olympiadTargetWnd]; }
+    protected getDOMWindows() { return [this.loginWnd, this.replayWnd, this.replayLogoWnd, this.loginServerWnd, this.lobbyWnd, this.pawnCreateWnd, this.loadingWnd, this.npcHtmlViewer, this.tutorialViewerWnd, this.tutorialBtn, this.questBtn, this.mailBtn, this.npcItemHtmlViewer, this.communityWnd, this.helpWnd, this.inventoryWnd, this.tradeWnd, this.shopWnd, this.manorShopWnd, this.recipeBookWnd, this.recipeManufactureWnd, this.recipeTreeWnd, this.recipeShopWnd, this.recipeBuyListWnd, this.recipeBuyManufactureWnd, this.hennaListWnd, this.hennaInfoWnd, this.ssqMainBoard, this.itemEnchantWnd, this.refineryWnd, this.unrefineryWnd, this.matchWnd, this.partyRoomMakingWnd, this.partyRoomWnd, this.partyWaitWnd, this.heroTowerWnd, this.fishViewportWnd, this.unionWnd, this.unionWnd.detail, this.trainWnd, this.gmSkillWnd, this.gmInventoryWnd, this.gmStoreWnd, this.gmQuestWnd, this.gmDetailWnd, this.gmClanWnd, this.gmWnd, this.olympiadControlWnd, this.broadcastObserverWnd, this.broadcastGMWnd, this.observerWnd, this.previewShopWnd, this.storeWnd, this.deliverWnd, this.privateShopWnd, this.privateBuyWnd, this.vipShopWnd, this.inviteClanWnd, this.selectDeliverWnd, this.menuWnd, this.mainWnd, this.mapWnd, this.guideWnd, this.atlasWnd, this.storesWnd, this.botsWnd, this.townMapWnd, this.macroWnd, this.pluginsWnd, this.systemMenuWnd, this.optionWnd, this.zoneTitleWnd, this.screenMessageWnd, this.zoneKindWnd, this.recordMark, this.messageWnd, this.warningDialogBox, this.godDialogBox, this.lobbyDialogBox, this.dialogBox, this.yesNoDialogBox, this.playerStatusWnd, this.petStatusWnd, this.partyWnd, this.calcWnd, this.questListInfoWnd, this.siegeInfoWnd, this.manorInfoWnd, this.manorSeedSettingWnd, this.manorCropSettingWnd, this.manorCropSellWnd, this.manorCropSellWnd.changeWnd, this.xmasSealWnd, this.summonedStatusWnd, this.abnormalStatusWnd, this.targetStatusWnd, this.restartMenuWnd, this.shortCutWnd, ...this.extraShortCutWnds, this.chatWnd, this.messengerWnd, this.chatFilterWnd, this.petitionBeginWnd, this.petitionWnd, this.petitionFeedBackWnd, this.gmPetitionWnd, this.gmSnoopManager, ...this.gmSnoopWnds, ...this.olympiadPlayerWnds, ...this.olympiadAbnormalWnds, this.olympiadTargetWnd]; }
 
-    protected getSavedWindows(): [string, HTMLElement][] { return [["DebugStatsWnd", this.manNetwork.getParent().getComponent("ui").getStatsWindow()], ["InventoryWnd", this.inventoryWnd.element], ["MainWnd", this.mainWnd.element], ["MenuWnd", this.menuWnd.element], ["SystemMenuWnd", this.systemMenuWnd.element], ["OptionWnd", this.optionWnd.element], ["MapWnd", this.mapWnd.element], ["TownMapWnd", this.townMapWnd.element], ["MacroWnd", this.macroWnd.element], ["CommunityWnd", this.communityWnd.element], ["PetWnd", this.petWnd.element], ["SummonedWnd", this.summonedWnd.element], ["NPCHtmlViewer", this.npcHtmlViewer.element], ["NPCItemHtmlViewer", this.npcItemHtmlViewer.element], ["HelpHtmlViewer", this.helpWnd.element], ["TradeWnd", this.tradeWnd.element], ["ShopWnd", this.shopWnd.element], ["PreviewShopWnd", this.previewShopWnd.element], ["ManorShopWnd", this.manorShopWnd.element], ["StoreWnd", this.storeWnd.element], ["DeliverWnd", this.deliverWnd.element], ["SelectDeliverWnd", this.selectDeliverWnd.element], ["PrivateShopWnd", this.privateShopWnd.element], ["PrivateBuyWnd", this.privateBuyWnd.element], ["VIPShopWnd", this.vipShopWnd.element], ["RecipeBookWnd", this.recipeBookWnd.element], ["RecipeManufactureWnd", this.recipeManufactureWnd.element], ["RecipeBuyManufactureWnd", this.recipeBuyManufactureWnd.element], ["RecipeTreeWnd", this.recipeTreeWnd.element], ["RecipeShopWnd", this.recipeShopWnd.element], ["RecipeBuyListWnd", this.recipeBuyListWnd.element], ["HennaListWnd", this.hennaListWnd.element], ["HennaInfoWnd", this.hennaInfoWnd.element], ["SSQMainBoard", this.ssqMainBoard.element], ["ItemEnchantWnd", this.itemEnchantWnd.element], ["RefineryWnd", this.refineryWnd.element], ["UnrefineryWnd", this.unrefineryWnd.element], ["MatchWnd", this.matchWnd.element], ["PartyRoomWnd", this.partyRoomWnd.element], ["PartyWaitWnd", this.partyWaitWnd.element], ["HeroTowerWnd", this.heroTowerWnd.element], ["TrainWnd", this.trainWnd.element], ["FishViewportWnd", this.fishViewportWnd.element], ["UnionWnd", this.unionWnd.element], ["UnionDetailWnd", this.unionWnd.detail.element], ["OlympiadControlWnd", this.olympiadControlWnd.element], ["GMWnd", this.gmWnd.element], ["GMMagicSkillWnd", this.gmSkillWnd.element], ["GMInventoryWnd", this.gmInventoryWnd.element], ["GMStoreWnd", this.gmStoreWnd.element], ["GMQuestWnd", this.gmQuestWnd.element], ["GMDetailStatusWnd", this.gmDetailWnd.element], ["GMClanWnd", this.gmClanWnd.element], ["PlayerStatusWnd", this.playerStatusWnd.element], ["PetStatusWnd", this.petStatusWnd.element], ["PartyWnd", this.partyWnd.element], ["CalcWnd", this.calcWnd.element], ["QuestListInfoWnd", this.questListInfoWnd.element], ["SiegeInfoMainWnd", this.siegeInfoWnd.element], ["ManorInfoWnd", this.manorInfoWnd.element], ["ManorSeedInfoSettingWnd", this.manorSeedSettingWnd.element], ["ManorCropInfoSettingWnd", this.manorCropSettingWnd.element], ["ManorCropSellWnd", this.manorCropSellWnd.element], ["ManorCropSellChangeWnd", this.manorCropSellWnd.changeWnd.element], ["XMasSealWnd", this.xmasSealWnd.element], ["SummonedStatusWnd", this.summonedStatusWnd.element], ["AbnormalStatusWnd", this.abnormalStatusWnd.element], ["TargetStatusWnd", this.targetStatusWnd.element], ["ShortCutWnd", this.shortCutWnd.element], ...this.extraShortCutWnds.map((wnd, i): [string, HTMLElement] => [`ShortCutWnd${i + 2}`, wnd.element]), ["GuideWnd", this.guideWnd.element], ["AtlasWnd", this.atlasWnd.element], ["StoresWnd", this.storesWnd.element], ["ChatWnd", this.chatWnd.element], ["OlympiadPlayerWnd1", this.olympiadPlayerWnds[0].element], ["OlympiadPlayerWnd2", this.olympiadPlayerWnds[1].element], ["OlympiadAbnormalWnd1", this.olympiadAbnormalWnds[0].element], ["OlympiadAbnormalWnd2", this.olympiadAbnormalWnds[1].element], ["OlympiadTargetWnd", this.olympiadTargetWnd.element]]; }
+    protected getSavedWindows(): [string, HTMLElement][] { return [["DebugStatsWnd", this.manNetwork.getParent().getComponent("ui").getStatsWindow()], ["InventoryWnd", this.inventoryWnd.element], ["MainWnd", this.mainWnd.element], ["MenuWnd", this.menuWnd.element], ["SystemMenuWnd", this.systemMenuWnd.element], ["OptionWnd", this.optionWnd.element], ["MapWnd", this.mapWnd.element], ["TownMapWnd", this.townMapWnd.element], ["MacroWnd", this.macroWnd.element], ["CommunityWnd", this.communityWnd.element], ["PetWnd", this.petWnd.element], ["SummonedWnd", this.summonedWnd.element], ["NPCHtmlViewer", this.npcHtmlViewer.element], ["NPCItemHtmlViewer", this.npcItemHtmlViewer.element], ["HelpHtmlViewer", this.helpWnd.element], ["TradeWnd", this.tradeWnd.element], ["ShopWnd", this.shopWnd.element], ["PreviewShopWnd", this.previewShopWnd.element], ["ManorShopWnd", this.manorShopWnd.element], ["StoreWnd", this.storeWnd.element], ["DeliverWnd", this.deliverWnd.element], ["SelectDeliverWnd", this.selectDeliverWnd.element], ["PrivateShopWnd", this.privateShopWnd.element], ["PrivateBuyWnd", this.privateBuyWnd.element], ["VIPShopWnd", this.vipShopWnd.element], ["RecipeBookWnd", this.recipeBookWnd.element], ["RecipeManufactureWnd", this.recipeManufactureWnd.element], ["RecipeBuyManufactureWnd", this.recipeBuyManufactureWnd.element], ["RecipeTreeWnd", this.recipeTreeWnd.element], ["RecipeShopWnd", this.recipeShopWnd.element], ["RecipeBuyListWnd", this.recipeBuyListWnd.element], ["HennaListWnd", this.hennaListWnd.element], ["HennaInfoWnd", this.hennaInfoWnd.element], ["SSQMainBoard", this.ssqMainBoard.element], ["ItemEnchantWnd", this.itemEnchantWnd.element], ["RefineryWnd", this.refineryWnd.element], ["UnrefineryWnd", this.unrefineryWnd.element], ["MatchWnd", this.matchWnd.element], ["PartyRoomWnd", this.partyRoomWnd.element], ["PartyWaitWnd", this.partyWaitWnd.element], ["HeroTowerWnd", this.heroTowerWnd.element], ["TrainWnd", this.trainWnd.element], ["FishViewportWnd", this.fishViewportWnd.element], ["UnionWnd", this.unionWnd.element], ["UnionDetailWnd", this.unionWnd.detail.element], ["OlympiadControlWnd", this.olympiadControlWnd.element], ["GMWnd", this.gmWnd.element], ["GMMagicSkillWnd", this.gmSkillWnd.element], ["GMInventoryWnd", this.gmInventoryWnd.element], ["GMStoreWnd", this.gmStoreWnd.element], ["GMQuestWnd", this.gmQuestWnd.element], ["GMDetailStatusWnd", this.gmDetailWnd.element], ["GMClanWnd", this.gmClanWnd.element], ["PlayerStatusWnd", this.playerStatusWnd.element], ["PetStatusWnd", this.petStatusWnd.element], ["PartyWnd", this.partyWnd.element], ["CalcWnd", this.calcWnd.element], ["QuestListInfoWnd", this.questListInfoWnd.element], ["SiegeInfoMainWnd", this.siegeInfoWnd.element], ["ManorInfoWnd", this.manorInfoWnd.element], ["ManorSeedInfoSettingWnd", this.manorSeedSettingWnd.element], ["ManorCropInfoSettingWnd", this.manorCropSettingWnd.element], ["ManorCropSellWnd", this.manorCropSellWnd.element], ["ManorCropSellChangeWnd", this.manorCropSellWnd.changeWnd.element], ["XMasSealWnd", this.xmasSealWnd.element], ["SummonedStatusWnd", this.summonedStatusWnd.element], ["AbnormalStatusWnd", this.abnormalStatusWnd.element], ["TargetStatusWnd", this.targetStatusWnd.element], ["ShortCutWnd", this.shortCutWnd.element], ...this.extraShortCutWnds.map((wnd, i): [string, HTMLElement] => [`ShortCutWnd${i + 2}`, wnd.element]), ["GuideWnd", this.guideWnd.element], ["AtlasWnd", this.atlasWnd.element], ["StoresWnd", this.storesWnd.element], ["BotsWnd", this.botsWnd.element], ["ChatWnd", this.chatWnd.element], ["OlympiadPlayerWnd1", this.olympiadPlayerWnds[0].element], ["OlympiadPlayerWnd2", this.olympiadPlayerWnds[1].element], ["OlympiadAbnormalWnd1", this.olympiadAbnormalWnds[0].element], ["OlympiadAbnormalWnd2", this.olympiadAbnormalWnds[1].element], ["OlympiadTargetWnd", this.olympiadTargetWnd.element]]; }
 
     protected placeScreens(isReset: boolean = false) {
         if (!this.loginWnd) return;
@@ -2518,7 +2539,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         }
         if (this.screen !== "world") return;
 
-        this.damageText.anchor = null;
+        this.damageText.anchors.target = this.damageText.anchors.self = null;
         const camera = this.manRender.camera, canvas = this.nwindow.canvas, renderer = this.manRender.renderer;
         const pixels = Math.max(1, Math.floor(renderer.getPixelRatio()));
         const width = renderer.domElement.width / pixels, height = renderer.domElement.height / pixels;
@@ -2582,7 +2603,8 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
 
             const sx = Math.trunc((tmpNameplateAnchor.x + 1) * 0.5 * width), sy = Math.trunc((1 - tmpNameplateAnchor.y) * 0.5 * height);
             const game = this.options.game;
-            if (plate.isTarget) this.damageText.anchor = [sx / width * canvas.width, sy / height * canvas.height];
+            if (plate.isTarget) this.damageText.anchors.target = [sx / width * canvas.width, sy / height * canvas.height];
+            if (plate.isSelf) this.damageText.anchors.self = [sx / width * canvas.width, sy / height * canvas.height];
             const priority = plate.isTarget || plate.isMouseTarget || plate.isSelf;
             const showName = plate.isTarget || plate.isMouseTarget || (plate.isNpc ? !plate.isAttackable || game.npcName : plate.isSelf ? game.myName : game.groupName && (plate.isPartyMember && game.partyMemberName || plate.isPledgeMember && game.pledgeMemberName || !plate.isPartyMember && !plate.isPledgeMember && game.otherPCName)); // UCanvas::DrawTargetName 0x7eda0f..0x7edac6, 0x7ee49b..0x7ee4b2.
 
@@ -2823,6 +2845,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.guideWnd.setVisible(false);
         this.atlasWnd.setVisible(false);
         this.storesWnd.setVisible(false);
+        this.botsWnd.setVisible(false);
         this.townMapWnd.setVisible(false);
         this.systemMenuWnd.setVisible(false);
         this.optionWnd.setVisible(false);
@@ -2889,6 +2912,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         if (this.shortCutWnd) for (const wnd of this.getShortCutWnds()) wnd.renderCoolTimes();
         this.atlasWnd?.render();
         this.storesWnd?.render();
+        this.botsWnd?.render();
 
         if (this.mapWnd && this.mapWnd.isVisible()) {
             const position = this.manRender.player.position;
@@ -2925,6 +2949,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             info.paperdollObjects.some((objectId, slot) => objectId !== previous.paperdollObjects[slot]))
             this.setInventory(this.inventory);
         this.updateTitle();
+        this.updateLowHp();
     }
 
     protected updateTitle() {
@@ -3537,6 +3562,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
                 case "whisperAlert":
                 case "buffAlert":
                 case "damageText":
+                case "lowHpAlert":
                 case "myName":
                 case "npcName":
                 case "groupName":
@@ -3578,7 +3604,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
 
         const asset = this.manNetwork.getParent().getComponent("asset");
 
-        this.options.game = { ...asset.userConfig.game, staticMeshLod: asset.userConfig.game.staticMeshLod ?? false, skillEffectLighting: "pawnOnly", extendedShadows: false, extendedGroundDetail: false, enhancedFog: false, invertMouseWheel: false, forceAttackKey: "ctrl", fixedAttackKey: options.forceAttackKey === "shift" ? "ctrl" : "shift", corpseSelectKey: "shift", titleStatus: true, titleStatusCp: false, titleStatusHp: true, titleStatusMp: true, chatTime: true, whisperAlert: true, buffAlert: true, damageText: true, ...options, windowKeyBindings: options.windowKeyBindings === undefined ? getDefaultWindowKeyBindings() : validateWindowKeyBindings(options.windowKeyBindings) };
+        this.options.game = { ...asset.userConfig.game, staticMeshLod: asset.userConfig.game.staticMeshLod ?? false, skillEffectLighting: "pawnOnly", extendedShadows: false, extendedGroundDetail: false, enhancedFog: false, invertMouseWheel: false, forceAttackKey: "ctrl", fixedAttackKey: options.forceAttackKey === "shift" ? "ctrl" : "shift", corpseSelectKey: "shift", titleStatus: true, titleStatusCp: false, titleStatusHp: true, titleStatusMp: true, chatTime: true, whisperAlert: true, buffAlert: true, damageText: true, lowHpAlert: true, ...options, windowKeyBindings: options.windowKeyBindings === undefined ? getDefaultWindowKeyBindings() : validateWindowKeyBindings(options.windowKeyBindings) };
         this.nwindow.setWindowKeyBindings(this.options.game.windowKeyBindings);
 
         for (const wnd of [this.inventoryWnd, this.menuWnd, this.mainWnd, this.systemMenuWnd]) {
@@ -3909,6 +3935,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.inventoryWnd.setDwarvenCraft(info.hasDwarvenCraft);
         this.trainWnd.setStatus(info);
         this.updateTitle();
+        this.updateLowHp();
     }
 
     public setInventoryLimit(limit: number) { this.inventoryWnd.setLimit(limit); }
@@ -3967,12 +3994,38 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         else if (type === GamePackets.Say2_T.PARTYROOM_ALL) this.partyRoomWnd.appendChat(`${name}: ${text}`);
         else {
             this.chatWnd.addCreatureSay(name, text, type);
-            if (type === GamePackets.Say2_T.TELL && !name.startsWith("->")) this.alertWhisper(name);
+            if (type === GamePackets.Say2_T.TELL && !name.startsWith("->")) {
+                this.alertWhisper(name);
+                this.botsWnd.onWhisper(name);
+            }
             if (type === GamePackets.Say2_T.PARTYROOM_COMMANDER && !this.chatWnd.getHidesCommander()) this.showCommanderMessage(`${name}: ${text}`);
         }
     }
 
-    public showDamageText(id: SystemMessage_T, damage: string) { if (this.options.game.damageText) this.damageText.onSystemMessage(id, damage); }
+    public onBattleMessage(id: SystemMessage_T, params: string[]) {
+        this.huntStats.onSystemMessage(id, params);
+        if (!this.options.game.damageText) return;
+
+        this.damageText.onSystemMessage(id, params);
+        if (id === SystemMessage_T.LevelIncreased) setTimeout(() => { if (this.screen === "world") this.damageText.showLevel(this.statusInfo.level); }, 500); // the new level itself comes a moment later
+    }
+
+    protected updateLowHp() {
+        const { curHp, maxHp } = this.statusInfo;
+
+        this.lowHpEdges.hidden = !this.options.game.lowHpAlert || curHp <= 0 || curHp > maxHp / 4;
+    }
+
+    protected openShop() { this.communityWnd.openTab(0, "bypass _bbstop;merchant/main.html"); } // the merchant page of the board, the server decides who may open it
+
+    protected openFromBots(window: BotsWindow_T) {
+        switch (window) {
+            case "atlas": this.atlasWnd.setVisible(true); break;
+            case "stores": this.storesWnd.setVisible(true); break;
+            case "map": if (!this.mapWnd.isVisible()) this.toggleMap(); break;
+            case "shop": this.openShop(); break;
+        }
+    }
 
     protected alertWhisper(name: string) {
         if (!this.options.game.whisperAlert) return;

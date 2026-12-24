@@ -699,7 +699,7 @@ export class NetworkCommunity {
         if (message.id === SystemMessage_T.SkillEnchantSucceeded || message.id === SystemMessage_T.SkillEnchantFailed)
             this.network.requestSkillList();
         this.network.combat.onSystemMessage(message.id);
-        this.network.ui.showDamageText(message.id, message.params[0]);
+        this.network.ui.onBattleMessage(message.id, message.params);
         this.network.plugins.onSystemMessage(message);
     }
 

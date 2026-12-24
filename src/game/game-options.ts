@@ -19,4 +19,5 @@ export type GameOptions_T = GameConfig_T & {
     whisperAlert: boolean;
     buffAlert: boolean;
     damageText: boolean;
+    lowHpAlert: boolean;
 };

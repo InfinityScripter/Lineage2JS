@@ -114,21 +114,11 @@
 .stores-3 { color: #e8d44d; }
 .stores-5 { color: #ffa35c; }
 
-// The damage of the hero over the target.
-.ndom-layer > .damage-text {
-    position: absolute;
-    color: #f0e6c8;
-    font: bold 15px Arial, sans-serif;
-    text-shadow: 0 0 2px #000, 1px 1px 2px #000;
-    pointer-events: none;
-    transform: translate(-50%, 0);
-    animation: damage-text 1.2s ease-out forwards;
-
-    &.critical { color: #ffb43c; font-size: 21px; }
-    &.miss { color: #a0a0a0; font-size: 13px; }
-}
-
-@keyframes damage-text {
-    60% { opacity: 1; }
-    100% { transform: translate(-50%, -50px); opacity: 0; }
-}
+// Bots: how to call and lead them, in the same colors.
+.bots { padding: 6px; }
+.bots-text { padding: 5px 2px; color: #b8b2a4; }
+.bots-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; > .atlas-button { flex: none; width: 132px; } }
+.bots-roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.bots-role { display: flex; gap: 2px; > :first-child { flex: 1; } &.active > .atlas-button { color: #ffd76a; border-color: #b59a5b; } }
+.bots-call { width: 100%; margin: 6px 0; padding: 6px; color: #ffd76a; }
+.bots-hunt { padding: 6px 2px; color: #7dea6a; }
