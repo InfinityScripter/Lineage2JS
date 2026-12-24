@@ -34,6 +34,7 @@ export class NCRecipeManufactureWnd {
     public onSelect: () => void = null;
     public onFocusDialog: () => void = null;
     public onHide: () => void = null;
+    protected readonly caption: HTMLDivElement;
     protected readonly header: HTMLDivElement;
     protected readonly result: HTMLDivElement;
     protected readonly mp: HTMLDivElement;
@@ -56,7 +57,7 @@ export class NCRecipeManufactureWnd {
         this.element.tabIndex = -1;
         this.element.hidden = true;
         layer.tile(this.element, 0, 20, 256, 381, 0, 0, 256, 381, TEX_BACK);
-        NCFrameCtrl.createDOM(layer, this.element, 256, manager.getSysString(SysString_T.ItemCreation), false, () => this.setVisible(false));
+        this.caption = NCFrameCtrl.createDOM(layer, this.element, 256, manager.getSysString(SysString_T.ItemCreation), false, () => this.setVisible(false));
         this.element.setAttribute("aria-label", manager.getSysString(SysString_T.ItemCreation));
         this.header = layer.createWindow(0, 20, 256, 90, this.element);
         layer.text(this.element, manager.getSysString(SysString_T.IngredientS), NWindowStyle.DEFAULT_COLOR, FontType_T.SMALL, 11, 124);

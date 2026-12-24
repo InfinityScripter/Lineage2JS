@@ -962,7 +962,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.recipeShopWnd = this.skin.createRecipeShopWnd(this.layer);
         this.recipeShopWnd.onStart = entries => network.setRecipeShopList(entries);
         this.recipeShopWnd.onQuit = () => network.quitRecipeShopManage();
-        this.recipeShopWnd.onCancel = () => network.cancelRecipeShopManage();
+        this.recipeShopWnd.onCancel = () => network.quitRecipeShopManage();
         this.recipeShopWnd.onMessage = () => {
             this.dialogBox.showText(this.nwindow.getSystemMessage(SystemMessage_T.EnterStoreMessage), message => {
                 if (message) network.setRecipeShopMessage(message);
@@ -1107,7 +1107,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         };
         this.privateBuyWnd = this.skin.createPrivateBuyWnd(this.layer);
         this.privateBuyWnd.onQuit = () => {
-            network.cancelPrivateStoreManageBuy();
+            network.quitPrivateStoreBuy();
             this.privateBuyWnd.setVisible(false);
             this.nwindow.playWindowCloseSound();
         };
@@ -2993,8 +2993,8 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
 
     public clearMultiSell(listId: number) { this.vipShopWnd.clear(listId); }
     public showMultiSell(list: GamePackets.MultiSellList_T) { void this.vipShopWnd.show(list); }
-    public showPrivateStoreBuy(list: GamePackets.PrivateStoreBuyList_T) { void this.privateBuyWnd.showBuyStore(list); }
-    public showPrivateStoreSell(list: GamePackets.PrivateStoreSellList_T) { void this.privateShopWnd.showStore(list); }
+    public showPrivateStoreBuy(list: GamePackets.PrivateStoreBuyList_T, ownerName: string) { void this.privateBuyWnd.showBuyStore(list, ownerName); }
+    public showPrivateStoreSell(list: GamePackets.PrivateStoreSellList_T, ownerName: string) { void this.privateShopWnd.showStore(list, ownerName); }
     public showPrivateStoreManageSell(list: GamePackets.PrivateStoreManageSell_T) { void this.privateShopWnd.showManageStore(list); }
     public setPrivateSellLimit(limit: number) { this.privateShopWnd.setLimit(limit); }
     public showPrivateStoreManageBuy(list: GamePackets.PrivateStoreManageBuy_T) { void this.privateBuyWnd.showManageBuyStore(list); }
@@ -3014,17 +3014,17 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     }
     public setRecipeLimits(dwarf: number, common: number) { this.recipeBookWnd.setLimits(dwarf, common); }
     public showRecipeShopManage(list: GamePackets.RecipeShopManageList_T) { void this.recipeShopWnd.show(list); }
-    public showRecipeShopSellList(list: GamePackets.RecipeShopSellList_T) {
+    public showRecipeShopSellList(list: GamePackets.RecipeShopSellList_T, ownerName: string) {
         this.layer.place(this.recipeBuyListWnd.element, parseFloat(this.recipeBuyManufactureWnd.element.style.left), parseFloat(this.recipeBuyManufactureWnd.element.style.top));
-        void this.recipeBuyListWnd.show(list);
+        void this.recipeBuyListWnd.show(list, ownerName);
     }
-    public showRecipeShopItemInfo(state: GamePackets.RecipeShopItemInfo_T) {
+    public showRecipeShopItemInfo(state: GamePackets.RecipeShopItemInfo_T, ownerName: string) {
         const recipe = this.strings.recipes.find(recipe => recipe.id === state.recipeId);
 
         if (!recipe) return;
         this.recipeBuyListWnd.setVisible(false);
         this.layer.place(this.recipeBuyManufactureWnd.element, parseFloat(this.recipeBuyListWnd.element.style.left), parseFloat(this.recipeBuyListWnd.element.style.top));
-        void this.recipeBuyManufactureWnd.showShop(recipe, state, this.inventory);
+        void this.recipeBuyManufactureWnd.showShop(recipe, state, this.inventory, ownerName);
     }
     public openPartyMatch() {
         this.manNetwork.requestPartyMatchConfig(1, -1, 1);

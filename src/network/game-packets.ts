@@ -1279,11 +1279,13 @@ export function readPrivateStoreListSell(packet: PacketReader): PrivateStoreSell
 }
 
 function readPrivateStoreBuyItem(packet: PacketReader, isStoreList: boolean, hasPrice: boolean): PrivateStoreBuyItem_T {
-    const objectId = isStoreList ? packet.d() : 0, itemId = packet.d(), enchantLevel = packet.h(), count = packet.d(), firstPrice = packet.d();
-    const category = packet.h(), bodyPart = packet.d(), type1 = packet.h(), finalPrice = hasPrice ? packet.d() : 0, maxCount = hasPrice ? packet.d() : 0;
-    const type2 = isStoreList ? type1 : category,
-        price = isStoreList ? finalPrice : hasPrice ? firstPrice : 0,
-        referencePrice = !isStoreList && hasPrice ? finalPrice : firstPrice;
+    const objectId = isStoreList ? packet.d() : 0, itemId = packet.d(), enchantLevel = packet.h(), count = packet.d(), referencePrice = packet.d();
+
+    packet.h();
+
+    const bodyPart = packet.d(), type2 = packet.h(), price = hasPrice ? packet.d() : 0, limit = hasPrice ? packet.d() : 0;
+    const maxCount = isStoreList ? limit : count; // The last number of the owner's list is the shop price again.
+
     if (isStoreList && objectId <= 0 || itemId <= 0 || count < 0 || price < 0) throw new Error(`Invalid private store buy item '${itemId}'.`);
 
     return { objectId, itemId, enchantLevel, count, referencePrice, bodyPart, type2, price, maxCount };
@@ -1648,7 +1650,7 @@ export type RecipeShopItem_T = { recipeId: number, unknown: number, cost: number
 export type RecipeShopListEntry_T = { recipeId: number, cost: number };
 export type RecipeBook_T = { isDwarven: boolean, maxMp: number, recipes: RecipeBookEntry_T[] };
 export type RecipeItemMakeInfo_T = { recipeId: number, isDwarven: boolean, curMp: number, maxMp: number, status: RecipeMakeStatus_T };
-export type RecipeShopManageList_T = RecipeBook_T & { curMp: number, items: RecipeShopItem_T[] };
+export type RecipeShopManageList_T = { objectId: number, adena: number, isDwarven: boolean, recipes: RecipeBookEntry_T[], items: RecipeShopItem_T[] };
 export type RecipeShopSellList_T = { objectId: number, curMp: number, maxMp: number, adena: number, items: RecipeShopItem_T[] };
 export type RecipeShopItemInfo_T = { objectId: number, recipeId: number, curMp: number, maxMp: number, status: RecipeMakeStatus_T, price: number };
 export type RecipeShopMsg_T = { objectId: number, storeName: string };
@@ -1709,10 +1711,9 @@ export function readRecipeItemMakeInfo(packet: PacketReader): RecipeItemMakeInfo
 }
 
 export function readRecipeShopManageList(packet: PacketReader): RecipeShopManageList_T {
-    const isDwarven = readCraftType(packet), curMp = packet.d(), maxMp = packet.d(), recipes = readRecipeBookEntries(packet), items = readRecipeShopItems(packet);
+    const objectId = packet.d(), adena = packet.d(), isDwarven = readCraftType(packet), recipes = readRecipeBookEntries(packet), items = readRecipeShopItems(packet);
 
-
-    return { isDwarven, curMp, maxMp, recipes, items };
+    return { objectId, adena, isDwarven, recipes, items };
 }
 
 export function readRecipeShopSellList(packet: PacketReader): RecipeShopSellList_T {

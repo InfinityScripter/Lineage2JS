@@ -643,6 +643,7 @@ export enum SysString_T {
     PartyWaiting = 1378,
     WhisperTo = 1379,
     InviteToRoom = 1381,
+    StoreBuy = 1434,
     PartyWaitingList = 1440,
     CreatesRoom = 1457,
     CreatesRoomAndInvites = 1458,

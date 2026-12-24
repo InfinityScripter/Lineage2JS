@@ -24,11 +24,12 @@ export class NCPrivateBuyWnd extends NCPrivateShopWnd {
         const pending = this.show(false, list.adena, items, listed);
 
         this.ownerId = list.playerId;
+        this.setTitle(SysString_T.StoreBuy);
         this.layer.activate(this.element);
         this.element.focus();
         await pending;
     }
-    public async showBuyStore(list: PrivateStoreBuyList_T) {
+    public async showBuyStore(list: PrivateStoreBuyList_T, ownerName: string) {
         this.setOwnMode(false);
         this.setVisible(false);
         if (!list.items.length) return;
@@ -36,6 +37,7 @@ export class NCPrivateBuyWnd extends NCPrivateShopWnd {
         const pending = this.show(false, list.adena, list.items.map(item => ({ ...item, ownedCount: item.count, type1: item.type2, customType2: 0 })));
 
         this.ownerId = list.storePlayerId;
+        this.setTitle(SysString_T.StoreBuy, ownerName);
         this.layer.activate(this.element);
         this.element.focus();
         await pending;

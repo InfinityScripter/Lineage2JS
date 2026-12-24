@@ -66,6 +66,7 @@ export class NCPrivateShopWnd extends NCShopWnd {
 
         this.ownerId = list.playerId;
         this.packageCheckbox.setChecked(list.isPackage);
+        this.setTitle(SysString_T.Sale);
         this.layer.activate(this.element);
         this.element.focus();
         await pending;
@@ -74,18 +75,23 @@ export class NCPrivateShopWnd extends NCShopWnd {
         this.ownerId = 0;
         super.reset();
     }
-    public async showStore(list: PrivateStoreSellList_T) {
+    public async showStore(list: PrivateStoreSellList_T, ownerName: string) {
         this.setOwnMode(false);
         const pending = this.show(false, list.adena, list.items.map(item => ({ ...item, type1: item.type2 })));
-        const title = this.layer.getManager().getSysString(SysString_T.PrivateStore) + (list.isPackage ? ` - ${this.layer.getManager().getSysString(SysString_T.PackageSale)}` : "");
 
         this.ownerId = list.storePlayerId;
         this.isPackage = list.isPackage;
-        this.layer.renderText(this.caption, title, NWindowStyle.WINDOW_TITLE_COLOR);
-        this.element.setAttribute("aria-label", title);
+        this.setTitle(list.isPackage ? SysString_T.PackageSale : SysString_T.Sale, ownerName);
         this.layer.activate(this.element);
         this.element.focus();
         await pending;
+    }
+    protected setTitle(kind: SysString_T, ownerName = "") {
+        const manager = this.layer.getManager();
+        const title = `${manager.getSysString(SysString_T.PrivateStore)}(${manager.getSysString(kind)})${ownerName ? ` - ${ownerName}` : ""}`;
+
+        this.layer.renderText(this.caption, title, NWindowStyle.WINDOW_TITLE_COLOR);
+        this.element.setAttribute("aria-label", title);
     }
     public needsPriceConfirmation() {
         return this.items[1].some((item: ShopItem_T & PrivateStoreSellItem_T) => item.referencePrice > 0 && (item.price >= (item.referencePrice * 5 | 0) || item.price <= Math.trunc(item.referencePrice / 5)));

@@ -1028,13 +1028,13 @@ export class NetworkManager implements IEngineComponent<GameManager> {
             case GamePackets.GameServerPacket_T.PrivateStoreManageListSell: this.items.onPrivateStoreManageListSell(packet); break;
             case GamePackets.GameServerPacket_T.PrivateStoreListSell:
                 this.items.privateStoreSell = GamePackets.readPrivateStoreListSell(packet);
-                this.ui.showPrivateStoreSell(this.items.privateStoreSell);
+                this.ui.showPrivateStoreSell(this.items.privateStoreSell, this.actors.getActor(this.items.privateStoreSell.storePlayerId)?.name);
                 break;
             case GamePackets.GameServerPacket_T.PrivateStoreMsgSell: this.items.onPrivateStoreMsg(packet, this.items.privateStoreSellMsgs); break;
             case GamePackets.GameServerPacket_T.PrivateStoreManageListBuy: this.items.onPrivateStoreManageListBuy(packet); break;
             case GamePackets.GameServerPacket_T.PrivateStoreListBuy:
                 this.items.privateStoreBuy = GamePackets.readPrivateStoreListBuy(packet);
-                this.ui.showPrivateStoreBuy(this.items.privateStoreBuy);
+                this.ui.showPrivateStoreBuy(this.items.privateStoreBuy, this.actors.getActor(this.items.privateStoreBuy.storePlayerId)?.name);
                 break;
             case GamePackets.GameServerPacket_T.PrivateStoreMsgBuy: this.items.onPrivateStoreMsg(packet, this.items.privateStoreBuyMsgs); break;
             case GamePackets.GameServerPacket_T.PackageToList: this.items.onPackageToList(packet); break;
@@ -1119,12 +1119,12 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                 break;
             case GamePackets.GameServerPacket_T.RecipeShopSellList:
                 this.items.recipeShopSellList = GamePackets.readRecipeShopSellList(packet);
-                this.ui.showRecipeShopSellList(this.items.recipeShopSellList);
+                this.ui.showRecipeShopSellList(this.items.recipeShopSellList, this.actors.getActor(this.items.recipeShopSellList.objectId)?.name);
                 break;
             case GamePackets.GameServerPacket_T.RecipeShopItemInfo:
                 this.items.recipeShopItemInfo = GamePackets.readRecipeShopItemInfo(packet);
                 this.items.recipeShopItemInfo.price = this.items.recipeShopSellList?.items.find(item => item.recipeId === this.items.recipeShopItemInfo.recipeId)?.cost || 0; // Interlude sends the price only in the list.
-                this.ui.showRecipeShopItemInfo(this.items.recipeShopItemInfo);
+                this.ui.showRecipeShopItemInfo(this.items.recipeShopItemInfo, this.actors.getActor(this.items.recipeShopItemInfo.objectId)?.name);
                 break;
             case GamePackets.GameServerPacket_T.RecipeShopMsg: this.items.onRecipeShopMsg(packet); break;
             case GamePackets.GameServerPacket_T.HennaEquipList:
