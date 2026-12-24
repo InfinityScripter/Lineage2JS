@@ -65,10 +65,11 @@
 }
 
 // Red edges of the screen while the hero is about to die.
-.ndom-layer > .low-hp {
+.ndom-layer .low-hp {
     position: absolute;
     inset: 0;
-    box-shadow: inset 0 0 120px 20px rgba(200, 16, 8, 0.75);
+    z-index: -1 !important; // under the windows: the layer numbers all its children by itself
+    box-shadow: inset 0 0 100px 6px rgba(200, 16, 8, 0.6);
     pointer-events: none;
     animation: low-hp 1.1s ease-in-out infinite alternate;
 }
