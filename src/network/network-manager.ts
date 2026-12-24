@@ -1335,6 +1335,9 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                     case GamePackets.GameServerExPacket_T.ExDuelEnd: packet.d(); this.ui.setDuelOpponent(null); break;
                     case GamePackets.GameServerExPacket_T.ExDuelUpdateUserInfo: this.ui.setDuelOpponent(GamePackets.readDuelUserInfo(packet)); break;
                     case GamePackets.GameServerExPacket_T.ExRedSky: packet.d(); break; // shortcut: read only, the sky keeps its colour
+                    case GamePackets.GameServerExPacket_T.ExCursedWeaponLocation:
+                        this.ui.setCursedWeapons(Array.from({ length: packet.d() }, () => ({ itemId: packet.d(), isOwned: packet.d() !== 0, x: packet.d(), y: packet.d(), z: packet.d() })));
+                        break;
                     case GamePackets.GameServerExPacket_T.ExUseSharedGroupItem: { // potions and other items with a common reuse time, seconds
                         const itemId = packet.d();
 

@@ -1623,6 +1623,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             const position = this.manRender.player.position;
 
             this.mapWnd.openPosition(position.x, position.y, position.z);
+            network.session.game.requestCursedWeaponLocation();
         };
         this.townMapWnd = this.skin.createTownMapWnd(this.layer);
         this.mainWnd.questWnd.onLocationChange = location => { // NWindow Quest paint 0x100ec51c..57f raises the arrow only for an npc target; clear 0x100ec100.
@@ -3147,6 +3148,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.mapWnd.setPartyMembers(arrMembers);
     }
 
+    public setCursedWeapons(weapons: readonly GamePackets.CursedWeapon_T[]) { this.mapWnd.setCursedWeapons(weapons, this.strings.itemNames); }
     public setMapMarkers(markers: readonly GamePackets.Location_T[]) { this.mapWnd.setTargetLocations(markers); }
 
     public showTownMap(info: GamePackets.TownMap_T) { void this.townMapWnd.show(info); }

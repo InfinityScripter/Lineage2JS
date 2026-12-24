@@ -351,6 +351,7 @@ export enum GameServerExPacket_T {
     PledgeReceiveWarList = 0x3e,
     PledgeReceiveSubPledgeCreated = 0x3f,
     ExRedSky = 0x40,
+    ExCursedWeaponLocation = 0x46,
     ExUseSharedGroupItem = 0x49,
     ExMPCCShowPartyMemberInfo = 0x4a,
     ExDuelAskStart = 0x4b,
@@ -398,6 +399,7 @@ export enum GameClientExPacket_T {
     RequestPledgeSetMemberPowerGrade = 0x1c,
     RequestPledgeMemberInfo = 0x1d,
     RequestPledgeWarList = 0x1e,
+    RequestCursedWeaponLocation = 0x23,
     RequestPledgeReorganizeMember = 0x24,
     RequestExMPCCShowPartyMembersInfo = 0x26,
     RequestDuelStart = 0x27,
@@ -716,6 +718,8 @@ export const HITFLAG_SHLD = 0x40;
 export const HITFLAG_MISS = 0x80;
 
 export type Location_T = { x: number, y: number, z: number };
+
+export type CursedWeapon_T = { itemId: number, isOwned: boolean } & Location_T;
 
 export type InventoryItem_T = { type1: number, objectId: number, itemId: number, count: number, type2: number, customType1: number, isEquipped: boolean, bodyPart: number, enchantLevel: number, customType2: number, augmentationId?: number, mana?: number };
 

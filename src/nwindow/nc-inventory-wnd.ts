@@ -1160,9 +1160,8 @@ export class NCInventoryWnd { // NCConsole 0x10060bc2, NCInventoryWnd::OnCreate 
         const title = this.getItemTitle(item, context, isDetailed);
         const titleWidth = this.measureRuns(isDetailed && context & ItemTooltipContext_T.HideEnchant ? this.getItemTitle(item, context) : title);
         const lines = isDetailed ? this.getItemLines(item, context, price, false, flags) : [];
-        const first = lines.length ? (lines[0].label ? `${lines[0].label} : ${lines[0].value}` : lines[0].value) : "";
         const baseWidth = isDetailed ? Math.max(144, titleWidth) : titleWidth;
-        const width = isDetailed ? Math.max(baseWidth, layer.measureText(first)) : baseWidth; // 0x1002ec3d / 0x1002ecd9: description measured before first-stat width growth.
+        const width = Math.max(baseWidth, ...lines.map(line => layer.measureText(line.label ? `${line.label} : ${line.value}` : line.value))); // the shadow item line is wider than the first one
         const descriptionText = isDetailed ? item.info.description.replace(/\\n/g, "\n") : "";
         const canvas = layer.getManager().canvas;
         const description = descriptionText ? canvas.wrapText(descriptionText, width) : [];

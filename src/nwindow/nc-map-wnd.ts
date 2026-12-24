@@ -6,6 +6,7 @@ import { FontType_T } from "./nwindow-canvas";
 import type { QuestLocation_T } from "./nc-quest-wnd";
 import { SKIN_SLOTS } from "./skin-textures";
 import SysString_T from "./sys-string";
+import type { CursedWeapon_T } from "../network/game-packets";
 import NWindowStyle from "./nwindow-style";
 
 const markerHeadingOffset = Math.PI * 0.5;
@@ -59,13 +60,14 @@ const TEX_MARKER = "L2UI.MinimapWnd.MinimapPos";
 const TEX_SHADOW = "L2UI_CH3.Minimap.MapShadow";
 const TEX_SUN = "L2UI_CH3.Minimap.Map_Sun";
 const TEX_MOON = "L2UI_CH3.Minimap.Map_Moon";
+const TEX_ZARICHE = "L2UI_CH3.Minimap.cursedmapicon01", TEX_AKAMANAH = "L2UI_CH3.Minimap.cursedmapicon02", TEX_BOTH_CURSED = "L2UI_CH3.Minimap.cursedmapicon00";
 const TEX_QUEST = "L2UI_CH3.Minimap.MapIcon_Mark";
 const TEX_BUTTON = SKIN_SLOTS.button;
 const TEX_BUTTON_DOWN = SKIN_SLOTS.buttonDown;
 const arrMaps = Array.from({ length: 6 }, (_, i) => `L2Font-e.Minimap.int_worldmap${i + 1}`);
 
 export class NCMapWnd {
-    public static getTextures() { return [TEX_BACK, TEX_MARKER, TEX_TARGET, TEX_PARTY, TEX_SHADOW, TEX_SUN, TEX_MOON, TEX_QUEST, TEX_BUTTON, TEX_BUTTON_DOWN, TEX_ZOOM_IN, TEX_ZOOM_IN_DOWN, TEX_ZOOM_OUT, TEX_ZOOM_OUT_DOWN, ...NCFrameCtrl.getTextures(), ...NCMinimizedWnd.getTextures(TEX_FOLDED), ...new NCTooltip().getTextures()]; }
+    public static getTextures() { return [TEX_BACK, TEX_MARKER, TEX_TARGET, TEX_PARTY, TEX_SHADOW, TEX_SUN, TEX_MOON, TEX_ZARICHE, `${TEX_ZARICHE}_drop`, TEX_AKAMANAH, `${TEX_AKAMANAH}_drop`, TEX_BOTH_CURSED, TEX_QUEST, TEX_BUTTON, TEX_BUTTON_DOWN, TEX_ZOOM_IN, TEX_ZOOM_IN_DOWN, TEX_ZOOM_OUT, TEX_ZOOM_OUT_DOWN, ...NCFrameCtrl.getTextures(), ...NCMinimizedWnd.getTextures(TEX_FOLDED), ...new NCTooltip().getTextures()]; }
     public readonly element: HTMLDivElement;
     public onShow: () => void = null;
     public onAtlas: () => void = null;
@@ -93,6 +95,8 @@ export class NCMapWnd {
     protected worldY = 0;
     protected worldZ = 0;
     protected readonly arrTargetMarkers: MapTargetMarker_T[] = [];
+    protected cursedWeapons: (CursedWeapon_T & { name: string })[] = [];
+    protected readonly arrCursedMarkers: HTMLDivElement[] = [];
     protected readonly arrPartyMarkers: MapPartyMarker_T[] = [];
     protected readonly tooltip = new NCTooltip();
     protected partyMembers: readonly MapPartyMember_T[] = [];
@@ -445,6 +449,31 @@ export class NCMapWnd {
         this.marker.hidden = x < 12 || x > 316 || y < 12 || y >= 316;
     }
 
+    public setCursedWeapons(weapons: readonly CursedWeapon_T[], names: Record<number, string>) { // MinimapWnd.uc DrawCursedWeapon
+        this.cursedWeapons = weapons.map(weapon => ({ ...weapon, name: names[weapon.itemId] }));
+        this.placeCursedWeapons();
+    }
+
+    protected placeCursedWeapons() {
+        for (const element of this.arrCursedMarkers.splice(0)) element.remove();
+        if (this.mapId) return;
+
+        const cells = new Map<string, { left: number, top: number, icon: string, title: string }>(), size = Math.trunc(arrMapInfo[0].scaleX * (3 * 4096));
+
+        for (const { itemId, isOwned, x, y, name } of this.cursedWeapons) { // DrawGridIcon marks the square of the grid, not the exact place
+            const [left, top] = this.project(x, y, true).map(value => Math.floor(value / size) * size);
+            const other = cells.get(`${left}:${top}`), icon = `${itemId === 8190 ? TEX_ZARICHE : TEX_AKAMANAH}${isOwned ? "" : "_drop"}`;
+
+            cells.set(`${left}:${top}`, { left, top, icon: other ? TEX_BOTH_CURSED : icon, title: other ? `${other.title}\n${name}` : name });
+        }
+        for (const { left, top, icon, title } of cells.values()) {
+            const element = this.layer.tile(this.map, left, top - 12, 60, 72, 0, 0, 60, 72, icon);
+
+            element.title = title;
+            this.arrCursedMarkers.push(element);
+        }
+    }
+
     protected paintTargetMarkers() {
         for (const marker of this.arrTargetMarkers) {
             const x = marker.x - this.viewport.scrollLeft, y = marker.y - this.viewport.scrollTop;
@@ -557,6 +586,7 @@ export class NCMapWnd {
             this.layer.place(marker.element, marker.x, marker.y);
         }
         this.setQuestLocation(this.questLocation);
+        this.placeCursedWeapons();
         this.paintTargetMarkers();
         this.paintPartyMarkers();
     }
