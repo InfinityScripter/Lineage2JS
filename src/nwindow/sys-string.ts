@@ -655,10 +655,15 @@ export enum SysString_T {
     RemovalFee = 1482,
     GemstonesNeeded = 1483,
     WeaponSpecifications = 1489,
+    PartyWindowOptions = 1487,
+    SmallPartyWindow = 1488,
     AugmentationEffects = 1490,
     UnableToTradeDrop = 1491,
     ShadowItemInfo = 1492,
     RemainingMana = 1493,
+    ViewBuffs = 1496,
+    ViewDebuffs = 1497,
+    DisableBuffDebuff = 1498,
 }
 
 export default SysString_T;

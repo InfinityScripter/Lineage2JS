@@ -13,6 +13,7 @@ type EffectSlot_T = { back: HTMLDivElement, icon: HTMLDivElement, debuff: HTMLDi
 const TEX_BACK = "L2UI.EtcWndBack.AbnormalBack";
 const TEX_DEBUFF = "L2UI_CH3.PlayerStatusWnd.debuff";
 const TEX_FRAME = "L2UI_CH3.FrameCtrl.smallbar";
+const COLUMNS = 12, MAX_EFFECTS = 48; // AbnormalStatusWnd.uc NSTATUSICON_MAXCOL, no limit of its own
 
 export class NCAbnormalStatusWnd {
     public static getTextures(): string[] { return [TEX_BACK, TEX_DEBUFF, `${TEX_FRAME}1`, `${TEX_FRAME}2`, `${TEX_FRAME}3`, "NWindow.BlackTexture"]; }
@@ -125,10 +126,10 @@ export class NCAbnormalStatusWnd {
     protected updateLayout() {
         const count = this.effects.length;
         const secondaryCount = this.secondaryEffects.length + (this.shortEffect ? 1 : 0);
-        const rows = Math.ceil(Math.min(count, 30) / 10);
+        const rows = Math.ceil(Math.min(count, MAX_EFFECTS) / COLUMNS);
         const H = secondaryCount ? 26 + rows * 25 : count ? 1 + rows * 25 : 0, layer = this.layer;
 
-        this.width = count > 10 ? 272 : count || secondaryCount ? 12 + Math.max(count, secondaryCount) * 26 : 0;
+        this.width = count > COLUMNS ? 12 + COLUMNS * 26 : count || secondaryCount ? 12 + Math.max(count, secondaryCount) * 26 : 0;
         this.height = H;
         this.element.style.width = `${this.width}px`;
         this.element.style.height = `${H}px`;
@@ -145,20 +146,20 @@ export class NCAbnormalStatusWnd {
     }
 
     protected async loadIcons() {
-        await this.layer.loadTextures([...new Set([...this.effects.slice(0, 30), ...this.secondaryEffects, ...(this.shortEffect ? [this.shortEffect] : [])].map(effect => this.getIcon(effect)))]);
+        await this.layer.loadTextures([...new Set([...this.effects.slice(0, MAX_EFFECTS), ...this.secondaryEffects, ...(this.shortEffect ? [this.shortEffect] : [])].map(effect => this.getIcon(effect)))]);
         this.updateLayout();
         this.update();
     }
 
     protected getSlotAt(x: number, y: number): number {
         x -= 12;
-        if (x < 0 || x > 270 || y < 0 || y > 108) return -1;
+        if (x < 0 || x >= COLUMNS * 26 || y < 0) return -1;
 
-        const slot = Math.trunc(y / 27) * 10 + Math.trunc(x / 27);
+        const slot = Math.trunc(y / 25) * COLUMNS + Math.trunc(x / 26);
 
-        const secondaryStart = Math.ceil(Math.min(this.effects.length, 30) / 10) * 10;
+        const secondaryStart = Math.ceil(Math.min(this.effects.length, MAX_EFFECTS) / COLUMNS) * COLUMNS;
 
-        return slot < Math.min(this.effects.length, 30) || slot >= secondaryStart && slot < secondaryStart + this.secondaryEffects.length + (this.shortEffect ? 1 : 0) ? slot : -1;
+        return slot < Math.min(this.effects.length, MAX_EFFECTS) || slot >= secondaryStart && slot < secondaryStart + this.secondaryEffects.length + (this.shortEffect ? 1 : 0) ? slot : -1;
     }
 
     protected setHoveredSlot(slot: number) {
@@ -212,13 +213,13 @@ export class NCAbnormalStatusWnd {
     }
 
     protected update() { // NCAbnormalStatusWnd: NWindow RVA 0x10e560 layout, 0x10eef0 countdown and flashing.
-        const strings = this.layer.getManager().strings, secondaryRow = Math.ceil(Math.min(this.effects.length, 30) / 10);
+        const strings = this.layer.getManager().strings, secondaryRow = Math.ceil(Math.min(this.effects.length, MAX_EFFECTS) / COLUMNS);
         let index = 0;
 
-        for (let i = 0; i < Math.min(this.effects.length, 30); i++) {
+        for (let i = 0; i < Math.min(this.effects.length, MAX_EFFECTS); i++) {
             const effect = this.effects[i], skill = strings.skillInfos[`${effect.id}:${effect.level}`];
 
-            this.paintSlot(index++, 13 + i % 10 * 26, 1 + Math.floor(i / 10) * 25, effect, effect.alpha, !!(skill && skill.isDebuff), effect.duration);
+            this.paintSlot(index++, 13 + i % COLUMNS * 26, 1 + Math.floor(i / COLUMNS) * 25, effect, effect.alpha, !!(skill && skill.isDebuff), effect.duration);
         }
 
         if (this.shortEffect) {
@@ -240,7 +241,7 @@ export class NCAbnormalStatusWnd {
     }
 
     protected updateTooltip() {
-        const secondaryRow = Math.ceil(Math.min(this.effects.length, 30) / 10), extraSlot = this.hoveredSlot - secondaryRow * 10;
+        const secondaryRow = Math.ceil(Math.min(this.effects.length, MAX_EFFECTS) / COLUMNS), extraSlot = this.hoveredSlot - secondaryRow * COLUMNS;
         const isShort = this.shortEffect && extraSlot === 0, isSecondary = extraSlot >= (this.shortEffect ? 1 : 0);
         const effect = this.hoveredSlot < 0 ? null : isShort ? this.shortEffect : isSecondary ? this.secondaryEffects[extraSlot - (this.shortEffect ? 1 : 0)] : this.effects[this.hoveredSlot];
 
@@ -255,8 +256,8 @@ export class NCAbnormalStatusWnd {
 
         if (!effect) return;
 
-        const x = isShort ? 13 : isSecondary ? 13 + extraSlot * 26 : 13 + this.hoveredSlot % 10 * 26;
-        const y = 1 + (isShort || isSecondary ? secondaryRow : Math.floor(this.hoveredSlot / 10)) * 25;
+        const x = isShort ? 13 : isSecondary ? 13 + extraSlot * 26 : 13 + this.hoveredSlot % COLUMNS * 26;
+        const y = 1 + (isShort || isSecondary ? secondaryRow : Math.floor(this.hoveredSlot / COLUMNS)) * 25;
 
         const left = parseFloat(this.element.style.left) + x, top = parseFloat(this.element.style.top) + y;
 

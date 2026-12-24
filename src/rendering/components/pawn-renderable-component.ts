@@ -144,6 +144,14 @@ export class PawnRenderableComponent extends ObjectComponent<BaseActor> {
         this.prepareActorView();
     }
 
+    public setStealthAlpha(alpha: number): void { // a running fade of the view distance goes first
+        const type = this.getParent().getUnrealScriptProperty("L2ActorViewtype") as EActorViewType_T;
+
+        if (type !== EActorViewType_T.EAVT_InSight && type !== EActorViewType_T.EAVT_None) return;
+        if (alpha < 0) this.clearAlphaTexModifier();
+        else this.setAlphaTexModifier(alpha);
+    }
+
     public setActorViewType(type: EActorViewType_T): boolean {
         const pawn = this.getParent(), previous = pawn.getUnrealScriptProperty("L2ActorViewtype") as EActorViewType_T;
 
