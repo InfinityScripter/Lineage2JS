@@ -36,7 +36,7 @@ class NCGMDetailStatusPage extends NCDetailStatusWnd {
 
         super.drawText(x, y, text, color, align);
     }
-    protected paint() {
+    public paint() {
         super.paint();
         if (!this.status) return;
 

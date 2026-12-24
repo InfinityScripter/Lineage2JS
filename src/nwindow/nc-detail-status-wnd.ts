@@ -2,10 +2,11 @@ import type NDomLayer from "./ndom";
 import { FontType_T } from "./nwindow-canvas";
 import EXPERIENCE_TABLE from "../game/experience";
 import type { UserInfo_T, ClanInfo_T, HennaStatus_T } from "../network/game-packets";
+import { drawCrest } from "./nc-siege-info-wnd";
 import SysString_T from "./sys-string";
 import NWindowStyle from "./nwindow-style";
 
-export type DetailStatus_T = Pick<UserInfo_T, "name" | "title" | "classId" | "clanId" | "level" | "exp" | "sp" | "str" | "dex" | "con" | "int" | "wit" | "men" | "curHp" | "maxHp" | "curMp" | "maxMp" | "curCp" | "maxCp" | "curLoad" | "maxLoad" | "pAtk" | "pDef" | "accuracy" | "critical" | "atkSpd" | "mAtk" | "mDef" | "evasion" | "castSpd" | "runSpd" | "walkSpd" | "moveMultiplier" | "karma" | "pkKills" | "pvpKills" | "recommendations" | "recommendationsLeft" | "isHero" | "isNoble"> & { isRunning?: boolean };
+export type DetailStatus_T = Pick<UserInfo_T, "name" | "title" | "classId" | "clanId" | "pledgeClass" | "level" | "exp" | "sp" | "str" | "dex" | "con" | "int" | "wit" | "men" | "curHp" | "maxHp" | "curMp" | "maxMp" | "curCp" | "maxCp" | "curLoad" | "maxLoad" | "pAtk" | "pDef" | "accuracy" | "critical" | "atkSpd" | "mAtk" | "mDef" | "evasion" | "castSpd" | "runSpd" | "walkSpd" | "moveMultiplier" | "karma" | "pkKills" | "pvpKills" | "recommendations" | "recommendationsLeft" | "isHero" | "isNoble"> & { isRunning?: boolean };
 
 const TEX_BACK = "L2UI_CH3.PlayerStatusWnd.myinfo_back";
 const TEX_HP = "L2UI_CH3.PlayerStatusWnd.ps_hpbar";
@@ -16,7 +17,8 @@ const arrWeight = [1, 2, 3, 4, 5].map(index => `L2UI_CH3.PlayerStatusWnd.ps_weig
 const TEX_HERO = "L2UI_CH3.PlayerStatusWnd.myinfo_heroicon";
 const TEX_NOBLE = "L2UI_CH3.PlayerStatusWnd.myinfo_nobleicon";
 const VALUE_COLOR = NWindowStyle.VALUE_COLOR;
-const arrLabels = [[SysString_T.ClanNameLabel, 15, 25], [SysString_T.Level, 15, 46], [SysString_T.Combat, 22, 110], [SysString_T.PhysicalAttack, 16, 132], [SysString_T.PhysicalDefense, 16, 147], [SysString_T.Accuracy, 16, 162], [SysString_T.Critical, 16, 177], [SysString_T.AttackSpeed, 16, 192], [SysString_T.BasicStats, 22, 214], [SysString_T.MagicAttack, 137, 132], [SysString_T.MagicDefense, 137, 148], [SysString_T.Evasion, 137, 163], [SysString_T.Speed, 137, 178], [SysString_T.CastingSpeed, 137, 193], [SysString_T.Strength, 16, 236], [SysString_T.Dexterity, 96, 236], [SysString_T.Constitution, 177, 236], [SysString_T.Intelligence, 16, 252], [SysString_T.Wit, 96, 252], [SysString_T.Mentality, 177, 252], [SysString_T.SocialStats, 22, 273], [SysString_T.Karma, 16, 294], [SysString_T.PvPPK, 137, 294], [SysString_T.EvalScore, 16, 310], [SysString_T.RecRemaining, 137, 310]];
+const FIRST_RANK = 1385; // GetUserRankString: Vagabond, Vassal, ... Duke
+const arrLabels = [[SysString_T.ClanNameLabel, 15, 25], [SysString_T.Level, 15, 46], [1432, 150, 46], [SysString_T.Combat, 22, 110], [SysString_T.PhysicalAttack, 16, 132], [SysString_T.PhysicalDefense, 16, 147], [SysString_T.Accuracy, 16, 162], [SysString_T.Critical, 16, 177], [SysString_T.AttackSpeed, 16, 192], [SysString_T.BasicStats, 22, 214], [SysString_T.MagicAttack, 137, 132], [SysString_T.MagicDefense, 137, 148], [SysString_T.Evasion, 137, 163], [SysString_T.Speed, 137, 178], [SysString_T.CastingSpeed, 137, 193], [SysString_T.Strength, 16, 236], [SysString_T.Dexterity, 96, 236], [SysString_T.Constitution, 177, 236], [SysString_T.Intelligence, 16, 252], [SysString_T.Wit, 96, 252], [SysString_T.Mentality, 177, 252], [SysString_T.SocialStats, 22, 273], [SysString_T.Karma, 16, 294], [SysString_T.PvPPK, 137, 294], [SysString_T.EvalScore, 16, 310], [SysString_T.RecRemaining, 137, 310]];
 
 export class NCDetailStatusWnd { // C4 NWindow RVA 0x110c90 (paint), 0x10def0 (textures).
     public static getTextures() { return [TEX_BACK, TEX_HP, TEX_MP, TEX_CP, TEX_EXP, TEX_HERO, TEX_NOBLE, ...arrWeight, "L2UI.NWindow.Number"]; }
@@ -24,6 +26,7 @@ export class NCDetailStatusWnd { // C4 NWindow RVA 0x110c90 (paint), 0x10def0 (t
     protected readonly values: HTMLDivElement;
     protected readonly bars: HTMLDivElement[];
     protected readonly rank: HTMLDivElement;
+    public getCrest: () => CanvasImageSource = null;
     protected status: DetailStatus_T = null;
     protected clan: ClanInfo_T = null;
     protected henna: HennaStatus_T = null;
@@ -34,7 +37,7 @@ export class NCDetailStatusWnd { // C4 NWindow RVA 0x110c90 (paint), 0x10def0 (t
         for (const [id, x, y] of arrLabels) layer.text(this.element, layer.getManager().getSysString(id), [SysString_T.Combat, SysString_T.BasicStats, SysString_T.SocialStats].includes(id) ? NWindowStyle.DEFAULT_COLOR : NWindowStyle.MUTED_LABEL_COLOR, FontType_T.SMALL, x, y);
 
         this.bars = [[35, 59, TEX_HP], [35, 73, TEX_MP], [156, 59, TEX_CP], [35, 87, TEX_EXP], [156, 73, arrWeight[0]]].map(([x, y, texture]) => layer.tile(this.element, x as number, y as number, 85, 12, 0, 0, 8, 12, texture as string));
-        this.rank = layer.tile(this.element, 192, 40, 13, 15, 0, 0, 13, 15, TEX_HERO);
+        this.rank = layer.tile(this.element, 231, 10, 13, 15, 0, 0, 13, 15, TEX_HERO);
         this.rank.hidden = true;
         this.bars.forEach(bar => bar.hidden = true);
         this.values = layer.createWindow(0, 0, 256, 335, this.element);
@@ -53,7 +56,7 @@ export class NCDetailStatusWnd { // C4 NWindow RVA 0x110c90 (paint), 0x10def0 (t
         this.layer.text(this.values, text, color, FontType_T.SMALL, Math.trunc(x), Math.trunc(y));
     }
 
-    protected paint() {
+    public paint() {
         const info = this.status;
 
         if (!info) return;
@@ -110,12 +113,10 @@ export class NCDetailStatusWnd { // C4 NWindow RVA 0x110c90 (paint), 0x10def0 (t
 
         if (title) this.drawText(15, 9, title, NWindowStyle.CHARACTER_TITLE_COLOR);
         this.drawText(title ? layer.measureText(title) + 21 : 15, 9, name, (NWindowStyle.RED_COLOR | (255 - karmaColor) << 8 | (255 - karmaColor)) >>> 0);
-        this.drawText(
-            layer.measureText(layer.getManager().getSysString(SysString_T.ClanNameLabel)) + 20,
-            25,
-            this.clan && this.clan.clanId === info.clanId ? this.clan.name : layer.getManager().getSysString(SysString_T.NoClan),
-            NWindowStyle.DEFAULT_COLOR
-        );
+        const isInClan = !!this.clan && this.clan.clanId === info.clanId, hasCrest = isInClan && !!this.getCrest && drawCrest(layer, this.values, 68, 25, 16, this.getCrest());
+
+        this.drawText(hasCrest ? 88 : 68, 25, isInClan ? this.clan.name : layer.getManager().getSysString(SysString_T.NoClan), isInClan ? VALUE_COLOR : NWindowStyle.DEFAULT_COLOR);
+        this.drawText(188, 46, layer.getManager().strings.sysStrings[FIRST_RANK + info.pledgeClass]);
         this.drawText(35, 46, `${info.level} ${layer.getManager().getClassName(info.classId)}`);
 
         [info.pAtk, info.pDef, info.accuracy, info.critical, info.atkSpd].forEach((value, index) => this.drawText(114, 132 + index * 15, String(value), VALUE_COLOR, "right"));

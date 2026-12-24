@@ -258,7 +258,7 @@ export class NetworkCommunity {
         const requestorId = packet.d(), unitName = packet.S();
 
         if (packet.getRemaining()) packet.d(); // sub-unit type, followed by the clan name
-        const pledgeName = packet.getRemaining() ? `${packet.S()} (${unitName})` : unitName;
+        const clanName = packet.getRemaining() ? packet.S() : unitName, pledgeName = clanName === unitName ? clanName : `${clanName} (${unitName})`;
 
         if (requestorId <= 0 || !pledgeName) throw new Error("Invalid AskJoinPledge payload.");
 
@@ -408,6 +408,7 @@ export class NetworkCommunity {
         if (!info || info.allyId !== allyId) this.network.session.game.requestPledgeInfo(clanId);
         this.seedPledgeCrests(clanId, crestId, allyCrestId);
         this.updateGMCharacterInfo();
+        if (info && info.crestId !== crestId) this.network.ui.updateClanCrest();
     }
 
     public onPledgeStatusChanged(packet: PacketReader) {
@@ -470,9 +471,9 @@ export class NetworkCommunity {
 
         this.clanInfo = { leaderId: 0, clanId, name, leaderName, crestId, level, hasCastle, hasHideout, rank, reputation, dissolving, allyId, allyName, allyCrestId, isAtWar };
         this.updatePledgeInfo(clanId, crestId, allyId, allyCrestId, 0);
-        if (pledgeType === 0) this.clanMembers.clear();
+        for (const member of [...this.clanMembers.values()]) if (member.pledgeType === pledgeType) this.clanMembers.delete(member.name);
         this.network.ui.setClan(this.clanInfo);
-        this.network.ui.clearClanMembers();
+        this.network.ui.clearClanMembers(pledgeType);
         for (const member of members) {
             this.clanMembers.set(member.name, member);
             this.network.ui.addClanMember(member);
@@ -480,7 +481,9 @@ export class NetworkCommunity {
     }
 
     public onPledgeShowMemberListUpdate(packet: PacketReader) {
-        const member = this.readClanMemberUpdate(packet);
+        const member = this.readClanMemberUpdate(packet), known = this.clanMembers.get(member.name);
+
+        if (!member.isOnline && known) member.pledgeType = known.pledgeType; // the server writes 0 for a member who left the game
 
         this.setClanMember(member);
         this.network.ui.updateClanMember(member);
@@ -765,15 +768,14 @@ export class NetworkCommunity {
         privs.set(packet.b(packet.getRemaining()));
 
         this.pledgePower = privs;
-        this.network.ui.setPledgePower(privs);
+        this.network.ui.setRankPower(privs);
     }
 
     public onPledgeReceivePowerInfo(packet: PacketReader) {
-        const grade = packet.d(), privs = new Uint8Array(32);
+        const grade = packet.d(), name = packet.S(), privs = new Uint8Array(32);
 
-        packet.S();
         privs.set(packet.b(4));
-        this.network.ui.setPledgePower(privs, grade);
+        this.network.ui.setMemberPower(name, grade, privs);
     }
 
     public getHeroCrest(crestId: number, isAlly: boolean): HTMLCanvasElement {
@@ -793,7 +795,10 @@ export class NetworkCommunity {
             if (isAlly) info.allyCrest = canvas;
             else info.crest = canvas;
         }
-        if (!isAlly) this.updateGMCharacterInfo();
+        if (isAlly) return;
+
+        this.updateGMCharacterInfo();
+        this.network.ui.updateClanCrest();
     }
 
     protected seedPledgeCrests(clanId: number, crestId: number, allyCrestId: number) {
@@ -892,7 +897,17 @@ export class NetworkCommunity {
         return target && (target.kind === "user" || target.kind === "player") ? target : null;
     }
 
-    public invitePledge(objectId: number) { if (this.network.actors.inWorld) this.network.session.game.requestJoinPledge(objectId); }
+    public invitePledge(objectId: number, pledgeType = 0) { if (this.network.actors.inWorld) this.network.session.game.requestJoinPledge(objectId, pledgeType); }
+
+    public requestPledgeRanks() { if (this.network.actors.inWorld) this.network.session.game.requestPledgeRanks(); }
+
+    public requestPledgeMemberInfo(pledgeType: number, name: string) { if (this.network.actors.inWorld) this.network.session.game.requestPledgeMemberInfo(pledgeType, name); }
+
+    public requestPledgeWarList(page: number, tab: number) { if (this.network.actors.inWorld) this.network.session.game.requestPledgeWarList(page, tab); }
+
+    public requestPledgeApprentice(isAssigned: boolean, memberName: string, apprenticeName: string) { if (this.network.actors.inWorld) this.network.session.game.requestPledgeApprentice(isAssigned, memberName, apprenticeName); }
+
+    public requestPledgeMove(memberName: string, pledgeType: number, replacedName: string) { if (this.network.actors.inWorld) this.network.session.game.requestPledgeMove(memberName, pledgeType, replacedName); }
 
     public withdrawPledge() { if (this.network.actors.inWorld) this.network.session.game.requestWithdrawalPledge(); }
 

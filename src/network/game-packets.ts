@@ -216,6 +216,7 @@ export enum GameServerPacket_T {
     PetInfo = 0xb1,
     PetItemList = 0xb2,
     PetInventoryUpdate = 0xb3,
+    AllianceInfo = 0xb4,
     PetStatusUpdate = 0xb5,
     PetDelete = 0xb6,
     PrivateStoreManageListBuy = 0xb7,
@@ -340,7 +341,13 @@ export enum GameServerExPacket_T {
     ExAskJoinPartyRoom = 0x34,
     ExListPartyMatchingWaitingRoom = 0x35,
     ExShowScreenMessage = 0x38,
+    PledgeSkillList = 0x39,
+    PledgeSkillListAdd = 0x3a,
+    PledgePowerGradeList = 0x3b,
     PledgeReceivePowerInfo = 0x3c,
+    PledgeReceiveMemberInfo = 0x3d,
+    PledgeReceiveWarList = 0x3e,
+    PledgeReceiveSubPledgeCreated = 0x3f,
     ExRedSky = 0x40,
     ExUseSharedGroupItem = 0x49,
     ExDuelAskStart = 0x4b,
@@ -382,8 +389,13 @@ export enum GameClientExPacket_T {
     AnswerJoinPartyRoom = 0x15,
     RequestListPartyMatchingWaitingRoom = 0x16,
     RequestExitPartyMatchingWaitingRoom = 0x17,
+    RequestPledgeSetAcademyMaster = 0x19,
+    RequestPledgePowerGradeList = 0x1a,
     RequestPledgeMemberPowerInfo = 0x1b,
     RequestPledgeSetMemberPowerGrade = 0x1c,
+    RequestPledgeMemberInfo = 0x1d,
+    RequestPledgeWarList = 0x1e,
+    RequestPledgeReorganizeMember = 0x24,
     RequestDuelStart = 0x27,
     RequestDuelAnswerStart = 0x28,
     RequestConfirmTargetItem = 0x29,
@@ -1129,6 +1141,41 @@ export type AllyInvite_T = { requestorId: number, requestorName: string, allyNam
 export type PledgeWar_T = { pledgeName: string, charName: string };
 export type Crest_T = { crestId: number, data: Uint8Array };
 export type PledgeCrestLarge_T = { clanId: number, crestId: number, data: Uint8Array };
+export type PledgeSkill_T = { id: number, level: number };
+export type PledgeRank_T = { grade: number, members: number };
+export type PledgeMemberInfo_T = { pledgeType: number, name: string, title: string, grade: number, unitName: string, sponsorName: string };
+export type PledgeWarList_T = { tab: number, page: number, clans: { name: string, state: number }[] };
+export type PledgeUnit_T = { pledgeType: number, name: string, leaderName: string };
+
+function readCount(packet: PacketReader, entrySize: number) {
+    const count = packet.d();
+
+    if (count < 0 || count > packet.getRemaining() / entrySize) throw new Error(`Invalid clan list count '${count}'.`);
+
+    return count;
+}
+
+export function readPledgeSkillList(packet: PacketReader): PledgeSkill_T[] { return Array.from({ length: readCount(packet, 8) }, () => ({ id: packet.d(), level: packet.d() })); }
+export function readPledgePowerGradeList(packet: PacketReader): PledgeRank_T[] { return Array.from({ length: readCount(packet, 8) }, () => ({ grade: packet.d(), members: packet.d() })); }
+export function readPledgeMemberInfo(packet: PacketReader): PledgeMemberInfo_T { return { pledgeType: packet.d(), name: packet.S(), title: packet.S(), grade: packet.d(), unitName: packet.S(), sponsorName: packet.S() }; }
+
+export function readPledgeWarList(packet: PacketReader): PledgeWarList_T { // the server counts dispersed clans too but writes nothing for them
+    const tab = packet.d(), page = packet.d(), clans: PledgeWarList_T["clans"] = [];
+
+    packet.d();
+    while (packet.getRemaining()) {
+        clans.push({ name: packet.S(), state: packet.d() });
+        packet.d();
+    }
+
+    return { tab, page, clans };
+}
+
+export function readPledgeUnit(packet: PacketReader): PledgeUnit_T {
+    packet.d();
+
+    return { pledgeType: packet.d(), name: packet.S(), leaderName: packet.S() };
+}
 
 export function readPledgeWar(packet: PacketReader, isCharFirst: boolean): PledgeWar_T { // StartPledgeWar writes S char, S pledge; Stop/SurrenderPledgeWar write S pledge, S char.
     const first = packet.S(), second = packet.S();

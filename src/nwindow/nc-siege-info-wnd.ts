@@ -30,7 +30,7 @@ function getCrestUrl(crest: CanvasImageSource) {
     return cacheCrestUrls.get(crest);
 }
 
-function drawCrest(layer: NDomLayer, parent: HTMLElement, x: number, y: number, width: number, crest: CanvasImageSource) { // NWindow 0x100131f0: 16x12 sampled from v=4
+export function drawCrest(layer: NDomLayer, parent: HTMLElement, x: number, y: number, width: number, crest: CanvasImageSource) { // NWindow 0x100131f0: 16x12 sampled from v=4
     if (!crest) return false;
 
     const element = layer.createWindow(x, y, width, 12, parent);

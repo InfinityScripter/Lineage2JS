@@ -12,6 +12,7 @@ import NCChatFilterWnd from "./nc-chat-filter-wnd";
 import L2FriendTree from "./l2-friend-tree";
 import L2ChatWnd from "./l2-chat-wnd";
 import MessengerWnd from "./messenger-wnd";
+import NCClanDrawerWnd from "./nc-clan-drawer-wnd";
 import NCClanWnd from "./nc-clan-wnd";
 import NCCommandInfoWnd from "./nc-command-info-wnd";
 import NCCommunityWnd from "./nc-community-wnd";
@@ -21,6 +22,7 @@ import NCDetailStatusWnd from "./nc-detail-status-wnd";
 import NCDialogBox from "./nc-dialog-box";
 import NCFishViewportWnd from "./nc-fish-viewport-wnd";
 import NCGMClanWnd from "./nc-gm-clan-wnd";
+import NCInviteClanWnd from "./nc-invite-clan-wnd";
 import NCGMDetailStatusWnd from "./nc-gm-detail-status-wnd";
 import NCGMInventoryWnd from "./nc-gm-inventory-wnd";
 import NCGMMagicSkillWnd from "./nc-gm-magic-skill-wnd";
@@ -73,7 +75,6 @@ import NCPetitionWnd from "./nc-petition-wnd";
 import NCPetitionFeedBackWnd from "./nc-petition-feedback-wnd";
 import NCGMSnoopWnd, { NCGMSnoopManager } from "./nc-gm-snoop-wnd";
 import NCPlayerStatusWnd from "./nc-player-status-wnd";
-import NCPledgePowerWnd from "./nc-pledge-power-wnd";
 import NCPrivateBuyWnd from "./nc-private-buy-wnd";
 import NCPrivateShopWnd from "./nc-private-shop-wnd";
 import NCQuestWnd from "./nc-quest-wnd";
@@ -107,15 +108,16 @@ export type MessengerWndView_T = Pick<MessengerWnd, "element" | "folded" | "onSe
 export type L2ChatWndView_T = Pick<L2ChatWnd, "element" | "onClose" | "onSend" | "getPeer" | "getActive" | "isVisible" | "setPeer" | "setVisible" | "show" | "clearEdit" | "reset" | "addMessage">;
 
 export type ChatWndView_T = Pick<NCChatWnd, "onFriends" | "setLoadingAssets" | "getFilter" | "setFilter" | "onOptions" | "onHideOptions" | "addCreatureSay" | "addSystemMessage" | "dispatchCommand" | "element" | "focusInput" | "isInputFocused" | "isVisible" | "onBuildCommand" | "onCommand" | "onExpandText" | "onSend" | "placeOnScreen" | "resetLayout" | "resetRecipients" | "sendText" | "startWhisper" | "setOldChatting" | "setPledgeChat" | "setSystemMessageFilters" | "setSystemMsgWnd" | "setVisible">;
-export type ClanWndView_T = Pick<NCClanWnd, "addMember" | "clearMembers" | "deleteMember" | "element" | "onAction" | "setClan" | "setStatus" | "setStrings" | "setVisible" | "updateMember">;
+export type ClanDrawerWndView_T = Pick<NCClanDrawerWnd, "addSkill" | "element" | "getCrest" | "getPartyLoot" | "hide" | "onCrest" | "onDismiss" | "requests" | "setMemberInfo" | "setMemberPower" | "setRankPower" | "setRanks" | "setSkills" | "setWars" | "toggle" | "updateCrest">;
+export type ClanWndView_T = Pick<NCClanWnd, "addMember" | "clan" | "clearMembers" | "deleteMember" | "element" | "getLevel" | "getMembers" | "getOwnUnit" | "getSelected" | "getUnitLabel" | "getUnits" | "hasRight" | "isLeader" | "isTitled" | "onAction" | "onChange" | "onHide" | "onSelection" | "setClan" | "setStatus" | "setStrings" | "setUnit" | "setVisible" | "shownUnit" | "status" | "units" | "updateMember">;
 export type CommandInfoWndView_T = Pick<NCCommandInfoWnd, "addChat" | "closeChannel" | "element" | "getIsInChannel" | "isVisible" | "onLeave" | "onOust" | "onSay" | "onUpdate" | "open" | "placeOnScreen" | "setInfo" | "setVisible" | "tick">;
 export type CommunityWndView_T = Pick<NCCommunityWnd, "element" | "hide" | "isVisible" | "onAction" | "onRequest" | "openClan" | "placeOnScreen" | "setBoard" | "setVisible" | "toggle" | "viewer">;
 export type DeliverWndView_T = Pick<NCDeliverWnd, "element" | "getGrid" | "getItems" | "getPressedItem" | "getTargetId" | "isPreviewMode" | "isSellMode" | "isStoreMode" | "isVisible" | "onConfirm" | "onFocusDialog" | "onHide" | "onHideTooltip" | "onMove" | "onSelect" | "onTooltip" | "placeOnScreen" | "setVisible" | "showPackage" | "transfer">;
-export type DetailStatusWndView_T = Pick<NCDetailStatusWnd, "element" | "setClan" | "setHenna" | "setStatus">;
+export type DetailStatusWndView_T = Pick<NCDetailStatusWnd, "element" | "getCrest" | "paint" | "setClan" | "setHenna" | "setStatus">;
 export type DialogBoxView_T = Pick<NCDialogBox, "element" | "focus" | "hide" | "isInGame" | "isOpen" | "isYesNo" | "owner" | "placeOnScreen" | "show" | "showQuantity" | "showText" | "textEditor">;
 export type WarningDialogBoxView_T = Pick<NCWarningDialogBox, "element" | "hide" | "isOpen" | "onExit" | "placeOnScreen" | "showWarning">;
 export type FishViewportWndView_T = Pick<NCFishViewportWnd, "element" | "end" | "getViewportCanvas" | "init" | "isVisible" | "placeOnScreen" | "setVisible" | "start" | "tick" | "update">;
-export type GMClanWndView_T = Pick<NCGMClanWnd, "element" | "isVisible" | "onAction" | "onRequest" | "placeOnScreen" | "setInfo" | "setStatus" | "setStrings" | "setVisible" | "toggle">;
+export type GMClanWndView_T = Pick<NCGMClanWnd, "element" | "isVisible" | "onRequest" | "placeOnScreen" | "setInfo" | "setStatus" | "setStrings" | "setVisible" | "toggle">;
 export type GMDetailStatusWndView_T = Pick<NCGMDetailStatusWnd, "element" | "isVisible" | "onRequest" | "placeOnScreen" | "setCharacterInfo" | "setClan" | "setVisible" | "toggle">;
 export type GMInventoryWndView_T = Pick<NCGMInventoryWnd, "element" | "isVisible" | "onRequest" | "placeOnScreen" | "setInventoryInfo" | "setVisible" | "toggle">;
 export type GMMagicSkillWndView_T = Pick<NCGMMagicSkillWnd, "element" | "isVisible" | "onRequest" | "placeOnScreen" | "setSkillInfo" | "setVisible" | "skillWnd" | "toggle">;
@@ -164,7 +166,7 @@ export type PartyWndView_T = Pick<NCPartyWnd, "addMember" | "deleteAll" | "delet
 export type PetStatusWndView_T = Pick<NCPetStatusWnd, "element" | "isVisible" | "onTargetAction" | "placeOnScreen" | "resetGauge" | "setEffects" | "setInfo" | "setRemainTime" | "setVisible" | "showStatus" | "tick">;
 export type PetWndView_T = Pick<NCPetWnd, "element" | "getItemOwner" | "isVisible" | "onAction" | "onDropItem" | "onGetItem" | "onHideBag" | "onRename" | "onUseItem" | "setActions" | "setInfo" | "setItems" | "setRenameAvailable" | "setVisible">;
 export type PlayerStatusWndView_T = Pick<NCPlayerStatusWnd, "element" | "isVisible" | "onClick" | "placeOnScreen" | "setRegenStatus" | "setStatus" | "setVisible">;
-export type PledgePowerWndView_T = Pick<NCPledgePowerWnd, "element" | "onGrade" | "onSave" | "placeOnScreen" | "setGrade" | "setPower" | "setVisible" | "showFor">;
+export type InviteClanWndView_T = Pick<NCInviteClanWnd, "element" | "onInvite" | "placeOnScreen" | "setVisible" | "show">;
 export type PrivateBuyWndView_T = Pick<NCPrivateBuyWnd, "canMove" | "element" | "getGrid" | "getItems" | "getMaxCount" | "getOwnedCount" | "getOwnerId" | "getPressedItem" | "getTooltipCount" | "isOwnMode" | "isPreviewMode" | "isSellMode" | "isStoreMode" | "isVisible" | "needsPriceConfirmation" | "onClose" | "onConfirm" | "onFocusDialog" | "onHide" | "onHideTooltip" | "onMessage" | "onMove" | "onQuit" | "onSelect" | "onTooltip" | "placeOnScreen" | "setLimit" | "reset" | "setVisible" | "showBuyStore" | "showManageBuyStore" | "transfer">;
 export type PrivateShopWndView_T = Pick<NCPrivateShopWnd, "element" | "getGrid" | "getItems" | "getOriginalCount" | "getOwnerId" | "getPackageChecked" | "getPressedItem" | "isOwnMode" | "isPackageMode" | "isPreviewMode" | "isSellMode" | "isStoreMode" | "isVisible" | "needsPriceConfirmation" | "onClose" | "onConfirm" | "onFocusDialog" | "onHide" | "onHideTooltip" | "onMessage" | "onMove" | "onQuit" | "onSelect" | "onTooltip" | "placeOnScreen" | "setLimit" | "reset" | "setVisible" | "showManageStore" | "showStore" | "transfer">;
 export type QuestListInfoWndView_T = Pick<NCQuestListInfoWnd, "element" | "isVisible" | "onLocation" | "placeOnScreen" | "setVisible" | "show">;
@@ -186,7 +188,7 @@ export type SummonedWndView_T = Pick<NCSummonedWnd, "element" | "isVisible" | "o
 export type SystemMenuWndView_T = Pick<NCSystemMenuWnd, "updateKeyBindings" | "element" | "isVisible" | "onSelect" | "placeOnScreen" | "setVisible">;
 export type TargetStatusWndView_T = Pick<NCTargetStatusWnd, "element" | "isVisible" | "onClose" | "placeOnScreen" | "setTarget" | "setVisible">;
 export type TradeWndView_T = Pick<NCTradeWnd, "clearSelection" | "element" | "getPressedItem" | "isVisible" | "onConfirm" | "onFocusDialog" | "onHideTooltip" | "onOffer" | "onSelect" | "onTooltip" | "placeOnScreen" | "recalculateRows" | "reset" | "setItems" | "setNames" | "setVisible">;
-export type TrainWndView_T = Pick<NCTrainWnd, "element" | "isVisible" | "onAquire" | "onAquireInfo" | "onEnchant" | "onInfo" | "placeOnScreen" | "setStatus" | "setVisible" | "showAquireInfo" | "showAquireList" | "showEnchantInfo" | "showEnchantList">;
+export type TrainWndView_T = Pick<NCTrainWnd, "element" | "getReputation" | "isVisible" | "onAquire" | "onAquireInfo" | "onEnchant" | "onInfo" | "placeOnScreen" | "setStatus" | "setVisible" | "showAquireInfo" | "showAquireList" | "showEnchantInfo" | "showEnchantList">;
 export type VIPShopWndView_T = Pick<NCVIPShopWnd, "clear" | "element" | "isVisible" | "onConfirm" | "onHide" | "onSelect" | "placeOnScreen" | "setVisible" | "show">;
 export type ZoneTitleWndView_T = Pick<NCZoneTitleWnd, "clear" | "element" | "placeOnScreen" | "reset" | "tick" | "updateZone">;
 export type RecordMarkView_T = Pick<RecordMark, "element" | "placeOnScreen" | "setVisible" | "update">;
@@ -209,7 +211,7 @@ export class Skin {
     public getTextures(strings: GameStrings_T): string[] {
         return [
             ...NCPluginPanel.getTextures(),
-            ...NCLoginWnd.getTextures(), ...NCReplayWnd.getTextures(), ...NCReplayLogoWnd.getTextures(), ...NCLoginServerWnd.getTextures(), ...NCLobbyWnd.getTextures(), ...NCPawnCreateWnd.getTextures(), ...NCLoadingWnd.getTextures(), ...NCNPCHtmlViewer.getTextures(), ...NCCommunityWnd.getTextures(), "L2UI_ch3.NpcWnd.Npc2_back", ...NCInventoryWnd.getTextures(), ...["graded", "gradec", "gradeb", "gradea", "grades"].map(key => strings.symbols[key]), ...NCPetWnd.getTextures(), ...NCSummonedWnd.getTextures(), ...NCPledgePowerWnd.getTextures(), ...NCTradeWnd.getTextures(), ...NCShopWnd.getTextures(), ...NCRecipeBookWnd.getTextures(), ...NCRecipeManufactureWnd.getTextures(), ...NCRecipeTreeWnd.getTextures(), ...NCRecipeShopWnd.getTextures(), ...NCRecipeBuyListWnd.getTextures(), ...NCHennaListWnd.getTextures(), ...NCHennaInfoWnd.getTextures(), ...NCSSQMainBoard.getTextures(), ...NCItemEnchantWnd.getTextures(), ...NCRefineryWnd.getTextures(), ...NCMatchWnd.getTextures(), ...NCPartyRoomMakingWnd.getTextures(), ...NCPartyRoomWnd.getTextures(), ...NCPartyWaitWnd.getTextures(), ...NCTrainWnd.getTextures(), ...NCHeroTowerWnd.getTextures(), ...NCFishViewportWnd.getTextures(), ...NCCommandInfoWnd.getTextures(), ...NCGMQuestWnd.getTextures(), ...NCGMDetailStatusWnd.getTextures(), ...NCGMClanWnd.getTextures(), ...NCGMWnd.getTextures(), ...NCBroadcastObserverWnd.getTextures(), ...NCOlympiadControlWnd.getTextures(), ...NCObserverWnd.getTextures(), ...NCPrivateBuyWnd.getTextures(), ...NCVIPShopWnd.getTextures(), ...NCSelectDeliverWnd.getTextures(), ...NCMenuWnd.getTextures(), ...NCMainWnd.getTextures(), ...NCMapWnd.getTextures(), ...NTownMapWnd.getTextures(), ...NCSystemMenuWnd.getTextures(), ...NCOptionWnd.getTextures(), ...NCZoneTitleWnd.getTextures(), ...RecordMark.getTextures(), ...NCMacroWnd.getTextures(), ...NCPluginsWnd.getTextures(), ...NCMessageWnd.getTextures(), ...NCDialogBox.getTextures(), ...NDOM_EDIT_TEXTURES,
+            ...NCLoginWnd.getTextures(), ...NCReplayWnd.getTextures(), ...NCReplayLogoWnd.getTextures(), ...NCLoginServerWnd.getTextures(), ...NCLobbyWnd.getTextures(), ...NCPawnCreateWnd.getTextures(), ...NCLoadingWnd.getTextures(), ...NCNPCHtmlViewer.getTextures(), ...NCCommunityWnd.getTextures(), "L2UI_ch3.NpcWnd.Npc2_back", ...NCInventoryWnd.getTextures(), ...["graded", "gradec", "gradeb", "gradea", "grades"].map(key => strings.symbols[key]), ...NCPetWnd.getTextures(), ...NCSummonedWnd.getTextures(), ...NCClanDrawerWnd.getTextures(), ...NCInviteClanWnd.getTextures(), ...NCTradeWnd.getTextures(), ...NCShopWnd.getTextures(), ...NCRecipeBookWnd.getTextures(), ...NCRecipeManufactureWnd.getTextures(), ...NCRecipeTreeWnd.getTextures(), ...NCRecipeShopWnd.getTextures(), ...NCRecipeBuyListWnd.getTextures(), ...NCHennaListWnd.getTextures(), ...NCHennaInfoWnd.getTextures(), ...NCSSQMainBoard.getTextures(), ...NCItemEnchantWnd.getTextures(), ...NCRefineryWnd.getTextures(), ...NCMatchWnd.getTextures(), ...NCPartyRoomMakingWnd.getTextures(), ...NCPartyRoomWnd.getTextures(), ...NCPartyWaitWnd.getTextures(), ...NCTrainWnd.getTextures(), ...NCHeroTowerWnd.getTextures(), ...NCFishViewportWnd.getTextures(), ...NCCommandInfoWnd.getTextures(), ...NCGMQuestWnd.getTextures(), ...NCGMDetailStatusWnd.getTextures(), ...NCGMClanWnd.getTextures(), ...NCGMWnd.getTextures(), ...NCBroadcastObserverWnd.getTextures(), ...NCOlympiadControlWnd.getTextures(), ...NCObserverWnd.getTextures(), ...NCPrivateBuyWnd.getTextures(), ...NCVIPShopWnd.getTextures(), ...NCSelectDeliverWnd.getTextures(), ...NCMenuWnd.getTextures(), ...NCMainWnd.getTextures(), ...NCMapWnd.getTextures(), ...NTownMapWnd.getTextures(), ...NCSystemMenuWnd.getTextures(), ...NCOptionWnd.getTextures(), ...NCZoneTitleWnd.getTextures(), ...RecordMark.getTextures(), ...NCMacroWnd.getTextures(), ...NCPluginsWnd.getTextures(), ...NCMessageWnd.getTextures(), ...NCDialogBox.getTextures(), ...NDOM_EDIT_TEXTURES,
             ...NCPlayerStatusWnd.getTextures(), ...NCPetStatusWnd.getTextures(), ...NCPartyWnd.getTextures(), ...NCCalcWnd.getTextures(), ...NCQuestListInfoWnd.getTextures(), ...NCTutorialViewerWnd.getTextures(), ...NCTutorialBtn.getTextures(), ...NCSiegeInfoMainWnd.getTextures(), ...NCManorInfoWnd.getTextures(), ...NCManorSeedInfoSettingWnd.getTextures(), ...NCManorCropSellWnd.getTextures(), ...NCXMasSealWnd.getTextures(), ...NCAbnormalStatusWnd.getTextures(), ...NCTargetStatusWnd.getTextures(), ...NCShortCutWnd.getTextures(), ...MessengerWnd.getTextures(true), ...NCChatWnd.getTextures(), ...NCChatFilterWnd.getTextures(), ...NCPetitionBeginWnd.getTextures(), ...NCPetitionWnd.getTextures(), ...NCPetitionFeedBackWnd.getTextures(), ...NCGMSnoopWnd.getTextures(), ...NCRestartMenuWnd.getTextures(), ...NCOlympiadPlayerWnd.getTextures(), ...NCOlympiadTargetWnd.getTextures()
         ];
     }
@@ -229,6 +231,7 @@ export class Skin {
     public createChatWnd(...args: ConstructorParameters<typeof NCChatWnd>): ChatWndView_T { return new NCChatWnd(...args); }
     public createMessengerWnd(...args: ConstructorParameters<typeof MessengerWnd>): MessengerWndView_T { return new MessengerWnd(...args); }
     public createFriendTree(...args: ConstructorParameters<typeof L2FriendTree>) { return new L2FriendTree(...args); }
+    public createClanDrawerWnd(...args: ConstructorParameters<typeof NCClanDrawerWnd>): ClanDrawerWndView_T { return new NCClanDrawerWnd(...args); }
     public createClanWnd(...args: ConstructorParameters<typeof NCClanWnd>): ClanWndView_T { return new NCClanWnd(...args); }
     public createCommandInfoWnd(...args: ConstructorParameters<typeof NCCommandInfoWnd>): CommandInfoWndView_T { return new NCCommandInfoWnd(...args); }
     public createCommunityWnd(...args: ConstructorParameters<typeof NCCommunityWnd>): CommunityWndView_T { return new NCCommunityWnd(...args); }
@@ -288,7 +291,7 @@ export class Skin {
     public createPetStatusWnd(...args: ConstructorParameters<typeof NCPetStatusWnd>): PetStatusWndView_T { return new NCPetStatusWnd(...args); }
     public createPetWnd(...args: ConstructorParameters<typeof NCPetWnd>): PetWndView_T { return new NCPetWnd(...args); }
     public createPlayerStatusWnd(...args: ConstructorParameters<typeof NCPlayerStatusWnd>): PlayerStatusWndView_T { return new NCPlayerStatusWnd(...args); }
-    public createPledgePowerWnd(...args: ConstructorParameters<typeof NCPledgePowerWnd>): PledgePowerWndView_T { return new NCPledgePowerWnd(...args); }
+    public createInviteClanWnd(...args: ConstructorParameters<typeof NCInviteClanWnd>): InviteClanWndView_T { return new NCInviteClanWnd(...args); }
     public createPrivateBuyWnd(...args: ConstructorParameters<typeof NCPrivateBuyWnd>): PrivateBuyWndView_T { return new NCPrivateBuyWnd(...args); }
     public createPrivateShopWnd(...args: ConstructorParameters<typeof NCPrivateShopWnd>): PrivateShopWndView_T { return new NCPrivateShopWnd(...args); }
     public createQuestListInfoWnd(...args: ConstructorParameters<typeof NCQuestListInfoWnd>): QuestListInfoWndView_T { return new NCQuestListInfoWnd(...args); }

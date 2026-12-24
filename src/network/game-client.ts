@@ -407,6 +407,11 @@ export class GameClient {
     public requestPledgePower(grade: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestPledgePower).d(grade).d(1)); }
     public requestMemberPledgePower(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestPledgeMemberPowerInfo).d(0).S(name)); }
     public setMemberPledgeGrade(name: string, grade: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestPledgeSetMemberPowerGrade).S(name).d(grade)); }
+    public requestPledgeRanks() { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestPledgePowerGradeList)); }
+    public requestPledgeMemberInfo(pledgeType: number, name: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestPledgeMemberInfo).d(pledgeType).S(name)); }
+    public requestPledgeWarList(page: number, tab: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestPledgeWarList).d(page).d(tab)); }
+    public requestPledgeApprentice(isAssigned: boolean, memberName: string, apprenticeName: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestPledgeSetAcademyMaster).d(isAssigned ? 1 : 0).S(memberName).S(apprenticeName)); }
+    public requestPledgeMove(memberName: string, pledgeType: number, replacedName: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestPledgeReorganizeMember).d(replacedName ? 1 : 0).S(memberName).d(pledgeType).S(replacedName)); }
     public setPledgePower(grade: number, privs: Uint8Array) {
         if (privs.length !== 32) throw new Error(`Invalid pledge power size ${privs.length}.`);
 

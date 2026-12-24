@@ -161,6 +161,7 @@ export class NCListCtrl {
 
     public getSelectedRow() { return this.rows[this.selectedIndex] || null; }
     public getRows() { return this.rows; }
+    public selectRow(index: number) { this.selectedIndex = index; this.paintRows(); }
     public getScroll() { return this.list.getScroll(); }
     public setScroll(position: number) { this.list.setScroll(position); }
     public hide() {

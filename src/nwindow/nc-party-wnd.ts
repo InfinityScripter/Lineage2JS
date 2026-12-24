@@ -75,7 +75,7 @@ class NCPartyStatusWnd { // NCPartyStatusWnd: OnCreate 0x10114d80, paint 0x10115
         layer.tooltip(this.element, this.leader, this.leaderTooltip, 0);
         this.classIcon = layer.tile(this.element, 4, 8, 11, 11, 0, 0, 11, 11, getClassIcon(0));
         layer.tooltip(this.element, this.classIcon, this.classTooltip, 0);
-        layer.tooltip(this.element, this.element, this.nameTooltip, 0);
+        layer.tooltip(this.element, this.element, () => this.classIcon.matches(":hover") ? "" : this.nameTooltip, 0);
         this.effects = layer.createWindow(0, 0, 0, 0, this.element);
         this.effects.style.pointerEvents = "none";
         this.element.addEventListener("mousedown", event => {

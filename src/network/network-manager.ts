@@ -229,8 +229,8 @@ export class NetworkManager implements IEngineComponent<GameManager> {
             case CommandType_T.allyoust: this.ui.showAllyDismiss(); break;
             case CommandType_T.allydismiss: this.ui.showConfirm(SystemMessage_T.ConfirmDissolveAlliance, strings.systemMessages[SystemMessage_T.ConfirmDissolveAlliance], isOk => { if (isOk) this.community.dissolveAlly(); }); break;
             case CommandType_T.allyinfo: this.community.requestAllyInfo(); break;
-            case CommandType_T.allycrest: this.ui.clanAction("setAllyCrest", null); break;
-            case CommandType_T.clanwarstart: case CommandType_T.clanwarstop: this.ui.clanAction(type === CommandType_T.clanwarstart ? "declareWar" : "endWar", null); break;
+            case CommandType_T.allycrest: this.ui.clanAction("setAllyCrest"); break;
+            case CommandType_T.clanwarstart: case CommandType_T.clanwarstop: this.ui.clanAction(type === CommandType_T.clanwarstart ? "declareWar" : "endWar"); break;
             case CommandType_T.deletealliancecrest: this.community.setAllyCrest(new Uint8Array(0)); break;
             case CommandType_T.target: {
                 if (tokens.length < 2) {
@@ -911,6 +911,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
             case GamePackets.GameServerPacket_T.PetInfo: this.actors.onPetInfo(packet); break;
             case GamePackets.GameServerPacket_T.PetItemList: this.items.onPetItemList(packet); break;
             case GamePackets.GameServerPacket_T.PetInventoryUpdate: this.items.onPetInventoryUpdate(packet); break;
+            case GamePackets.GameServerPacket_T.AllianceInfo: packet.b(packet.getRemaining()); break; // the server writes the same facts to the chat
             case GamePackets.GameServerPacket_T.PetStatusUpdate: this.actors.onPetStatusUpdate(packet); break;
             case GamePackets.GameServerPacket_T.PetDelete: this.actors.onPetDelete(packet); break;
             case GamePackets.GameServerPacket_T.SpawnItem: void this.actors.onSpawnItem(packet, false); break;
@@ -1310,6 +1311,12 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                         break; // NWindow 0x10065670 -> RequestServerList on the closed login connection.
                     case GamePackets.GameServerExPacket_T.ExSetCompassZoneCode: packet.d(); break; // shortcut: read only, the compass does not show the kind of zone yet
                     case GamePackets.GameServerExPacket_T.PledgeReceivePowerInfo: this.community.onPledgeReceivePowerInfo(packet); break;
+                    case GamePackets.GameServerExPacket_T.PledgeSkillList: this.ui.setClanSkills(GamePackets.readPledgeSkillList(packet)); break;
+                    case GamePackets.GameServerExPacket_T.PledgeSkillListAdd: this.ui.addClanSkill({ id: packet.d(), level: packet.d() }); break;
+                    case GamePackets.GameServerExPacket_T.PledgePowerGradeList: this.ui.setClanRanks(GamePackets.readPledgePowerGradeList(packet)); break;
+                    case GamePackets.GameServerExPacket_T.PledgeReceiveMemberInfo: this.ui.setClanMemberInfo(GamePackets.readPledgeMemberInfo(packet)); break;
+                    case GamePackets.GameServerExPacket_T.PledgeReceiveWarList: this.ui.setClanWars(GamePackets.readPledgeWarList(packet)); break;
+                    case GamePackets.GameServerExPacket_T.PledgeReceiveSubPledgeCreated: this.ui.setClanUnit(GamePackets.readPledgeUnit(packet)); break;
                     case GamePackets.GameServerExPacket_T.ExShowScreenMessage: this.ui.showScreenMessage(GamePackets.readScreenMessage(packet)); break;
                     case GamePackets.GameServerExPacket_T.ExDuelAskStart: {
                         const name = packet.S(), isParty = packet.d() === 1, game = this.session.game;
@@ -1637,7 +1644,7 @@ export class NetworkManager implements IEngineComponent<GameManager> {
     public requestPledgeInfo(clanId: number) { return this.community.requestPledgeInfo(clanId); }
     public requestPledgeMemberList() { return this.community.requestPledgeMemberList(); }
     public getSelectedPlayer() { return this.community.getSelectedPlayer(); }
-    public invitePledge(objectId: number) { return this.community.invitePledge(objectId); }
+    public invitePledge(objectId: number, pledgeType = 0) { return this.community.invitePledge(objectId, pledgeType); }
     public withdrawPledge() { return this.community.withdrawPledge(); }
     public oustPledgeMember(name: string) { return this.community.oustPledgeMember(name); }
     public giveNickName(name: string, title: string) { return this.community.giveNickName(name, title); }

@@ -161,6 +161,8 @@ export enum SystemMessage_T {
     ConfirmExchange = 1383,
     RecruitingPartyMembers = 1398,
     SelectPartyLeaderTarget = 1400,
+    SelectClanUnit = 1906,
+    SelectClanUnitMember = 1907,
     NoDuelOpponent = 1926,
     DuelInvitation = 1946,
     PartyDuelInvitation = 1947,
