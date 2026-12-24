@@ -1,15 +1,18 @@
 import { ItemTooltipContext_T } from "./nc-inventory-wnd";
 import NCFrameCtrl from "./nc-frame-ctrl";
-import NDomLayer, { NDOM_SCROLL_TEXTURES, type NDomScrollPane_T } from "./ndom";
+import NDomLayer, { NDOM_SCROLL_TEXTURES, type NDomButton_T, type NDomScrollPane_T } from "./ndom";
 import { FontType_T } from "./nwindow-canvas";
 import type { RecipeInfo_T } from "../assets/decode-worker/decode-protocol";
 import type { RecipeShopManageList_T, RecipeShopListEntry_T } from "../network/game-packets";
 import { SKIN_SLOTS } from "./skin-textures";
+import { getLastStore, type LastStore_T, type StoreKind_T } from "./last-store";
 import SysString_T from "./sys-string";
 import NWindowStyle from "./nwindow-style";
 
 const TEX_BACK = "L2UI_CH3.RecipeWnd.Recipe1_Back";
 const TEX_SELECTED = "L2UI.NWindow.item_click";
+const TEX_REPEAT = "L2UI_CH3.Button.smallbutton2";
+const TEX_REPEAT_DOWN = "L2UI_CH3.Button.smallbutton2_down";
 const TEX_BUTTON = SKIN_SLOTS.button;
 const TEX_BUTTON_DOWN = SKIN_SLOTS.buttonDown;
 
@@ -17,10 +20,13 @@ export type RecipeShopRow_T = { recipe: RecipeInfo_T, price: number, initialCoun
 type RecipeShopDrag_T = { side: number, item: RecipeShopRow_T, isDragging: boolean };
 
 export class NCRecipeShopWnd {
-    public static getTextures() { return [TEX_BACK, TEX_SELECTED, TEX_BUTTON, TEX_BUTTON_DOWN, ...NCFrameCtrl.getTextures(), ...NDOM_SCROLL_TEXTURES]; }
+    public static getTextures() { return [TEX_BACK, TEX_SELECTED, TEX_BUTTON, TEX_BUTTON_DOWN, TEX_REPEAT, TEX_REPEAT_DOWN, ...NCFrameCtrl.getTextures(), ...NDOM_SCROLL_TEXTURES]; }
     public readonly element: HTMLDivElement;
     public onPrice: (row: RecipeShopRow_T) => void = null;
     public onMessage: () => void = null;
+    public onRepeat: (store: LastStore_T) => void = null;
+    public storeKind: StoreKind_T = "craft";
+    protected readonly repeatButton: NDomButton_T;
     public onStart: (entries: RecipeShopListEntry_T[]) => void = null;
     public onQuit: () => void = null;
     public onCancel: () => void = null;
@@ -88,6 +94,20 @@ export class NCRecipeShopWnd {
 
             if (row && this.onPrice) this.onPrice(row);
         });
+        this.repeatButton = layer.button(this.element, 150, 192, 66, 19, TEX_REPEAT, TEX_REPEAT_DOWN, null, "Last store", () => {
+            const store = getLastStore(manager.getWindowOwner(), this.storeKind);
+
+            this.items[1] = [];
+            for (const entry of store.entries) {
+                const row = this.items[0].find(row => row.recipe.id === entry.id);
+
+                if (row) this.transfer(row, entry.price);
+            }
+            this.drawCounter();
+            void this.paintItems();
+            if (this.onRepeat) this.onRepeat(store);
+        });
+        layer.tooltip(this.element, this.repeatButton, "Put the recipes, prices and sign of the last store back");
         layer.button(this.element, 171, 372, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, manager.getSysString(SysString_T.Start), () => {
             const entries = this.items[1].map(row => ({ recipeId: row.recipe.id, cost: row.price }));
 
@@ -162,6 +182,8 @@ export class NCRecipeShopWnd {
         this.layer.renderText(this.caption, title, NWindowStyle.WINDOW_TITLE_COLOR);
         this.element.setAttribute("aria-label", title);
         this.drawCounter();
+        this.storeKind = list.isDwarven ? "craft" : "common";
+        this.repeatButton.hidden = !getLastStore(manager.getWindowOwner(), this.storeKind);
         this.setVisible(true);
         this.element.focus();
         await this.paintItems();

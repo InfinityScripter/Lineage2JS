@@ -48,6 +48,7 @@ import NCTooltip from "./nc-tooltip";
 import { ItemConsumeType_T, ItemEtcType_T, SystemMessageGroup_T, type GameStrings_T } from "../assets/decode-worker/decode-protocol";
 import type { IEngineComponent } from "../game/components";
 import type { ClanAction_T } from "./nc-clan-wnd";
+import { saveLastStore } from "./last-store";
 import NCStoresWnd from "./nc-stores-wnd";
 import NCAtlasWnd from "./nc-atlas-wnd";
 import NCGuideWnd from "./nc-guide-wnd";
@@ -1114,7 +1115,11 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             ItemTooltipContext_T.Materials
         );
         this.recipeShopWnd = this.skin.createRecipeShopWnd(this.layer);
-        this.recipeShopWnd.onStart = entries => network.setRecipeShopList(entries);
+        this.recipeShopWnd.onStart = entries => {
+            network.setRecipeShopList(entries);
+            saveLastStore(this.nwindow.getWindowOwner(), this.recipeShopWnd.storeKind, { message: network.getOwnRecipeShopMessage(), isPackage: false, entries: entries.map(entry => ({ id: entry.recipeId, enchant: 0, count: 1, price: entry.cost })) });
+        };
+        this.recipeShopWnd.onRepeat = store => { if (store.message) network.setRecipeShopMessage(store.message); };
         this.recipeShopWnd.onQuit = () => network.quitRecipeShopManage();
         this.recipeShopWnd.onCancel = () => network.quitRecipeShopManage();
         this.recipeShopWnd.onMessage = () => {
@@ -1247,6 +1252,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         };
         this.shopWnd = this.skin.createShopWnd(this.layer);
         this.privateShopWnd = this.skin.createPrivateShopWnd(this.layer);
+        this.privateShopWnd.onRepeat = store => { if (store.message) network.setPrivateStoreMsgSell(store.message); };
         this.privateShopWnd.onQuit = () => network.quitPrivateStoreSell();
         this.privateShopWnd.onClose = () => {
             if (!this.privateShopWnd.isOwnMode()) return;
@@ -1261,6 +1267,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             this.dialogBox.owner = this.privateShopWnd.getGrid(0);
         };
         this.privateBuyWnd = this.skin.createPrivateBuyWnd(this.layer);
+        this.privateBuyWnd.onRepeat = store => { if (store.message) network.setPrivateStoreMsgBuy(store.message); };
         this.privateBuyWnd.onQuit = () => {
             network.quitPrivateStoreBuy();
             this.privateBuyWnd.setVisible(false);
@@ -1473,9 +1480,12 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
                 this.dialogBox.owner = wnd.isStoreMode() ? wnd.getGrid(side) : wnd.element;
             };
             wnd.onConfirm = (isSell, items) => {
+                const entries = items.filter(item => item.count > 0).map(item => ({ id: item.itemId, enchant: item.enchantLevel, count: item.count, price: item.price }));
+
                 if (wnd === this.privateBuyWnd) {
                     if (this.privateBuyWnd.isOwnMode()) {
                         network.setPrivateStoreListBuy(items.filter(item => item.count > 0).map(item => ({ itemId: item.itemId, enchantLevel: item.enchantLevel, type2: item.type2, count: item.count, price: item.price })));
+                        saveLastStore(this.nwindow.getWindowOwner(), "buy", { message: network.getPrivateStoreMsgBuy(), isPackage: false, entries });
                         wnd.setVisible(false);
                         return;
                     }
@@ -1493,6 +1503,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
                 if (wnd === this.privateShopWnd) {
                     if (this.privateShopWnd.isOwnMode()) {
                         network.setPrivateStoreListSell(this.privateShopWnd.getPackageChecked(), items.filter(item => item.count > 0).map(item => ({ objectId: item.objectId, count: item.count, price: item.price })));
+                        saveLastStore(this.nwindow.getWindowOwner(), "sell", { message: network.getPrivateStoreMsgSell(), isPackage: this.privateShopWnd.getPackageChecked(), entries });
                         wnd.setVisible(false);
                         return;
                     }

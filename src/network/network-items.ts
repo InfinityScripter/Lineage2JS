@@ -1178,7 +1178,12 @@ export class NetworkItems {
 
     public getOwnRecipeShopMessage() { return this.recipeShopMessages.get(this.network.actors.userId) ?? ""; }
 
-    public setRecipeShopMessage(name: string) { if (this.network.actors.inWorld) this.network.session.game.requestRecipeShopMessageSet(name); }
+    public setRecipeShopMessage(name: string) {
+        if (!this.network.actors.inWorld) return;
+
+        this.recipeShopMessages.set(this.network.actors.userId, name); // the server sends the sign back only when the shop opens
+        this.network.session.game.requestRecipeShopMessageSet(name);
+    }
 
     public setRecipeShopList(items: GamePackets.RecipeShopListEntry_T[]) { if (this.network.actors.inWorld) this.network.session.game.requestRecipeShopListSet(items); }
 

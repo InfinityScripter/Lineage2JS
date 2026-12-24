@@ -2,12 +2,15 @@ import { ItemConsumeType_T } from "../assets/decode-worker/decode-protocol";
 import { ItemTooltipContext_T } from "./nc-inventory-wnd";
 import NCPrivateShopWnd from "./nc-private-shop-wnd";
 import type { ShopItem_T, PrivateStoreBuyList_T, PrivateStoreManageBuy_T, PrivateStoreBuyItem_T } from "../network/game-packets";
+import type { LastStore_T, StoreEntry_T, StoreKind_T } from "./last-store";
 import SysString_T from "./sys-string";
 
 type PrivateBuyItem_T = ShopItem_T & { ownedCount: number, maxCount: number, referencePrice: number };
 const TEX_ZERO = "NWindow.ChatBack";
 
 export class NCPrivateBuyWnd extends NCPrivateShopWnd {
+    protected readonly storeKind: StoreKind_T = "buy";
+
     public static getTextures() { return [...NCPrivateShopWnd.getTextures(), TEX_ZERO]; }
     public canMove(item: ShopItem_T) { return (item as PrivateBuyItem_T).ownedCount > 0; }
     public getTooltipCount(item: ShopItem_T) { const count = item.count | 0; return count > 0 ? count : (item as PrivateBuyItem_T).ownedCount; }
@@ -87,6 +90,7 @@ export class NCPrivateBuyWnd extends NCPrivateShopWnd {
         this.drawTotal();
         void this.paintItems();
     }
+    protected getRepeatCount(store: LastStore_T, entry: StoreEntry_T) { return store.entries.reduce((count, other) => count + (other.id === entry.id && other.enchant === entry.enchant ? other.count : 0), 0); } // things that do not stack take a row each
     protected setOwnMode(isOwn: boolean) { super.setOwnMode(isOwn); this.packageCheckbox.hidden = true; }
     protected makeManageItem(item: PrivateStoreBuyItem_T, isListed: boolean): PrivateBuyItem_T {
         const info = this.layer.getManager().strings.itemInfos[item.itemId];
