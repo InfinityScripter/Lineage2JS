@@ -1066,7 +1066,12 @@ export class NetworkItems {
 
     public quitPrivateStoreSell() { if (this.network.actors.inWorld) this.network.session.game.requestPrivateStoreQuitSell(); }
 
-    public setPrivateStoreMsgSell(message: string) { if (this.network.actors.inWorld) this.network.session.game.setPrivateStoreMsgSell(message); }
+    public setPrivateStoreMsgSell(message: string) {
+        if (!this.network.actors.inWorld) return;
+
+        this.privateStoreSellMsgs.set(this.network.actors.userId, message);
+        this.network.session.game.setPrivateStoreMsgSell(message);
+    }
 
     public getPrivateStoreMsgSell() { return this.privateStoreSellMsgs.get(this.network.actors.userId) ?? ""; }
 
@@ -1080,7 +1085,12 @@ export class NetworkItems {
 
     public cancelPrivateStoreManageBuy() { if (this.network.actors.inWorld) this.network.session.game.requestPrivateStoreManageCancelBuy(); }
 
-    public setPrivateStoreMsgBuy(message: string) { if (this.network.actors.inWorld) this.network.session.game.setPrivateStoreMsgBuy(message); }
+    public setPrivateStoreMsgBuy(message: string) {
+        if (!this.network.actors.inWorld) return;
+
+        this.privateStoreBuyMsgs.set(this.network.actors.userId, message);
+        this.network.session.game.setPrivateStoreMsgBuy(message);
+    }
 
     public getPrivateStoreMsgBuy() { return this.privateStoreBuyMsgs.get(this.network.actors.userId) ?? ""; }
 
