@@ -454,7 +454,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         const render = this.manGame.getComponent("render");
 
         this.manNetwork = network;
-        this.options = { ...asset.userConfig, game: { ...asset.userConfig.game, extendedShadows: false, extendedGroundDetail: false, enhancedFog: false, invertMouseWheel: false, forceAttackKey: "ctrl", fixedAttackKey: "shift", corpseSelectKey: "shift", windowKeyBindings: getDefaultWindowKeyBindings(), titleStatus: true, titleStatusCp: false, titleStatusHp: true, titleStatusMp: true, chatTime: true, whisperAlert: true }, audio: { ...asset.userConfig.audio, backgroundAudio: "notices", enhancedAudio: false }, display: { ...asset.userConfig.display } };
+        this.options = { ...asset.userConfig, game: { ...asset.userConfig.game, extendedShadows: false, extendedGroundDetail: false, enhancedFog: false, invertMouseWheel: false, forceAttackKey: "ctrl", fixedAttackKey: "shift", corpseSelectKey: "shift", windowKeyBindings: getDefaultWindowKeyBindings(), titleStatus: true, titleStatusCp: false, titleStatusHp: true, titleStatusMp: true, chatTime: true, whisperAlert: true, buffAlert: true }, audio: { ...asset.userConfig.audio, backgroundAudio: "notices", enhancedAudio: false }, display: { ...asset.userConfig.display } };
         this.manRender = render;
         this.nwindow = new NWindowManager(asset, this.skin.textures);
         this.nwindow.canvas.onSkinImageError = text => this.reportPluginError(text);
@@ -836,6 +836,12 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.siegeInfoWnd.onRefuse = (castleId, clan) => this.siegeConfirm(SystemMessage_T.ConfirmRejectSiegeDefender, clan.name, () => network.confirmSiegeWaitingList(castleId, clan.clanId, false)); // 0x1010af20
         this.summonedStatusWnd = this.skin.createPetStatusWnd(this.layer, GamePackets.PetStatusType_T.Summon);
         this.abnormalStatusWnd = this.skin.createAbnormalStatusWnd(this.layer);
+        this.abnormalStatusWnd.onEnding = names => {
+            if (!this.options.game.buffAlert) return;
+
+            this.addSystemMessage(`Ends in a minute: ${names.join(", ")}.`, NWindowStyle.CON_LIGHT_YELLOW_COLOR);
+            void this.manNetwork.getParent().getComponent("audio").playInterfaceSound("ItemSound3.sys_battle_count");
+        };
         this.targetStatusWnd = this.skin.createTargetStatusWnd(this.layer);
         this.restartMenuWnd = this.skin.createRestartMenuWnd(this.layer);
         this.shortCutWnd = this.skin.createShortCutWnd(this.layer, this.skillCoolTimes);
@@ -3522,6 +3528,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
                 case "titleStatusMp":
                 case "chatTime":
                 case "whisperAlert":
+                case "buffAlert":
                 case "myName":
                 case "npcName":
                 case "groupName":
@@ -3563,7 +3570,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
 
         const asset = this.manNetwork.getParent().getComponent("asset");
 
-        this.options.game = { ...asset.userConfig.game, staticMeshLod: asset.userConfig.game.staticMeshLod ?? false, skillEffectLighting: "pawnOnly", extendedShadows: false, extendedGroundDetail: false, enhancedFog: false, invertMouseWheel: false, forceAttackKey: "ctrl", fixedAttackKey: options.forceAttackKey === "shift" ? "ctrl" : "shift", corpseSelectKey: "shift", titleStatus: true, titleStatusCp: false, titleStatusHp: true, titleStatusMp: true, chatTime: true, whisperAlert: true, ...options, windowKeyBindings: options.windowKeyBindings === undefined ? getDefaultWindowKeyBindings() : validateWindowKeyBindings(options.windowKeyBindings) };
+        this.options.game = { ...asset.userConfig.game, staticMeshLod: asset.userConfig.game.staticMeshLod ?? false, skillEffectLighting: "pawnOnly", extendedShadows: false, extendedGroundDetail: false, enhancedFog: false, invertMouseWheel: false, forceAttackKey: "ctrl", fixedAttackKey: options.forceAttackKey === "shift" ? "ctrl" : "shift", corpseSelectKey: "shift", titleStatus: true, titleStatusCp: false, titleStatusHp: true, titleStatusMp: true, chatTime: true, whisperAlert: true, buffAlert: true, ...options, windowKeyBindings: options.windowKeyBindings === undefined ? getDefaultWindowKeyBindings() : validateWindowKeyBindings(options.windowKeyBindings) };
         this.nwindow.setWindowKeyBindings(this.options.game.windowKeyBindings);
 
         for (const wnd of [this.inventoryWnd, this.menuWnd, this.mainWnd, this.systemMenuWnd]) {

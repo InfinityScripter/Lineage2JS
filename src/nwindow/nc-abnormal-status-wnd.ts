@@ -34,6 +34,9 @@ export class NCAbnormalStatusWnd {
     protected tooltipTime = -1;
     protected width = 0;
     protected height = 0;
+    protected readonly longEffects = new Set<number>();
+
+    public onEnding: (names: string[]) => void = null;
 
     public constructor(protected readonly layer: NDomLayer) {
         this.element = layer.createWindow(173, 0, 0, 0);
@@ -104,6 +107,7 @@ export class NCAbnormalStatusWnd {
                 const skill = strings.skillInfos[`${effect.id}:${effect.level}`];
 
                 effect.tooltipTime = skill && skill.isDebuff ? -1 : effect.duration;
+                if (effect.duration > 120 && !skill?.isDebuff) this.longEffects.add(effect.id);
             } else if (effect.duration >= 0 && effect.duration <= 30) {
                 if (i < count) {
                     if (effect.alpha < 0) { effect.alpha = 0; effect.isFading = false; }
@@ -120,7 +124,19 @@ export class NCAbnormalStatusWnd {
             }
         }
 
+        if (id === 249) this.warnEnding();
         this.update();
+    }
+
+    protected warnEnding() { // Buffs cast one after another end within seconds of each other: one warning names them all.
+        const isLong = (effect: EffectItem_T) => effect.duration >= 0 && this.longEffects.has(effect.id);
+
+        if (!this.effects.some(effect => effect.duration <= 60 && isLong(effect))) return;
+
+        const arrEnding = this.effects.filter(effect => effect.duration <= 75 && isLong(effect));
+
+        arrEnding.forEach(effect => this.longEffects.delete(effect.id));
+        this.onEnding?.(arrEnding.map(effect => this.layer.getManager().strings.skillInfos[`${effect.id}:${effect.level}`]?.name).filter(Boolean));
     }
 
     protected updateLayout() {

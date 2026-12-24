@@ -107,6 +107,7 @@ export class NCOptionWnd {
     protected readonly titleStatusMp: NDomCheckBox_T;
     protected readonly chatTime: NDomCheckBox_T;
     protected readonly whisperAlert: NDomCheckBox_T;
+    protected readonly buffAlert: NDomCheckBox_T;
     protected readonly invertMouseWheel: NDomCheckBox_T;
     protected readonly forceAttackKey: NCComboBox;
     protected readonly fixedAttackKey: NCComboBox;
@@ -392,9 +393,10 @@ export class NCOptionWnd {
         this.titleStatusMp = layer.checkbox(game, 132, 378, 40, 12, "MP");
         this.chatTime = layer.checkbox(game, 25, 395, 100, 12, "Time in chat");
         this.whisperAlert = layer.checkbox(game, 135, 395, 100, 12, "Whisper sound");
+        this.buffAlert = layer.checkbox(game, 25, 412, 100, 12, "Buffs end soon");
         this.invertMouseWheel = layer.checkbox(this.controls, 25, 0, 150, 12, "Invert mouse scroll");
         const touchControls = layer.checkbox(this.controls, 25, 0, 230, 12, "Touch controls (after page reload)", setTouchMode, isTouchMode());
-        [this.enhancedAudio, ...this.nameChecks, this.autoTrackingPawn, this.useColorCursor, this.arrowMode, this.showZoneTitle, this.enterChatting, this.oldChatting, this.transparencyMode, this.systemMsgWnd, this.systemMsgWndDamage, this.systemMsgWndExpendableItem, this.titleStatus, this.titleStatusCp, this.titleStatusHp, this.titleStatusMp, this.chatTime, this.whisperAlert, this.invertMouseWheel].forEach(checkbox => {
+        [this.enhancedAudio, ...this.nameChecks, this.autoTrackingPawn, this.useColorCursor, this.arrowMode, this.showZoneTitle, this.enterChatting, this.oldChatting, this.transparencyMode, this.systemMsgWnd, this.systemMsgWndDamage, this.systemMsgWndExpendableItem, this.titleStatus, this.titleStatusCp, this.titleStatusHp, this.titleStatusMp, this.chatTime, this.whisperAlert, this.buffAlert, this.invertMouseWheel].forEach(checkbox => {
             checkbox.tabIndex = 0;
             checkbox.addEventListener("keydown", event => {
                 if (checkbox.getAttribute("aria-disabled") === "true" || event.repeat || event.key !== " " && event.key !== "Enter") return;
@@ -464,7 +466,7 @@ export class NCOptionWnd {
             [[this.enterChatting, this.oldChatting], [this.autoTrackingPawn, this.useColorCursor], [this.arrowMode, this.showZoneTitle]],
             [[this.systemMsgWnd], [this.systemMsgWndDamage, this.systemMsgWndExpendableItem]],
             [[this.titleStatus], [this.titleStatusCp, this.titleStatusHp, this.titleStatusMp]],
-            [[this.chatTime, this.whisperAlert]],
+            [[this.chatTime, this.whisperAlert], [this.buffAlert]],
             [[lootText, this.partyLooting.element]]
         ]);
         names.parentElement.classList.add("ndom-options-tree");
@@ -614,6 +616,7 @@ export class NCOptionWnd {
             this.titleStatusMp.setChecked(options.titleStatusMp);
             this.chatTime.setChecked(options.chatTime);
             this.whisperAlert.setChecked(options.whisperAlert);
+            this.buffAlert.setChecked(options.buffAlert);
             this.updateTitleStatusControls();
             this.lootType = options.partyLooting;
             this.partyLooting.setSelected(this.lootType);
@@ -846,7 +849,7 @@ export class NCOptionWnd {
             this.partyLooting.setSelected(this.lootType);
         }
         this.onApplyAudio({ ...Object.fromEntries(this.audioKeys.map((key, index) => [key, this.audioGains[this.audioCombos[index].getSelected()]])), backgroundAudio: this.backgroundAudioModes[this.backgroundAudio.getSelected()], enhancedAudio: this.enhancedAudio.getChecked() } as AudioConfig_T);
-        this.onApply({ renderActorLimitOpt: 6 - this.pawnLimit.getSelected(), antiAliasing: this.antiAliasingLevels[this.antiAliasing.getSelected()], postProcessType: this.shader.getSelected(), textureDetail: this.textureDetail.getSelected(), useTrilinear: this.useTrilinear.getChecked(), renderDeco: this.groundDetail.getSelected() > 0, extendedGroundDetail: this.groundDetail.getSelected() === 2, pawnShadow: this.shadowDistance.getSelected() > 0, extendedShadows: this.shadowDistance.getSelected() === 2, sortTransparent: this.sortTransparent.getChecked(), staticMeshLod: this.staticMeshLod.getChecked(), ambientOcclusion: AMBIENT_OCCLUSION_MODES[this.ambientOcclusion.getSelected()], lightShafts: this.lightShafts.getChecked(), enhancedFog: this.enhancedFog.getChecked(), skillEffectLighting: this.skillEffectLightingModes[this.skillEffectLighting.getSelected()], ...Object.fromEntries(this.nameKeys.map((key, index) => [key, this.nameChecks[index].getChecked()])), autoTrackingPawn: this.autoTrackingPawn.getChecked(), useColorCursor: this.useColorCursor.getChecked(), arrowMode: this.arrowMode.getChecked(), showZoneTitle: this.showZoneTitle.getChecked(), enterChatting: this.enterChatting.getChecked(), oldChatting: this.oldChatting.getChecked(), transparencyMode: this.transparencyMode.getChecked(), systemMsgWnd: this.systemMsgWnd.getChecked(), systemMsgWndDamage: this.systemMsgWndDamage.getChecked(), systemMsgWndExpendableItem: this.systemMsgWndExpendableItem.getChecked(), partyLooting: this.lootType, invertMouseWheel: this.invertMouseWheel.getChecked(), forceAttackKey: this.modifierKeys[this.forceAttackKey.getSelected()], fixedAttackKey: this.modifierKeys[this.fixedAttackKey.getSelected()], corpseSelectKey: this.modifierKeys[this.corpseSelectKey.getSelected()], windowKeyBindings: { ...this.windowKeyBindings }, titleStatus: this.titleStatus.getChecked(), titleStatusCp: this.titleStatusCp.getChecked(), titleStatusHp: this.titleStatusHp.getChecked(), titleStatusMp: this.titleStatusMp.getChecked(), chatTime: this.chatTime.getChecked(), whisperAlert: this.whisperAlert.getChecked() } as GameOptions_T);
+        this.onApply({ renderActorLimitOpt: 6 - this.pawnLimit.getSelected(), antiAliasing: this.antiAliasingLevels[this.antiAliasing.getSelected()], postProcessType: this.shader.getSelected(), textureDetail: this.textureDetail.getSelected(), useTrilinear: this.useTrilinear.getChecked(), renderDeco: this.groundDetail.getSelected() > 0, extendedGroundDetail: this.groundDetail.getSelected() === 2, pawnShadow: this.shadowDistance.getSelected() > 0, extendedShadows: this.shadowDistance.getSelected() === 2, sortTransparent: this.sortTransparent.getChecked(), staticMeshLod: this.staticMeshLod.getChecked(), ambientOcclusion: AMBIENT_OCCLUSION_MODES[this.ambientOcclusion.getSelected()], lightShafts: this.lightShafts.getChecked(), enhancedFog: this.enhancedFog.getChecked(), skillEffectLighting: this.skillEffectLightingModes[this.skillEffectLighting.getSelected()], ...Object.fromEntries(this.nameKeys.map((key, index) => [key, this.nameChecks[index].getChecked()])), autoTrackingPawn: this.autoTrackingPawn.getChecked(), useColorCursor: this.useColorCursor.getChecked(), arrowMode: this.arrowMode.getChecked(), showZoneTitle: this.showZoneTitle.getChecked(), enterChatting: this.enterChatting.getChecked(), oldChatting: this.oldChatting.getChecked(), transparencyMode: this.transparencyMode.getChecked(), systemMsgWnd: this.systemMsgWnd.getChecked(), systemMsgWndDamage: this.systemMsgWndDamage.getChecked(), systemMsgWndExpendableItem: this.systemMsgWndExpendableItem.getChecked(), partyLooting: this.lootType, invertMouseWheel: this.invertMouseWheel.getChecked(), forceAttackKey: this.modifierKeys[this.forceAttackKey.getSelected()], fixedAttackKey: this.modifierKeys[this.fixedAttackKey.getSelected()], corpseSelectKey: this.modifierKeys[this.corpseSelectKey.getSelected()], windowKeyBindings: { ...this.windowKeyBindings }, titleStatus: this.titleStatus.getChecked(), titleStatusCp: this.titleStatusCp.getChecked(), titleStatusHp: this.titleStatusHp.getChecked(), titleStatusMp: this.titleStatusMp.getChecked(), chatTime: this.chatTime.getChecked(), whisperAlert: this.whisperAlert.getChecked(), buffAlert: this.buffAlert.getChecked() } as GameOptions_T);
     }
 }
 
