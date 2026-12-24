@@ -1,11 +1,11 @@
 import type { ISchemaValue } from "./dat-schema";
 
 export const SCHEMA_VARIATIONEFFECTGRP_E_DAT: ISchemaValue[] = [ // Interlude: the glow and the name of augmented weapons
-    { type: "uint32", name: "UNK_0" },
-    { type: "uint32", name: "UNK_1" },
-    { type: "uint32", name: "UNK_2" },
-    { type: "uint32", name: "UNK_3" },
-    { type: "uint32", name: "UNK_4" },
+    { type: "uint32", name: "quality_1" },
+    { type: "uint32", name: "quality_2" },
+    { type: "uint32", name: "enchant_min" },
+    { type: "uint32", name: "enchant_max" },
+    { type: "uint32", name: "weapon_effect" },
     { type: "utf16", name: "effect" },
     { type: "ASCF", name: "name" }
 ];

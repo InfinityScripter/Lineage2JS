@@ -338,7 +338,7 @@ export class NetworkItems {
                     paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_RHAND] = paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_LHAND] = 0;
                     break;
             }
-            if (slot === GamePackets.Paperdoll_T.PAPERDOLL_RHAND || slot === GamePackets.Paperdoll_T.PAPERDOLL_LRHAND) appearance.enchantLevel = 0;
+            if (slot === GamePackets.Paperdoll_T.PAPERDOLL_RHAND || slot === GamePackets.Paperdoll_T.PAPERDOLL_LRHAND) appearance.enchantLevel = appearance.augmentationId = 0;
             paperdoll[slot] = itemId;
         }
         object.appearanceKey = this.network.actors.getAppearanceKey(appearance);
@@ -389,8 +389,10 @@ export class NetworkItems {
         if (item) {
             item.isEquipped = change !== 0;
         }
-        if (isHand)
+        if (isHand) {
             appearance.enchantLevel = change === 0 ? 0 : item.enchantLevel;
+            appearance.augmentationId = change === 0 ? 0 : item.augmentationId;
+        }
 
         this.updateInventory();
 

@@ -560,7 +560,8 @@ export class DecodeEngine {
     protected readonly cacheDecodePackageLoads = new Map<APackage, Promise<APackage>>();
     protected cacheAudioConfig: UConfigAudio = null;
     protected cacheHairConfig: UConfigHair = null;
-    protected cacheEnchantConfig: Record<string, string> = null;
+    protected cacheEnchantConfigs: Record<string, Record<string, string>> = {};
+    protected cacheVariations: { options: Map<number, Record<string, any>>, effects: Record<string, any>[] } = null;
     protected readonly localizationFiles = new Map<string, string>();
     protected readonly configFiles = new Map<string, string>();
     protected readonly scriptLocalizations = new Map<string, Promise<UConfigLocalization>>();
@@ -3531,7 +3532,7 @@ export class DecodeEngine {
 
         const weapon = equipment.rightHand ? (await this.decodeWeaponGrp()).find(weapon => weapon.id === equipment.rightHand) : null;
         const parts = [
-            { rightHand: equipment.rightHand, enchantLevel: equipment.enchantLevel },
+            { rightHand: equipment.rightHand, enchantLevel: equipment.enchantLevel, variation: await this.getVariation(equipment.augmentationId) },
             { leftHand: equipment.leftHand !== equipment.rightHand ? equipment.leftHand : 0 },
             { head: equipment.hair ? 0 : equipment.head, hair: equipment.hair },
             { back: enableCloaks ? equipment.back : 0 }
@@ -3623,7 +3624,7 @@ export class DecodeEngine {
             for (let i = 0; i < bones.length; i++) {
                 const item: IPawnEquipmentDecodeInfo["items"][number] = { mesh: right.wpn_mesh[i], skins: dual ? [right.wpn_tex[i]] : right.wpn_tex.slice(), bone: bones[i], extraMesh: !!right.add_bone };
 
-                await this.pullWeaponEnchant(library, builder, right, equipment.enchantLevel || 0, i, item);
+                await this.pullWeaponEnchant(library, builder, right, equipment.enchantLevel || 0, equipment.variation, i, item);
                 info.items.push(item);
             }
             info.weaponType = right.handness === WeaponType.WT_HAND ? WeaponType.WT_1HS : right.handness;
@@ -3693,14 +3694,35 @@ export class DecodeEngine {
         library.pawnEquipment = info;
     }
 
-    protected async getEnchantConfig(): Promise<Record<string, string>> {
-        if (!this.cacheEnchantConfig) {
+    protected async getEnchantConfig(section = "EnchantEffect"): Promise<Record<string, string>> {
+        if (!this.cacheEnchantConfigs[section]) {
             const file = await new UConfigLocalization("assets/system/env.int").decode();
 
             await file.load();
-            this.cacheEnchantConfig = Object.fromEntries(file.getProperties("EnchantEffect").map(entry => [entry.name.toLowerCase(), entry.value]));
+            this.cacheEnchantConfigs[section] = Object.fromEntries(file.getProperties(section).map(entry => [entry.name.toLowerCase(), entry.value]));
         }
-        return this.cacheEnchantConfig;
+        return this.cacheEnchantConfigs[section];
+    }
+
+    protected async getVariation(augmentationId: number): Promise<[number, number]> { // the qualities of both augmentation options
+        if (!augmentationId) return undefined;
+
+        if (!this.cacheVariations) {
+            const [options, effects] = await Promise.all([
+                (new UDataFile(SchemasC4.SCHEMA_OPTIONDATA_CLIENT_E_DAT, "assets/system/optiondata_client-e.dat").asReadable()).decode(),
+                (new UDataFile(SchemasC4.SCHEMA_VARIATIONEFFECTGRP_E_DAT, "assets/system/variationeffectgrp-e.dat").asReadable()).decode()
+            ]);
+
+            this.cacheVariations = { options: new Map(options.datarows.map(row => [row.id, row])), effects: effects.datarows };
+        }
+
+        const first = this.cacheVariations.options.get(augmentationId & 0xffff), second = this.cacheVariations.options.get(augmentationId >>> 16);
+
+        return first?.part === 1 && second?.part === 2 ? [first.quality, second.quality] : [0, 0];
+    }
+
+    protected getVariationEffect(weapon: Record<string, any>, level: number, variation: [number, number], index: number): string { // APawn::GetVariationWeaponEffect 0x1062c500
+        return variation && this.cacheVariations.effects.find(row => row.quality_1 === variation[0] && row.quality_2 === variation[1] && row.enchant_min <= level && level <= row.enchant_max && row.weapon_effect === weapon.variation_effect[index])?.effect || null;
     }
 
     protected async pullHeroMesh(library: DecodeLibrary, builder: DecodeLibraryBuilder): Promise<void> {
@@ -3718,12 +3740,14 @@ export class DecodeEngine {
         library.pawnActors.push(mesh);
     }
 
-    protected async pullWeaponEnchant(library: DecodeLibrary, builder: DecodeLibraryBuilder, weapon: Record<string, any>, level: number, index: number, item: IPawnEquipmentDecodeInfo["items"][number]): Promise<void> {
+    protected async pullWeaponEnchant(library: DecodeLibrary, builder: DecodeLibraryBuilder, weapon: Record<string, any>, level: number, variation: [number, number], index: number, item: IPawnEquipmentDecodeInfo["items"][number]): Promise<void> {
         const config = await this.getEnchantConfig();
         const isHero = weapon.is_hero > -1;
-        const values = consumeTuple(config[`enchant${level}`] || config.enchant || "()");
+        const isVariation = !!this.getVariationEffect(weapon, level, variation, 0); // APawn::IsVariationEffectEnabled 0x1062c6f0
+        const levels = isVariation ? await this.getEnchantConfig("Variation") : config;
+        const values = consumeTuple(levels[`enchant${level}`] || levels.enchant || "()");
         const meshShow = Number(config.enchantmeshshow ?? -1), effectShow = Number(config.enchanteffectshow ?? -1);
-        const mesh = weapon.enchantedMesh[index], effect = weapon.enchantedEffect[index];
+        const mesh = weapon.enchantedMesh[index], effect = this.getVariationEffect(weapon, level, variation, index) || weapon.enchantedEffect[index];
 
         // APawn::GetEnchantedWeaponMesh 0x8c2ed0 / UpdateAbnormalState 0x7663c4.
         if (meshShow >= 0 && (isHero || level >= meshShow) && mesh && mesh.toLowerCase() !== "none") {
@@ -3732,10 +3756,10 @@ export class DecodeEngine {
             if (!skin) throw new Error(`EnchantEffect has no ${isHero ? "HeroWeaponTex" : "CubeTexName"}.`);
 
             await this.pullScriptAssets(library, builder, null, { Mesh: mesh, Skins: [skin] });
-            item.enchantMesh = { mesh, skin, scale: weapon.enchantedMeshScale[index], offset: weapon.enchantedMeshOffset[index], colors: isHero ? null : getEnchantTier(level)?.glow.map(color => color.map(value => value / 255)) ?? [1, 2].map(n => ["r", "g", "b"].map(c => Number(values[`${c}${n}`] ?? 100) / 255)) };
+            item.enchantMesh = { mesh, skin, scale: weapon.enchantedMeshScale[index], offset: weapon.enchantedMeshOffset[index], colors: isHero ? null : (isVariation ? null : getEnchantTier(level))?.glow.map(color => color.map(value => value / 255)) ?? [1, 2].map(n => ["r", "g", "b"].map(c => Number(values[`${c}${n}`] ?? 100) / 255)) };
         }
 
-        if (effectShow >= 0 && (isHero || level >= effectShow) && effect && effect.toLowerCase() !== "none") {
+        if (effectShow >= 0 && (isHero || variation || level >= effectShow) && effect && effect.toLowerCase() !== "none") {
             if (!library.effectTemplates[effect]) await this.pullEffectTemplate(library, builder, effect, true);
 
             item.enchantEffect = {

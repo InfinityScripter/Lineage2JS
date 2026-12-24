@@ -729,7 +729,7 @@ export function readInventoryItem(packet: PacketReader): InventoryItem_T {
 
 export type Speeds_T = { runSpd: number, walkSpd: number, swimRunSpd: number, swimWalkSpd: number, airRunSpd?: number, airWalkSpd?: number, moveMultiplier: number, attackSpeedMultiplier: number, collisionRadius: number, collisionHeight: number, originalCollisionRadius?: number, originalCollisionHeight?: number };
 
-export type Appearance_T = { race: Race_T, sex: number, classId: number, hairStyle: number, hairColor: number, face: number, paperdoll: number[], enchantLevel: number };
+export type Appearance_T = { race: Race_T, sex: number, classId: number, hairStyle: number, hairColor: number, face: number, paperdoll: number[], enchantLevel: number, augmentationId?: number };
 
 export type CharSelectEntry_T = Appearance_T & {
     slot: number;
@@ -830,11 +830,9 @@ export function readCharSelectInfo(packet: PacketReader): CharSelectEntry_T[] {
         const deleteState = packet.d(), deleteSeconds = deleteState & 0x7fffffff, isDeletionMarked = deleteState < 0;
         const activeClassId = packet.d(), isLastUsed = packet.d() !== 0;
 
-        const enchantLevel = packet.c();
+        const enchantLevel = packet.c(), augmentationId = packet.d();
 
-        packet.skip(4); // augmentation
-
-        entries.push({ slot, name, charId, clanId, sex, race, classId, curHp, curMp, maxHp, maxMp, sp, exp, level, karma, paperdoll, hairStyle, hairColor, face, deleteState, deleteSeconds, isDeletionMarked, activeClassId, isLastUsed, enchantLevel });
+        entries.push({ slot, name, charId, clanId, sex, race, classId, curHp, curMp, maxHp, maxMp, sp, exp, level, karma, paperdoll, hairStyle, hairColor, face, deleteState, deleteSeconds, isDeletionMarked, activeClassId, isLastUsed, enchantLevel, augmentationId });
     }
 
     return entries;
@@ -887,7 +885,9 @@ export function readUserInfo(packet: PacketReader): UserInfo_T {
 
     info.paperdollObjects = readPaperdollItems(packet);
     info.paperdoll = readPaperdollItems(packet);
-    packet.skip(14 * 2 + 4 + 12 * 2 + 4 + 4 * 2); // weapon augmentation
+    packet.skip(14 * 2);
+    info.augmentationId = packet.d();
+    packet.skip(12 * 2 + 4 + 4 * 2);
 
     info.pAtk = packet.d();
     info.atkSpd = packet.d();
@@ -966,7 +966,9 @@ export function readCharInfo(packet: PacketReader): CharInfo_T {
     for (const slot of [Paperdoll_T.PAPERDOLL_HEAD, Paperdoll_T.PAPERDOLL_RHAND, Paperdoll_T.PAPERDOLL_LHAND, Paperdoll_T.PAPERDOLL_GLOVES, Paperdoll_T.PAPERDOLL_CHEST, Paperdoll_T.PAPERDOLL_LEGS, Paperdoll_T.PAPERDOLL_FEET, Paperdoll_T.PAPERDOLL_BACK, Paperdoll_T.PAPERDOLL_LRHAND, Paperdoll_T.PAPERDOLL_HAIR, Paperdoll_T.PAPERDOLL_FACE])
         paperdoll[slot] = packet.d();
 
-    packet.skip(4 * 2 + 4 + 12 * 2 + 4 + 4 * 2); // weapon augmentation
+    packet.skip(4 * 2);
+    info.augmentationId = packet.d();
+    packet.skip(12 * 2 + 4 + 4 * 2);
     info.paperdoll = paperdoll;
     info.pvpFlag = packet.d() as PvpFlag_T;
     info.karma = packet.d();
