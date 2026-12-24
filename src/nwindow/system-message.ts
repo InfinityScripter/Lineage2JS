@@ -197,6 +197,7 @@ export enum SystemMessage_T {
     ReelingMasteryPenalty = 1671,
     PumpingMasteryPenalty = 1672,
     NotEnoughAdena = 279,
+    PartyRoomInvitation = 1727,
     SelectAugmentationTarget = 1957,
     SelectAugmentationCatalyst = 1958,
     RequiresGemstones = 1959,

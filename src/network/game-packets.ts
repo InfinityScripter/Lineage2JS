@@ -337,6 +337,8 @@ export enum GameServerExPacket_T {
     ExMultiPartyCommandChannelInfo = 0x30,
     ExPCCafePointInfo = 0x31,
     ExSetCompassZoneCode = 0x32,
+    ExAskJoinPartyRoom = 0x34,
+    ExListPartyMatchingWaitingRoom = 0x35,
     ExShowScreenMessage = 0x38,
     PledgeReceivePowerInfo = 0x3c,
     ExRedSky = 0x40,
@@ -376,6 +378,10 @@ export enum GameClientExPacket_T {
     RequestExSetPledgeCrestLarge = 0x11,
     RequestOlympiadObserverEnd = 0x12,
     RequestOlympiadMatchList = 0x13,
+    RequestAskJoinPartyRoom = 0x14,
+    AnswerJoinPartyRoom = 0x15,
+    RequestListPartyMatchingWaitingRoom = 0x16,
+    RequestExitPartyMatchingWaitingRoom = 0x17,
     RequestPledgeMemberPowerInfo = 0x1b,
     RequestPledgeSetMemberPowerGrade = 0x1c,
     RequestDuelStart = 0x27,
@@ -2025,6 +2031,7 @@ export type CommandChannelInfo_T = { leaderName: string, memberCount: number, pa
 export type OlympiadUserInfo_T = { side: OlympiadSide_T, objectId: number, name: string, classId: number, curHp: number, maxHp: number, curCp: number, maxCp: number };
 export type OlympiadSpelledInfo_T = { objectId: number, effects: AbnormalStatus_T[] };
 export type PartyRoomMember_T = { objectId: number, name: string, classId: number, level: number, location: number, role: PartyRoomRole_T };
+export type PartyWaitingList_T = { total: number, players: { name: string, classId: number, level: number }[] };
 export type PartyRoomMembers_T = { mode: PartyRoomRole_T, members: PartyRoomMember_T[] };
 export enum FishingMode_T { Exhausted = 0, Resisting = 1 }
 export enum FishingLureType_T { Beginner = 0, Normal = 1 }
@@ -2170,6 +2177,12 @@ export function readPartyRoomMembers(packet: PacketReader): PartyRoomMembers_T {
 
 
     return { mode, members };
+}
+
+export function readPartyWaitingList(packet: PacketReader): PartyWaitingList_T {
+    const total = packet.d(), count = readListCount(packet, 10, "ExListPartyMatchingWaitingRoom");
+
+    return { total, players: Array.from({ length: count }, () => ({ name: packet.S(), classId: packet.d(), level: packet.d() })) };
 }
 
 export function readManorList(packet: PacketReader): ManorEntry_T[] {

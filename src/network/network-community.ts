@@ -1181,6 +1181,10 @@ export class NetworkCommunity {
         this.partyRoomMode = room.mode;
         this.partyRoomMembers.clear();
         for (const member of room.members.slice(0, 20)) this.partyRoomMembers.set(member.objectId, member);
+        const user = this.network.actors.userInfo;
+
+        if (!this.partyRoomMembers.has(user.objectId)) // the server sends the list just before it adds the one who enters
+            this.partyRoomMembers.set(user.objectId, { objectId: user.objectId, name: user.name, classId: user.classId, level: user.level, location: room.members[0]?.location ?? 0, role: GamePackets.PartyRoomRole_T.Candidate });
         this.network.ui.setPartyRoomMembers(this.partyRoomMode, Array.from(this.partyRoomMembers.values()), true);
     }
 
@@ -1266,6 +1270,12 @@ export class NetworkCommunity {
     }
 
     public oustFromPartyRoom(objectId: number) { if (this.network.actors.inWorld && this.partyRoomMembers.has(objectId)) this.network.session.game.requestOustFromPartyRoom(objectId); }
+
+    public inviteToPartyRoom(name: string) { if (this.network.actors.inWorld) this.network.session.game.requestAskJoinPartyRoom(name); }
+
+    public requestPartyWaitingList(page: number, minLevel: number, maxLevel: number) { if (this.network.actors.inWorld) this.network.session.game.requestPartyWaitingList(page, minLevel, maxLevel); }
+
+    public exitPartyWaitingRoom() { if (this.network.actors.inWorld) this.network.session.game.requestExitPartyWaitingRoom(); }
 
     public dismissPartyRoom(roomId: number) { if (this.network.actors.inWorld) this.network.session.game.requestDismissPartyRoom(roomId); }
 

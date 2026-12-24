@@ -1317,6 +1317,13 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                         this.ui.showDuelInvite(name, isParty, isAccepted => { if (this.session.game === game) game.answerDuel(isParty, isAccepted); });
                         break;
                     }
+                    case GamePackets.GameServerExPacket_T.ExAskJoinPartyRoom: {
+                        const game = this.session.game;
+
+                        this.ui.showPartyRoomInvite(packet.S(), isAccepted => { if (this.session.game === game) game.answerJoinPartyRoom(isAccepted); });
+                        break;
+                    }
+                    case GamePackets.GameServerExPacket_T.ExListPartyMatchingWaitingRoom: this.ui.showPartyWaitingList(GamePackets.readPartyWaitingList(packet)); break;
                     case GamePackets.GameServerExPacket_T.ExDuelReady:
                     case GamePackets.GameServerExPacket_T.ExDuelStart: packet.d(); break; // the server tells the rest with system messages
                     case GamePackets.GameServerExPacket_T.ExDuelEnd: packet.d(); this.ui.setDuelOpponent(null); break;
@@ -1708,6 +1715,9 @@ export class NetworkManager implements IEngineComponent<GameManager> {
     public showBoard() { return this.community.showBoard(); }
     public writeBoard(url: string, arg1: string, arg2: string, arg3: string, arg4: string, arg5: string) { return this.community.writeBoard(url, arg1, arg2, arg3, arg4, arg5); }
     public oustFromPartyRoom(objectId: number) { return this.community.oustFromPartyRoom(objectId); }
+    public inviteToPartyRoom(name: string) { return this.community.inviteToPartyRoom(name); }
+    public requestPartyWaitingList(page: number, minLevel: number, maxLevel: number) { return this.community.requestPartyWaitingList(page, minLevel, maxLevel); }
+    public exitPartyWaitingRoom() { return this.community.exitPartyWaitingRoom(); }
     public dismissPartyRoom(roomId: number) { return this.community.dismissPartyRoom(roomId); }
     public withdrawPartyRoom(roomId: number) { return this.community.withdrawPartyRoom(roomId); }
     public changePartyLeader(name: string) { return this.community.changePartyLeader(name); }

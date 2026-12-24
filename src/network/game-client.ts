@@ -693,6 +693,10 @@ export class GameClient {
     }
 
     public requestOustFromPartyRoom(objectId: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestOustFromPartyRoom).d(objectId)); }
+    public requestAskJoinPartyRoom(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestAskJoinPartyRoom).S(name)); }
+    public answerJoinPartyRoom(isAccepted: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.AnswerJoinPartyRoom).d(isAccepted ? 1 : 0)); }
+    public requestPartyWaitingList(page: number, minLevel: number, maxLevel: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestListPartyMatchingWaitingRoom).d(page).d(minLevel).d(maxLevel).d(1)); } // the server answers with an empty list to any other last number
+    public requestExitPartyWaitingRoom() { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestExitPartyMatchingWaitingRoom)); }
     public requestDismissPartyRoom(roomId: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestDismissPartyRoom).d(roomId).d(0)); }
     public requestWithdrawPartyRoom(roomId: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestWithdrawPartyRoom).d(roomId).d(0)); }
     public requestChangePartyLeader(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestChangePartyLeader).S(name)); }

@@ -30,6 +30,8 @@ export class NCMatchWnd {
     public onConfig: (page: number, location: number, level: number) => void = null;
     public onJoin: (roomId: number, location: number) => void = null;
     public onCreate: () => void = null;
+    public onWaitingList: () => void = null;
+    public onHide: () => void = null;
     protected readonly requestButtons: NDomButton_T[] = [];
     protected page = 1;
     protected locationIndex = 1;
@@ -39,32 +41,33 @@ export class NCMatchWnd {
     public constructor(protected readonly layer: NDomLayer) {
         const manager = layer.getManager();
 
-        this.element = layer.createWindow(0, 76, 600, 431);
+        this.element = layer.createWindow(0, 76, 550, 506);
         this.element.hidden = true;
         this.element.dataset.window = "party-match";
-        layer.tile(this.element, 0, 20, 600, 411, 0, 0, 600, 411, TEX_BACK);
+        layer.tile(this.element, 0, 20, 550, 486, 0, 0, 550, 486, TEX_BACK);
         this.minimized = new NCMinimizedWnd(layer, this.element, () => this.setVisible(true));
-        NCFrameCtrl.createDOM(layer, this.element, 600, manager.getSysString(SysString_T.PartyMatching), true, () => this.setVisible(false), null, () => { this.table.hide(); this.minimized.minimize(); });
-        [[SysString_T.LocCondition, 80, 54], [SysString_T.LevelCondition, 272, 54]].forEach(([id, x, y]) => {
+        NCFrameCtrl.createDOM(layer, this.element, 550, manager.getSysString(SysString_T.PartyMatching), true, () => this.setVisible(false), null, () => { this.table.hide(); this.minimized.minimize(); });
+        [[SysString_T.LocCondition, 80, 45], [SysString_T.LevelCondition, 260, 45]].forEach(([id, x, y]) => {
             const text = manager.getSysString(id);
 
             layer.text(this.element, text, NWindowStyle.DEFAULT_COLOR, undefined, x - layer.measureText(text), y);
         });
-        this.location = new NCComboBox(layer, this.element, 84, 52, 102, 17);
+        this.location = new NCComboBox(layer, this.element, 84, 42, 90, 17);
         this.location.setItems(arrLocationLabels.map(id => manager.getSysString(id)));
         this.location.setSelected(1);
         this.location.onChange = index => { this.locationIndex = index; };
-        this.level = new NCComboBox(layer, this.element, 276, 52, 102, 17);
+        this.level = new NCComboBox(layer, this.element, 264, 42, 90, 17);
         this.level.setItems([manager.getSysString(SysString_T.MyLevelRange), manager.getSysString(SysString_T.AllLocations)]);
         this.level.setSelected(1);
         this.level.onChange = index => { this.levelIndex = index; };
-        this.table = new NCListCtrl(layer, this.element, 7, 83, 585, 273, [{ width: 34, label: SysString_T.Number, numeric: true }, { width: 240, label: SysString_T.RoomTitle, numeric: false }, { width: 100, label: SysString_T.PartyLeader, numeric: false }, { width: 98, label: SysString_T.Location, numeric: false }, { width: 72, label: SysString_T.LevelLimit, numeric: false }, { width: 41, label: SysString_T.PartySize, numeric: true }]);
+        this.table = new NCListCtrl(layer, this.element, 7, 69, 535, 304, [{ width: 36, label: SysString_T.Number, numeric: true }, { width: 192, label: SysString_T.RoomTitle, numeric: false }, { width: 110, label: SysString_T.PartyLeader, numeric: false }, { width: 90, label: SysString_T.Location, numeric: false }, { width: 50, label: SysString_T.LevelLimit, numeric: false }, { width: 57, label: SysString_T.PartySize, numeric: true }], 19);
         this.table.onDoubleClick = row => { if (this.onJoin) this.onJoin(Number(row.id), 0); };
-        this.requestButtons.push(layer.button(this.element, 393, 50, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, manager.getSysString(SysString_T.ListUpdate), () => this.request(1)));
-        this.requestButtons.push(layer.button(this.element, 233, 366, 64, 21, TEX_SMALL, TEX_SMALL_DOWN, null, manager.getSysString(SysString_T.PreviousPage), () => this.request(Math.max(1, this.page - 1))));
-        this.requestButtons.push(layer.button(this.element, 303, 366, 64, 21, TEX_SMALL, TEX_SMALL_DOWN, null, manager.getSysString(SysString_T.NextPage), () => this.request(this.page + 1)));
-        layer.button(this.element, 448, 402, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, manager.getSysString(SysString_T.CreateRoom), () => { if (this.onCreate) this.onCreate(); });
-        this.requestButtons.push(layer.button(this.element, 523, 402, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, manager.getSysString(SysString_T.AutoAccept), () => {
+        this.requestButtons.push(layer.button(this.element, 369, 40, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, manager.getSysString(SysString_T.ListUpdate), () => this.request(1)));
+        this.requestButtons.push(layer.button(this.element, 208, 400, 64, 21, TEX_SMALL, TEX_SMALL_DOWN, null, manager.getSysString(SysString_T.PreviousPage), () => this.request(Math.max(1, this.page - 1))));
+        this.requestButtons.push(layer.button(this.element, 278, 400, 64, 21, TEX_SMALL, TEX_SMALL_DOWN, null, manager.getSysString(SysString_T.NextPage), () => this.request(this.page + 1)));
+        layer.button(this.element, 300, 455, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, manager.getSysString(SysString_T.PartyWaiting), () => { if (this.onWaitingList) this.onWaitingList(); });
+        layer.button(this.element, 380, 455, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, manager.getSysString(SysString_T.CreateRoom), () => { if (this.onCreate) this.onCreate(); });
+        this.requestButtons.push(layer.button(this.element, 460, 455, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, manager.getSysString(SysString_T.AutoAccept), () => {
             if (this.onJoin) this.onJoin(0, arrLocations[this.locationIndex]);
             this.setRequestsEnabled(false);
         }));
@@ -79,9 +82,14 @@ export class NCMatchWnd {
         this.location.setOpen(false);
         this.level.setOpen(false);
         if (visible && this.minimized.isVisible()) this.minimized.restore(true);
+        const wasOpen = this.isVisible();
+
         this.element.hidden = !visible;
         this.minimized.hide();
-        if (!visible) this.table.hide();
+        if (visible) return;
+
+        this.table.hide();
+        if (wasOpen && this.onHide) this.onHide();
     }
     public show(list: PartyMatchList_T) {
         this.page = list.page;

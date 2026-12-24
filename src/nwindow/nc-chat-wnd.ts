@@ -278,6 +278,10 @@ export class NCChatWnd { // NCChatWnd (vtable 0x101acbc8): NCConsole 0x10062948 
     }
 
     public focusInput() { this.editBox.focus(); }
+    public startWhisper(name: string) {
+        this.editBox.setValue(`"${name} `);
+        this.editBox.focus();
+    }
     public isInputFocused() { return document.activeElement === this.editBox.input; }
 
     public addCreatureSay(name: string, text: string, type: number) { // NConsoleWnd 0x1007d200 -> NCConsole 0x1005d580 "%s: %s" (0x101ad5e8).
