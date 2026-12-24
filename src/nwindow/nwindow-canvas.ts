@@ -10,6 +10,7 @@ type Font_T = { css: string, lineHeight: number, baseline: number, texture?: str
 declare const BITMAP_NAMEPLATES: boolean;
 
 export enum FontType_T { SMALL, LARGE, BITMAP_LARGE }
+export const TEX_DEFAULT_ICON = "NWindow.BlackTexture"; // NWindow 0x10103a3e: an item whose icon did not load gets this one
 export const NAMEPLATE_FONT = BITMAP_NAMEPLATES ? FontType_T.BITMAP_LARGE : FontType_T.LARGE;
 
 export enum DigitFont_T { SMALL, NORMAL, LARGE } // NWindow 0x10013570 canvas digit strips for UCanvas::DrawSpecialDigit (Engine 0x105284e0): texture, cell width, cell height.
@@ -81,12 +82,16 @@ export class NWindowCanvas { // Mirrors the two NWindow paint primitives: 0x1001
     public toUI(client: number) { return Math.floor(client / this.cssScale); }
 
     public getTextureKey(path: string, useIntrinsicAlpha = true) {
+        path ||= TEX_DEFAULT_ICON;
+
         const key = (path[0] === "?" ? path.slice(1) : path).toLowerCase();
 
         return useIntrinsicAlpha ? key : `${key}:normal`;
     }
 
     public async loadTextures(paths: string[], useIntrinsicAlpha = true) {
+        paths = paths.map(path => path || TEX_DEFAULT_ICON);
+
         const missing = paths.filter(path => {
             const key = this.getTextureKey(path, useIntrinsicAlpha);
 
@@ -118,7 +123,7 @@ export class NWindowCanvas { // Mirrors the two NWindow paint primitives: 0x1001
             if (!byPackage.has(name)) byPackage.set(name, []);
 
             keysBySource.get(source.toLowerCase()).push(key);
-            byPackage.get(name).push(path.startsWith("?") ? `?${source}` : source);
+            byPackage.get(name).push(path.startsWith("?") || name === "icon" ? `?${source}` : source); // the server may sell goods that this client has no picture for
         }
 
         try {
@@ -157,11 +162,12 @@ export class NWindowCanvas { // Mirrors the two NWindow paint primitives: 0x1001
                 for (const key of keysBySource.get(texture.path.toLowerCase())) this.textures.set(key, image);
             }
 
-            for (const path of missing) {
-                const key = this.getTextureKey(path, useIntrinsicAlpha);
+            const defaultKey = this.getTextureKey(TEX_DEFAULT_ICON, useIntrinsicAlpha);
+            const missed = missing.filter(path => !this.textures.has(this.getTextureKey(path, useIntrinsicAlpha)));
+            const isIcon = (path: string) => /^icon\./i.test(path);
 
-                if (!this.textures.has(key)) this.textures.set(key, null);
-            }
+            if (missed.some(isIcon) && !this.textures.has(defaultKey)) await this.loadTextures([TEX_DEFAULT_ICON], useIntrinsicAlpha);
+            for (const path of missed) this.textures.set(this.getTextureKey(path, useIntrinsicAlpha), isIcon(path) ? this.textures.get(defaultKey) : null);
         } finally {
             for (const path of missing) this.pending.delete(this.getTextureKey(path, useIntrinsicAlpha));
         }

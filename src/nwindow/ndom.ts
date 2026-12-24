@@ -1,5 +1,5 @@
 import NCTooltip, { type TooltipSource_T } from "./nc-tooltip";
-import { DIGIT_CELLS, DIGIT_FONTS, DigitFont_T, FontType_T } from "./nwindow-canvas";
+import { DIGIT_CELLS, DIGIT_FONTS, DigitFont_T, FontType_T, TEX_DEFAULT_ICON } from "./nwindow-canvas";
 import type NWindowManager from "./nwindow-manager";
 import { SKIN_SLOTS } from "./skin-textures";
 import { supportsBitmap } from "../browser";
@@ -352,6 +352,7 @@ export class NDomLayer {
     public async loadTextures(paths: string[], tinted: [string, number][] = [], useIntrinsicAlpha = true, atlasWidth = ATLAS_WIDTH) { // tinted copies share atlas pages of the same call
         const canvas = this.manager.canvas;
 
+        paths = paths.map(path => path || TEX_DEFAULT_ICON);
         await canvas.loadTextures([...paths, ...tinted.map(([path]) => path)], useIntrinsicAlpha);
 
         const requests = [...new Map<string, [string, number]>([...paths.map(path => [path, NWindowStyle.NO_TINT] as [string, number]), ...tinted].map(([path, tint]) => {

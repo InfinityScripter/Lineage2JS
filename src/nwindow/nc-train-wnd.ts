@@ -114,7 +114,7 @@ export class NCTrainWnd {
         this.infoSpLabel.hidden = this.isEnchantInfo || !status;
         const layer = this.layer;
         const sp = status ? String(status.sp) : "";
-        const exp = status && status.level >= 1 && status.level <= 78 ? String(status.exp - EXPERIENCE_TABLE[status.level]) : "";
+        const exp = status && status.level >= 1 && status.level <= 80 ? String(status.exp - EXPERIENCE_TABLE[status.level]) : "";
 
         [[this.listSp, sp, 326], [this.infoSp, sp, 326], [this.infoExp, exp, 306]].forEach(([element, value, y]) => {
             layer.renderText(element as HTMLDivElement, value as string, NWindowStyle.DEFAULT_COLOR);
