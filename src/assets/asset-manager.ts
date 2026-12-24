@@ -1270,7 +1270,9 @@ export class AssetManager implements IEngineComponent<GameManager> {
     }
 
     protected async precacheCharacterAssets(): Promise<void> {
-        await Promise.all([this.decodeWorker.precacheCharacters(this.loadSettings, startupCharacterNames), loginServer ? this.prefetchCharacterScripts() : null]);
+        const isPaused = () => this.gameManager.isWorldLoading(); // the player waits for the map, it takes the same workers
+
+        await Promise.all([this.decodeWorker.precacheCharacters(this.loadSettings, startupCharacterNames, isPaused), loginServer ? this.prefetchCharacterScripts() : null]);
 
         if (loginServer) return;
 

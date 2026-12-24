@@ -378,7 +378,7 @@ class FileAssetSource {
 
     public constructor(file: FileSystemSyncAccessHandle_T | File, release: () => void = null) {
         this.file = file;
-        this.windowSize = file instanceof PartsReader ? 262144 : 65536; // a request costs more than a disk read
+        this.windowSize = file instanceof File ? 1048576 : file instanceof PartsReader ? 262144 : 65536; // a file and a request answer slowly, whatever the size
         this.release = release;
         this.size = file instanceof File ? file.size : file.getSize();
         if (file instanceof File) this.reader = new (globalThis as any).FileReaderSync();
@@ -404,7 +404,7 @@ class FileAssetSource {
 
                 cacheWindows.delete(previousKey);
                 cacheWindows.set(previousKey, this.buffer);
-                if (cacheWindows.size > 256) cacheWindows.delete(cacheWindows.keys().next().value);
+                if (cacheWindows.size > (this.file instanceof File ? 16 : 256)) cacheWindows.delete(cacheWindows.keys().next().value);
             }
 
             this.offset = nextOffset;

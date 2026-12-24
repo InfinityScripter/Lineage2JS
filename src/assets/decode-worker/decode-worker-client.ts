@@ -910,13 +910,13 @@ export class DecodeWorkerClient {
         }
     }
 
-    public precacheCharacters(settings: LoadSettings_T, names: string[] = null): Promise<void> {
-        if (!this.characterPrecache) this.characterPrecache = this.precacheCharacterGroups(settings, names);
+    public precacheCharacters(settings: LoadSettings_T, names: string[] = null, isPaused: () => boolean = () => false): Promise<void> {
+        if (!this.characterPrecache) this.characterPrecache = this.precacheCharacterGroups(settings, names, isPaused);
 
         return this.characterPrecache;
     }
 
-    protected async precacheCharacterGroups(settings: LoadSettings_T, names: string[]): Promise<void> {
+    protected async precacheCharacterGroups(settings: LoadSettings_T, names: string[], isPaused: () => boolean): Promise<void> {
         if (!isCacheEnabled(settings)) return;
         if (this.mainThreadEngine) return this.mainThreadEngine.precacheCharacters(settings, await this.getCharGroups(settings, names));
 
@@ -926,6 +926,10 @@ export class DecodeWorkerClient {
 
             await Promise.all(worker.slots.map(async () => {
                 while (cursor < groups.length) {
+                    if (isPaused()) {
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                        continue;
+                    }
                     const group = groups[cursor++];
 
                     await worker.queueSector({ type: "precacheCharacters", settings, charIndex: group.index, name: group.name }, false);
