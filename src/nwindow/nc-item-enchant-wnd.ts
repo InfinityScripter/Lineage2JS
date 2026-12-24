@@ -3,7 +3,7 @@ import NDomLayer, { NDOM_SCROLL_TEXTURES, type NDomButton_T, type NDomScrollPane
 import { getEnchantChance } from "../game/enchant-tiers";
 import { createEnchantLabel, getEnchantColor } from "./enchant-label";
 import { FontType_T } from "./nwindow-canvas";
-import type { InventoryEntry_T } from "./nc-inventory-wnd";
+import { SLOT_FULL_ARMOR, type InventoryEntry_T } from "./nc-inventory-wnd";
 import { SKIN_SLOTS } from "./skin-textures";
 import SysString_T from "./sys-string";
 import NWindowStyle from "./nwindow-style";
@@ -13,8 +13,6 @@ const TEX_OUTLINE = "L2UI_CH3.etc.iconbox";
 const TEX_SELECTED = "L2UI.NWindow.item_click";
 const TEX_BUTTON = SKIN_SLOTS.button;
 const TEX_BUTTON_DOWN = SKIN_SLOTS.buttonDown;
-
-const FULL_ARMOR = 0x8000;
 
 export class NCItemEnchantWnd {
     public static getTextures() { return [TEX_BACK, TEX_OUTLINE, TEX_SELECTED, TEX_BUTTON, TEX_BUTTON_DOWN, ...NCFrameCtrl.getTextures(), ...NDOM_SCROLL_TEXTURES]; }
@@ -133,7 +131,7 @@ export class NCItemEnchantWnd {
     }
 
     protected renderHint(item: InventoryEntry_T) {
-        const chance = item && getEnchantChance(item.enchant, item.bodyPart === FULL_ARMOR);
+        const chance = item && getEnchantChance(item.enchant, item.bodyPart === SLOT_FULL_ARMOR);
 
         this.okButton.setLabel(`${this.layer.getManager().getSysString(SysString_T.OK)}${chance > 0 && chance < 100 ? ` (${chance}%)` : ""}`); // the tooltip may cover the line above
         this.layer.renderText(this.hint, !item ? this.layer.getManager().getSysString(SysString_T.ChooseEnchantTarget) : chance ? `+${item.enchant} > +${item.enchant + 1}: шанс ${chance}%` : `+${item.enchant}: выше не точится`,

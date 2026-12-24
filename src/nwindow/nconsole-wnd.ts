@@ -441,8 +441,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             const target = event.target as HTMLElement, isTyping = target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable;
 
             if (this.screen !== "world" || event.isComposing || isTyping && !(event.altKey && this.chatWnd.isInputFocused())) return;
-            for (const wnd of this.extraShortCutWnds) if (wnd.isVisible()) wnd.onKeyDown(event);
-            if (event.defaultPrevented) event.stopImmediatePropagation();
+            for (const wnd of this.extraShortCutWnds) if (wnd.isVisible() && wnd.onKeyDown(event)) event.stopImmediatePropagation();
         }, true);
         window.addEventListener("keydown", event => { // UL2Console 0x100760e7..0x10076126.
             if (event.isComposing || event.key !== "Escape" || this.screen !== "world") return;
@@ -664,12 +663,20 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     protected getShortCutBarCount() { return this.isTouch ? 0 : Number(localStorage.getItem(this.getShortCutBarsKey()) ?? EXTRA_SHORTCUT_BARS); }
 
     protected clearShortCutBars() { // skills and items are dragged to the bars, so no window opens over them
-        const bar = this.shortCutWnd.element, top = parseFloat(bar.style.top), bottom = top + parseFloat(bar.style.height), limit = this.nwindow.canvas.width - 46 * (this.getShortCutBarCount() + 1);
+        const getRect = ({ style }: HTMLElement) => [style.left, style.top, style.width, style.height].map(parseFloat);
+        const [, top, , barHeight] = getRect(this.shortCutWnd.element);
+        let limit = Math.trunc(this.nwindow.canvas.width);
 
+        for (const { element } of this.getShortCutWnds().slice(0, this.getShortCutBarCount() + 1)) { // only the bars left at the right edge
+            const [left, , width, height] = getRect(element);
+
+            if (width > height || left + width < limit) break;
+            limit = left;
+        }
         for (const { element } of this.getDOMWindows()) {
-            const left = parseFloat(element.style.left), width = parseFloat(element.style.width), y = parseFloat(element.style.top);
+            const [left, y, width, height] = getRect(element);
 
-            if (element.classList.contains("ndom-opaque") || width > limit || left + width <= limit || y >= bottom || y + parseFloat(element.style.height) <= top) continue;
+            if (element.classList.contains("ndom-opaque") || width > limit || left + width <= limit || y >= top + barHeight || y + height <= top) continue;
 
             this.layer.place(element, limit - width, y);
         }
@@ -816,10 +823,14 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         }
         this.atlasWnd = new NCAtlasWnd(this.layer);
         this.atlasWnd.getPlayer = () => ({ x: render.player.position.x, y: render.player.position.y, z: render.player.position.z, level: this.statusInfo.level });
+        let guidePlace: GamePackets.Location_T = null;
+
         this.atlasWnd.onGuide = place => {
-            network.community.questArrowDestination = place;
+            guidePlace = place && { ...place, get z() { return render.player.position.z; } }; // the atlas does not know the height, so it must not delay the arrival
+            network.community.questArrowDestination = guidePlace;
             network.community.isQuestArrowOn = !!place;
         };
+        this.atlasWnd.isGuiding = () => network.community.isQuestArrowOn && network.community.questArrowDestination === guidePlace;
         this.targetStatusWnd.hasAtlas = npcId => this.atlasWnd.hasMonster(npcId);
         this.targetStatusWnd.onAtlas = npcId => this.atlasWnd.showMonster(npcId);
         this.playerStatusWnd.onClick = () => network.requestAction(render.player, this.inputShift);
@@ -1569,6 +1580,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             this.nwindow.resetWindowPositions();
             this.layer.resetWindowPositions();
             this.placeScreens(true);
+            this.showShortCutBars(this.shortCutWnd.isVisible());
         };
         this.gmPetitionWnd = this.skin.createGMPetitionWnd(this.layer);
         this.gmPetitionWnd.onSay = text => {
@@ -1641,8 +1653,12 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         const width = this.nwindow.canvas.width, height = this.nwindow.canvas.height;
 
         for (const wnd of this.getDOMWindows()) wnd.placeOnScreen(width, height);
+
+        const savedWindows = this.getSavedWindows(), bars = this.getShortCutWnds().map(wnd => wnd.element);
+
+        for (const [name, element] of savedWindows) if (bars.includes(element as HTMLDivElement)) this.layer.restoreWindow(element, name);
         if (!this.isTouch) this.clearShortCutBars();
-        for (const [name, element] of this.getSavedWindows()) this.layer.restoreWindow(element, name);
+        for (const [name, element] of savedWindows) this.layer.restoreWindow(element, name);
         this.inventoryWnd.placeFoldedOnScreen?.(isReset);
         this.manRender.radar.uiScale = this.nwindow.canvas.cssScale;
         if (this.isTouch) this.placeTouch();
@@ -2163,6 +2179,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.menuWnd.setVisible(!isReplay);
         this.playerStatusWnd.setVisible(!isReplay);
         this.abnormalStatusWnd.setVisible(true);
+        void this.atlasWnd.loadMonsters();
         this.showShortCutBars(!isReplay);
         this.chatWnd.setVisible(true);
         if (isReplay) this.targetStatusWnd.setVisible(false);

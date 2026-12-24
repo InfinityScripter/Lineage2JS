@@ -11,7 +11,7 @@ type AtlasRow_T = { monster: AtlasMonster_T, note: string, chance: number };
 type AtlasFilter_T = "near" | "all" | "boss";
 
 export type AtlasPlayer_T = { x: number, y: number, z: number, level: number };
-export type AtlasPlace_T = { x: number, y: number, z: number };
+export type AtlasPlace_T = { x: number, y: number };
 
 const WIDTH = 860, HEIGHT = 560, SIDE = 300;
 const MAP_WIDTH = 1804, MAP_HEIGHT = 2624, MAP_SCALE = 41 / 8192, MAP_X = 4096 * 32, MAP_Y = 8192 * 32; // the world map of NCMapWnd
@@ -42,6 +42,7 @@ export class NCAtlasWnd { // Our own window: where every monster lives, what it 
     public readonly element: HTMLDivElement;
     public getPlayer: () => AtlasPlayer_T = null;
     public onGuide: (place: AtlasPlace_T) => void = null;
+    public isGuiding: () => boolean = null; // false after the arrival and under the arrow of a quest
     protected readonly canvas = document.createElement("canvas");
     protected readonly hint: HTMLElement;
     protected readonly search = document.createElement("input");
@@ -53,6 +54,8 @@ export class NCAtlasWnd { // Our own window: where every monster lives, what it 
     protected rows: AtlasRow_T[] = [];
     protected selected: AtlasMonster_T = null;
     protected guided: AtlasMonster_T = null;
+    protected guideButton: HTMLButtonElement = null;
+    protected painted: unknown[] = [];
     protected filter: AtlasFilter_T = "near";
     protected zoom = 1;
     protected centerX = MAP_WIDTH / 2;
@@ -100,7 +103,8 @@ export class NCAtlasWnd { // Our own window: where every monster lives, what it 
         this.element.hidden = !visible;
         if (!visible) return;
 
-        void this.load();
+        void this.loadMonsters();
+        void this.loadMaps();
         this.centerOn(this.getPlayer());
         this.updateList();
         this.element.focus();
@@ -109,19 +113,18 @@ export class NCAtlasWnd { // Our own window: where every monster lives, what it 
     public showMonster(id: number) {
         if (!this.isVisible()) this.setVisible(true);
 
-        void this.load().then(() => this.select(this.monsters.find(monster => monster.id === id) ?? null));
+        this.select(this.monsters.find(monster => monster.id === id));
     }
 
-    public hasMonster(id: number) {
-        if (!this.monsters) void this.loadMonsters();
+    public hasMonster(id: number) { return !!this.monsters?.some(monster => monster.id === id); }
 
-        return !!this.monsters?.some(monster => monster.id === id);
-    }
+    public loadMonsters() { return this.loading ??= this.fetchMonsters(); }
 
-    public render() { if (this.isVisible()) this.paint(); }
+    public render() {
+        if (!this.isVisible()) return;
 
-    protected async load() {
-        await Promise.all([this.loadMonsters(), this.loadMaps()]);
+        this.updateGuideButton();
+        this.paint();
     }
 
     protected async loadMaps() {
@@ -131,15 +134,20 @@ export class NCAtlasWnd { // Our own window: where every monster lives, what it 
         this.hasMaps = true;
     }
 
-    protected loadMonsters() { return this.loading ??= this.fetchMonsters(); }
-
     protected async fetchMonsters() {
-        const response = await fetch("atlas.json");
+        try {
+            const response = await fetch("atlas.json");
 
-        if (!response.ok) throw new Error(`Cannot load the atlas: ${response.status}.`);
+            if (!response.ok) throw new Error(`Cannot load the atlas: ${response.status}.`);
 
-        this.monsters = await response.json() as AtlasMonster_T[];
-        this.updateList();
+            this.monsters = await response.json() as AtlasMonster_T[];
+            if (this.isVisible()) this.updateList();
+        } catch (error) {
+            console.error(error);
+            this.loading = null; // the next opening tries again
+            this.list.replaceChildren();
+            createElement(this.list, "atlas-empty", "Атлас не загрузился, открой окно ещё раз");
+        }
     }
 
     protected createButton(parent: HTMLElement, label: string, onPress: () => void) {
@@ -209,15 +217,15 @@ export class NCAtlasWnd { // Our own window: where every monster lives, what it 
 
     protected select(monster: AtlasMonster_T) {
         this.selected = monster;
-        for (const row of this.list.querySelectorAll<HTMLElement>(".atlas-row")) row.classList.toggle("active", Number(row.dataset.id) === monster?.id);
+        for (const row of this.list.querySelectorAll<HTMLElement>(".atlas-row")) row.classList.toggle("active", Number(row.dataset.id) === monster.id);
         this.details.replaceChildren();
-        if (!monster) { createElement(this.details, "atlas-empty", "Этого моба нет в атласе"); return; }
 
         const head = createElement(this.details, "atlas-head"), title = createElement(head, "atlas-title");
 
         createElement(title, "", this.getName(monster), "b");
         createElement(title, "atlas-note", `ур. ${monster.level}, HP ${monster.hp.toLocaleString("ru")}, опыт ${monster.exp.toLocaleString("ru")}`, "span");
-        this.createButton(head, this.guided === monster ? "Не вести" : "Вести", () => this.toggleGuide(monster));
+        this.guideButton = this.createButton(head, "", () => this.toggleGuide());
+        this.updateGuideButton();
         this.createDrops("Спойл", monster.spoil);
         this.createDrops("Дроп", monster.drop);
         this.centerOn(this.getNearest(monster));
@@ -237,7 +245,7 @@ export class NCAtlasWnd { // Our own window: where every monster lives, what it 
     }
 
     protected getNearest(monster: AtlasMonster_T): AtlasPlace_T {
-        const { z } = this.getPlayer(), places = monster.spots.map(([x, y]) => ({ x, y, z }));
+        const places = monster.spots.map(([x, y]) => ({ x, y }));
 
         return places.reduce((best, place) => this.getDistance(place) < this.getDistance(best) ? place : best);
     }
@@ -248,10 +256,17 @@ export class NCAtlasWnd { // Our own window: where every monster lives, what it 
         return Math.hypot(x - player.x, y - player.y);
     }
 
-    protected toggleGuide(monster: AtlasMonster_T) {
-        this.guided = this.guided === monster ? null : monster;
-        this.onGuide?.(this.guided && this.getNearest(monster));
-        this.select(monster);
+    protected isGuided() { return this.selected === this.guided && this.isGuiding(); }
+
+    protected toggleGuide() {
+        this.guided = this.isGuided() ? null : this.selected;
+        this.onGuide(this.guided && this.getNearest(this.guided));
+    }
+
+    protected updateGuideButton() {
+        const label = this.selected && this.isGuided() ? "Не вести" : "Вести";
+
+        if (this.guideButton && this.guideButton.textContent !== label) this.guideButton.textContent = label;
     }
 
     protected centerOn({ x, y }: { x: number, y: number }) { [this.centerX, this.centerY] = toMap(x, y); }
@@ -260,13 +275,18 @@ export class NCAtlasWnd { // Our own window: where every monster lives, what it 
 
     protected paint() {
         const { canvas } = this, width = canvas.clientWidth, height = canvas.clientHeight, ratio = this.layer.getManager().canvas.cssScale * window.devicePixelRatio;
-        const w = Math.round(width * ratio), h = Math.round(height * ratio), context = canvas.getContext("2d");
+        const w = Math.round(width * ratio), h = Math.round(height * ratio), context = canvas.getContext("2d"), player = this.getPlayer();
 
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
         const halfX = Math.min(MAP_WIDTH / 2, width / this.zoom / 2), halfY = Math.min(MAP_HEIGHT / 2, height / this.zoom / 2);
 
         this.centerX = Math.max(halfX, Math.min(MAP_WIDTH - halfX, this.centerX));
         this.centerY = Math.max(halfY, Math.min(MAP_HEIGHT - halfY, this.centerY));
+
+        const state = [w, h, this.zoom, this.centerX, this.centerY, this.hasMaps, this.rows, this.selected, player.x, player.y, player.level];
+
+        if (state.every((value, index) => value === this.painted[index])) return;
+        this.painted = state;
         context.setTransform(ratio, 0, 0, ratio, 0, 0);
         context.fillStyle = "#0d0f12";
         context.fillRect(0, 0, width, height);
@@ -290,6 +310,7 @@ export class NCAtlasWnd { // Our own window: where every monster lives, what it 
         for (const [spotX, spotY] of monster.spots) {
             const [x, y] = this.toScreen(...toMap(spotX, spotY) as [number, number]);
 
+            if (x < -radius || y < -radius || x > this.canvas.clientWidth + radius || y > this.canvas.clientHeight + radius) continue;
             context.beginPath();
             context.arc(x, y, radius, 0, Math.PI * 2);
             context.fill();

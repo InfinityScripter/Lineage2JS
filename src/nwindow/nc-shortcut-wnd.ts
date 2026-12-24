@@ -26,6 +26,7 @@ const TEX_SMALLBAR_H2 = "L2UI_CH3.FrameCtrl.smallbar_h2";
 const TEX_SMALLBAR_H3 = "L2UI_CH3.FrameCtrl.smallbar_h3";
 const TEX_FKEYS = Array.from({ length: SHORTCUT_SLOTS_PER_PAGE }, (_, i) => `L2UI_CH3.ShortcutWnd.shortcut_f${String(i + 1).padStart(2, "0")}`);
 const BAR_KEYS = "1234567890-=";
+const BAR_CODES = [...Array.from("1234567890", key => `Digit${key}`), "Minus", "Equal"];
 
 const ICON_SIZE = 32;
 
@@ -169,18 +170,19 @@ export class NCShortCutWnd { // NCShortCutWnd: NCConsole 0x10061d76 SetWindowPos
     public onKeyDown(event: KeyboardEvent) {
         const slot = this.getKeySlot(event);
 
-        if (slot < 0) return;
+        if (slot < 0) return false;
 
         event.preventDefault();
 
         if (this.onUse) this.onUse(this.page, slot, event.ctrlKey, event.shiftKey);
+        return true;
     }
 
     protected getKeySlot(event: KeyboardEvent) { // F1-F12, 1-= and Alt+1-= for the three bars
         if (!this.bar) return Array.from(BAR_KEYS, (_, i) => `F${i + 1}`).indexOf(event.key);
         if (event.altKey !== (this.bar === 2) || event.ctrlKey || event.metaKey) return -1;
 
-        return [...Array.from("1234567890", key => `Digit${key}`), "Minus", "Equal"].indexOf(event.code);
+        return BAR_CODES.indexOf(event.code);
     }
 
     public isVisible() { return !this.element.hidden; }
