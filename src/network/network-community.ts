@@ -35,6 +35,7 @@ export class NetworkCommunity {
     public partyLeaderId = 0;
     public partyLootDistribution = GamePackets.PartyLootType_T.ITEM_LOOTER;
     public signsSky = 0;
+    protected redSkyTimer: ReturnType<typeof setTimeout> = null;
     public allyInvite: GamePackets.AllyInvite_T = null;
     public pledgePower = new Uint8Array(32);
     public pledgeWarStart: GamePackets.PledgeWar_T = null;
@@ -159,6 +160,14 @@ export class NetworkCommunity {
         const render = this.network.getParent().getComponent("render");
         render.getEnvironment().setActiveEnv(index as 0 | 1 | 2);
         render.needsUpdate = true;
+    }
+
+    public onRedSky(packet: PacketReader) { // UGameEngine::OnRedSky 0x1048d540: ChangeEnv to TimeEnv3 for the given seconds.
+        const environment = this.network.getParent().getComponent("render").getEnvironment();
+
+        clearTimeout(this.redSkyTimer);
+        environment.setActiveEnv(3);
+        this.redSkyTimer = setTimeout(() => environment.setActiveEnv((this.signsSky & 255) as 0 | 1 | 2), packet.d() * 1000);
     }
 
     public onShowBoard(packet: PacketReader) {

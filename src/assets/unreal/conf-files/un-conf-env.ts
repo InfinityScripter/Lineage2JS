@@ -316,7 +316,7 @@ export class UConfigEnv extends BaseConfigFile {
         }
 
         this.envSetup.timeEnv = {} as any;
-        const cycles = [EEnvCycle.Normal, EEnvCycle.Dusk, EEnvCycle.Dawn];
+        const cycles = [EEnvCycle.Normal, EEnvCycle.Dusk, EEnvCycle.Dawn, EEnvCycle.Cursed];
 
         for (const cycle of cycles) {
             const [nameMax, nameVal, readContent] = consumeNextValue(fileContents, readOffset);

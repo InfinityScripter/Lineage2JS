@@ -959,13 +959,13 @@ export class DecodeEngine {
     public async decodeEnvConfig(settings: LoadSettings_T = {}): Promise<any> {
         this.setLoadSettings(settings);
         const cacheSettings = { cache: settings.cache };
-        const cached = await DecodeCache.loadCachedLibrary("environment", cacheSettings);
+        const cached = await DecodeCache.loadCachedLibrary("environment-skies4", cacheSettings);
 
         if (cached) return cached;
 
         const config = await this.buildEnvConfig();
 
-        await DecodeCache.storeCachedLibraryDurable("environment", cacheSettings, config);
+        await DecodeCache.storeCachedLibraryDurable("environment-skies4", cacheSettings, config);
         return config;
     }
 

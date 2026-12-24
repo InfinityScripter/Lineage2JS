@@ -225,12 +225,13 @@ export abstract class UL2NEnvLight extends UL2NTimeLight {
     }
 
     public toString(): string {
-        let envName: "Normal" | "[SS]Dusk" | "[SS]Dawn";
+        let envName: "Normal" | "[SS]Dusk" | "[SS]Dawn" | "Cursed";
 
         switch (this.envType) {
             case EEnvCycle.Normal: envName = "Normal"; break;
             case EEnvCycle.Dusk: envName = "[SS]Dusk"; break;
             case EEnvCycle.Dawn: envName = "[SS]Dawn"; break;
+            case EEnvCycle.Cursed: envName = "Cursed"; break;
             default: throw new Error(`Unknown sky type: ${this.envType}`);
         }
 
