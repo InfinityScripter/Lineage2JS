@@ -155,7 +155,11 @@ export class NetworkSession {
             game.onTargetRequest = () => this.network.combat.onManualTargetRequest();
             game.clipMove = (target, origin) => this.network.plugins.clipMove(target, origin);
             game.onPacket = (opcode, packet) => { if (this.game === game) this.network.onPacket(opcode, packet); };
-            game.onClose = (code, reason) => { if (this.game === game) void this.onDisconnected(`Game server closed the connection (${code}${reason ? ` ${reason}` : ""}).`); };
+            game.onClose = (code, reason) => {
+                if (this.game !== game) return;
+                console.warn(`Game server closed the connection (${code} ${reason}).`);
+                void this.onDisconnected(this.network.ui.getSystemMessage(SystemMessage_T.DisconnectedFromServer));
+            };
 
             this.gameServerUrl = login.getGameServerUrl(server);
             await game.connect(this.gameServerUrl, login.takeSelectedServerSocket());

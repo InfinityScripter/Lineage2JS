@@ -1,5 +1,6 @@
 // systemmsg-e.dat
 export enum SystemMessage_T {
+    DisconnectedFromServer = 0,
     AttackAvoided = 42,
     CriticalHit = 44,
     UseSkill = 46,

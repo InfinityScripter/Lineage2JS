@@ -3306,7 +3306,8 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             drop,
             id => this.dialogBox.show(this.nwindow.getSystemMessage(id), DialogType_T.OK, null, true, 0, id),
             false,
-            messageId
+            messageId,
+            1 // InventoryWnd.uc: an empty field drops one
         );
         else this.dialogBox.show(text, DialogType_T.OK_CANCEL, isOk => { if (isOk) drop(1); }, true, 0, messageId);
 
@@ -3854,6 +3855,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     public setTarget(target: TargetStatus_T) {
         if (!target && this.targetStatusWnd.isVisible()) this.nwindow.playWindowCloseSound();
         this.targetStatusWnd.setTarget(target);
+        this.gmWnd.setTarget(target ? target.name : "", !!target && target.npcId > 0);
     }
 
     public startFishing() { this.fishViewportWnd.start(); }

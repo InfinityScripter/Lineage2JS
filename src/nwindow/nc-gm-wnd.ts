@@ -25,6 +25,7 @@ export class NCGMWnd {
     protected readonly buttons = new Map<number, NDomButton_T>();
     protected readonly width: number;
     protected playerName = "";
+    protected targetName = "";
 
     public constructor(protected readonly layer: NDomLayer, parent: HTMLElement = layer.root) {
         const buttonWidth = Math.max(54, ...arrButtons.map(([, , , text]) => Math.ceil(layer.measureText(layer.getManager().getSysString(text))) + 12));
@@ -55,6 +56,11 @@ export class NCGMWnd {
     public setVisible(visible: boolean) { this.element.hidden = !visible; }
     public getButtons() { return this.buttons; }
     public setPlayerName(name: string) { this.playerName = name; }
+    public setTarget(name: string, isNpc: boolean) { // GMWnd.uc HandleTargetUpdate: the field follows the target, an NPC leaves it as it is
+        if (name === this.targetName) return;
+        this.targetName = name;
+        if (!isNpc) this.target.setValue(name);
+    }
     public toggle() {
         if (this.isVisible()) { this.setVisible(false); return; }
 

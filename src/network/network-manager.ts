@@ -32,6 +32,7 @@ import { getDistance } from "./network-location";
 import SystemMessage_T from "../nwindow/system-message";
 import { ActionCategory_T } from "../assets/decode-worker/decode-protocol";
 import { EInputKey_T, EInputAction_T } from "@l2js/engine/contracts/input";
+import { setLoadingProgress, loadingTexts } from "../loading-progress";
 
 const TARGET_COMMAND_DELAY = Math.fround(0.001);
 const tmpPlayerLocation = new Vector3();
@@ -1366,13 +1367,14 @@ export class NetworkManager implements IEngineComponent<GameManager> {
                     this.ui.saveInventoryOrder();
                     this.ui.clearQuestLocation();
                     this.leaveWorld();
+                    setLoadingProgress(0.5, loadingTexts.loginScreens(0, 1, ["character selection"]), true); // showCharacters takes the cover off
                     if (this.session.gmTransfer && this.session.gmTransfer.phase === GMTransferPhase_T.Restart) this.session.gmTransfer.phase = GMTransferPhase_T.Reconnect;
                 }
                 break;
             case GamePackets.GameServerPacket_T.LeaveWorld:
             case GamePackets.GameServerPacket_T.ServerClose:
                 this.session.game.close();
-                void this.session.onDisconnected(opcode === GamePackets.GameServerPacket_T.LeaveWorld ? "Logged out." : "Server closed the session.");
+                void this.session.onDisconnected(opcode === GamePackets.GameServerPacket_T.LeaveWorld ? "Logged out." : this.ui.getSystemMessage(SystemMessage_T.DisconnectedFromServer));
                 break;
         }
     }

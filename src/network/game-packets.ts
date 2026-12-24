@@ -1923,6 +1923,7 @@ export function readGMViewCharacterInfo(packet: PacketReader): GMViewCharacterIn
     info.recommendationsLeft = packet.h();
     info.recommendations = packet.h();
     info.classId = packet.d();
+    packet.d(); // special effects
     info.maxCp = packet.d();
     info.curCp = packet.d();
     packet.skip(1 + 1);

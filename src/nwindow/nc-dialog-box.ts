@@ -192,11 +192,13 @@ export class NCDialogBox { // Interlude NCGaraDialogBox: OnPaint 0x1000f6f0, lay
         }
     }
 
-    public showQuantity(text: string, allCount: number, consumeType: ItemConsumeType_T, onResult: (count: number, value?: string) => void, onError: (messageId: SystemMessage_T) => void, isOverride = false, messageId?: SystemMessage_T) {
+    public showQuantity(text: string, allCount: number, consumeType: ItemConsumeType_T, onResult: (count: number, value?: string) => void, onError: (messageId: SystemMessage_T) => void, isOverride = false, messageId?: SystemMessage_T, emptyCount = 0) { // allCount is 0 for prices
         this.show(text, DialogType_T.OK_CANCEL, (isOk, value) => {
             if (!isOk) return;
 
-            const count = value ? Number(value) : 1;
+            const count = Number(value) || emptyCount;
+
+            if (count === 0 && allCount > 0) return;
 
             if ((isOverride || consumeType === ItemConsumeType_T.Asset) && count > 2e9) { onError(SystemMessage_T.MaximumExceeded); return; }
             if (!isOverride && consumeType === ItemConsumeType_T.Stackable && count > 1e6) { onError(SystemMessage_T.TransferQuantityExceeded); return; }
