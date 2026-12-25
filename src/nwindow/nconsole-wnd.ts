@@ -71,7 +71,7 @@ import { getSafeInsets, isTouchMode } from "../touch/touch-mode";
 export type Nameplate_T = { actor: BaseActor, name: string, title: string, isNpc: boolean, hasQuestMark: boolean, isSummon: boolean, isAttackable: boolean, isSelf: boolean, isPartyMember: boolean, isPledgeMember: boolean, isDead: boolean, isSitting: boolean, isChairSitting: boolean, abnormalState: number, karma: number, pvpFlag: GamePackets.PvpFlag_T, recommendations: number, nameColor: number, titleColor: number, clanCrestId: number, allyCrestId: number, relation: number, isTarget: boolean, isMouseTarget: boolean, isChatRange: boolean, privateStoreType: GamePackets.PrivateStoreType_T, matchedStoreType: GamePackets.PrivateStoreType_T, storeMessage: string, chatMessage: string };
 
 const EXTRA_SHORTCUT_BARS = 2;
-const PEACE_ZONE = 12; // ExSetCompassZoneCode
+const PEACE_ZONE = 12; // ExSetCompassZoneCode: towns, and the schools of beginners where monsters live too
 const FIXED_WINDOW_KEYS: Record<string, string> = { // interface.xdat GamingState; the plugin window of the engine moved from Alt+P
     "Tab": "inventory", "Alt+KeyY": "friends", "Alt+Shift+KeyP": "plugins", "Alt+KeyP": "minimumFrame", "Alt+KeyH": "hideInterface", "Alt+KeyJ": "chat", "Alt+KeyW": "closeAll", "Alt+KeyF": "partyBuffs",
     "Alt+PageUp": "previousChatTab", "Alt+PageDown": "nextChatTab"
@@ -4055,7 +4055,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.setHunting(isHunting);
         if (!isPressed) return false;
 
-        this.addSystemMessage(!isHunting ? "Автоохота остановлена." : this.zoneKind === PEACE_ZONE ? "Автоохота включена. В городе герой не бьёт: выйди за ворота." : "Автоохота включена.", NWindowStyle.VALUE_COLOR);
+        this.addSystemMessage(!isHunting ? "Автоохота остановлена." : this.zoneKind === PEACE_ZONE ? "Автоохота включена. Если ты в городе, выйди за ворота: мобы там." : "Автоохота включена.", NWindowStyle.VALUE_COLOR);
         if (!isHunting || this.isHuntChecked) return true;
 
         this.isHuntChecked = true;
