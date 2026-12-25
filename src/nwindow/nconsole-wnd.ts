@@ -230,7 +230,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     protected lowHpEdges: HTMLDivElement = null;
     protected whisperFrom = "";
     protected isHunting = false;
-    protected isHuntPressed = false; // the answer to our button changes it without opening the settings
+    protected huntPressTime = -Infinity; // the answer to our button changes it without opening the settings
     protected isHuntChecked = false;
     protected zoneKind = 0;
     protected guideWnd: NCGuideWnd = null;
@@ -373,7 +373,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         if (this.screen !== "world" || event.defaultPrevented || event.isComposing || event.metaKey) return;
 
         const target = event.target as HTMLElement;
-        const isLetter = this.options.game.enterChatting && !event.altKey && !event.ctrlKey && !event.shiftKey && /^Key[^ADHJSW]$/.test(event.code); // interface.xdat: the letter alone opens the same window
+        const isLetter = this.options.game.enterChatting && !event.altKey && !event.ctrlKey && !event.shiftKey && /^Key[^ADHJQSW]$/.test(event.code); // interface.xdat: the letter alone opens the same window
         const chord = isLetter ? `Alt+${event.code}` : getWindowKeyChord(event), bindings = this.options.game.windowKeyBindings;
         const action = WINDOW_ACTIONS.find(action => bindings[action.id] === chord)?.id ?? FIXED_WINDOW_KEYS[chord];
 
@@ -2435,7 +2435,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.yesNoDialogBox.hide();
         this.menuWnd.setVisible(true);
         this.setHunting(false);
-        this.isHuntPressed = this.isHuntChecked = false;
+        this.isHuntChecked = false;
 
         for (const owner of [this.systemMenuWnd, this.storeWnd, this.shopWnd, this.previewShopWnd, this.vipShopWnd, this.tradeWnd, this.npcHtmlViewer, this.npcItemHtmlViewer, this.trainWnd, this.matchWnd, this.partyRoomMakingWnd, this.partyRoomWnd, this.mapWnd, this.tutorialViewerWnd]) this.setGroupWindowVisible(owner.element, false);
         this.manRender.radar.isVisible = true;
@@ -4041,7 +4041,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     }
 
     protected toggleHunting() {
-        this.isHuntPressed = true;
+        this.huntPressTime = performance.now();
         this.manNetwork.say(`.play ${this.isHunting ? "stop" : "start"}`, GamePackets.Say2_T.ALL);
     }
 
@@ -4049,11 +4049,11 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         const button = /bypass voice \.play (start|stop)"/.exec(html);
 
         if (!button) return false;
-        const isPressed = this.isHuntPressed, isHunting = button[1] === "stop";
+        const isHunting = button[1] === "stop", isChanged = isHunting !== this.isHunting;
 
-        this.isHuntPressed = false;
         this.setHunting(isHunting);
-        if (!isPressed) return false;
+        if (performance.now() - this.huntPressTime > 3000) return false;
+        if (!isChanged) return !this.npcHtmlViewer.isVisible(); // the second of two quick presses, or a tick in the settings just opened
 
         this.addSystemMessage(!isHunting ? "Автоохота остановлена." : this.zoneKind === PEACE_ZONE ? "Автоохота включена. Если ты в городе, выйди за ворота: мобы там." : "Автоохота включена.", NWindowStyle.VALUE_COLOR);
         if (!isHunting || this.isHuntChecked) return true;
