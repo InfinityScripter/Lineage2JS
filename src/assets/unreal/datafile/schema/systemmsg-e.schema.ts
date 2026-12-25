@@ -9,7 +9,14 @@ export const SCHEMA_SYSTEMMSG_E_DAT: ISchemaValue[] = [
     { type: new SizedContainerType("uint8", 3), name: "rgb" },
     { type: "int8", name: "alpha" },
     { type: "ASCF", name: "sound" },
-    { type: "ASCF", name: "voice" }
+    { type: "ASCF", name: "voice" },
+    { type: "uint32", name: "window" }, // Interlude: on-screen copy of the message
+    { type: "uint32", name: "font" },
+    { type: "uint32", name: "lifetime" },
+    { type: "uint32", name: "background" },
+    { type: "uint32", name: "animation" },
+    { type: "ASCF", name: "screen_message" },
+    { type: "ASCF", name: "kind" }
 ];
 
 export default SCHEMA_SYSTEMMSG_E_DAT;

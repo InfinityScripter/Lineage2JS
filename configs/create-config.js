@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const TerserPlugin = require("terser-webpack-plugin");
 const webpack = require("webpack");
 const CopyWebpackPlugin = require("copy-webpack-plugin");
 const { initChunkerMiddleware } = require("./chunker-middleware");
@@ -106,7 +107,6 @@ function createModuleConfig({ name, resolve, entry: _entry, library, isWorker })
             plugins.push(new CopyWebpackPlugin({
                 patterns: [
                     { from: "../html", to: "" },
-                    { from: path.join(path.dirname(require.resolve("zlib-streams/package.json")), "LICENSE"), to: "zlib-streams.LICENSE" },
                     ...(httpAssets ? [{ from: "../asset-list.json", to: "asset-list.json" }] : []),
                     ...(copyServedAssets ? Object.values(servedAssets.files).map(file => ({ from: path.join(dirAssets, file), to: `assets/${file}`, toType: "file" })) : []),
                     // ...copyFiles
@@ -141,9 +141,6 @@ function createModuleConfig({ name, resolve, entry: _entry, library, isWorker })
         }
 
         const rules = [{
-            test: /zlib-streams[\\/]dist[\\/]zip-module\.wasm$/,
-            type: "asset/inline"
-        }, {
             test: /\.(sa|sc|c)ss$/,
             use: pluginsSASS,
             exclude: /(node_modules|submodules)/,
@@ -186,8 +183,12 @@ function createModuleConfig({ name, resolve, entry: _entry, library, isWorker })
                 ]
             }
         }, {
+            test: /@l2js[\\/]core[\\/]src[\\/]unreal[\\/]un-package\.ts$/,
+            enforce: "pre",
+            loader: require.resolve("./drop-map-asserts.js")
+        }, {
             test: /\.(js|jsx|ts|tsx)$/,
-            exclude: /(node_modules|submodules|three-wasm)/,
+            exclude: /(node_modules[\\/](?!@l2js)|submodules|three-wasm)/, // @l2js/core ships TypeScript sources
             use: [
                 {
                     loader: "babel-loader",
@@ -224,7 +225,8 @@ function createModuleConfig({ name, resolve, entry: _entry, library, isWorker })
             target: isWorker ? "webworker" : "web",
             resolve: !isWorker ? { ...resolve, alias: { ...resolve.alias, "three$": path.resolve(__dirname, "../node_modules/three/src/Three.js"), "three": path.resolve(__dirname, "../node_modules/three") } } : resolve,
             optimization: {
-                minimize
+                minimize,
+                minimizer: [new TerserPlugin({ extractComments: false, terserOptions: { keep_classnames: true, keep_fnames: true } })] // the code asks objects for constructor.name
             },
             module: { rules },
             plugins,

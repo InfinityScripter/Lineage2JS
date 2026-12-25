@@ -15,6 +15,7 @@ const TEX_FOLDED = "L2UI_CH3.SummonWnd.SummonIcon";
 const TEX_CAPTION = "NWindow.Icon.chatback";
 const TEX_OUTLINE = "L2UI_CH3.InventoryWnd.Inventory_OutLine";
 const TEX_PRESSED = "L2UI_CH3.InventoryWnd.Inventory_OutLine_down";
+const BAR_WIDTH = 125; // SummonedWnd.uc
 const arrBars = ["ps_HPbar", "ps_MPbar"].map(name => `L2UI_CH3.PlayerStatusWnd.${name}`);
 const arrLabels = [SysString_T.PhysicalAttack, SysString_T.PhysicalDefense, SysString_T.Accuracy, SysString_T.Critical, SysString_T.AttackSpeed, SysString_T.SoulshotUsed, SysString_T.MagicAttack, SysString_T.MagicDefense, SysString_T.Evasion, SysString_T.Speed, SysString_T.CastingSpeed, SysString_T.SpiritshotUsed];
 
@@ -188,7 +189,7 @@ export class NCSummonedWnd {
         this.bars.forEach(bar => bar.hidden = true);
         if (!info) return;
 
-        const widths = [info.maxHp ? Math.trunc(Math.imul(info.curHp, 85) / info.maxHp) : 0, info.maxMp ? Math.trunc(Math.imul(info.curMp, 85) / info.maxMp) : 0];
+        const widths = [info.maxHp ? Math.trunc(Math.imul(info.curHp, BAR_WIDTH) / info.maxHp) : 0, info.maxMp ? Math.trunc(Math.imul(info.curMp, BAR_WIDTH) / info.maxMp) : 0];
 
         widths.forEach((width, index) => {
             const bar = this.bars[index];
@@ -196,7 +197,7 @@ export class NCSummonedWnd {
             bar.hidden = width <= 0;
             if (bar.hidden) return;
 
-            const overflow = index === 1 && width > 85, w = Math.min(width, 85), h = overflow ? 10 : 12;
+            const overflow = index === 1 && width > BAR_WIDTH, w = Math.min(width, BAR_WIDTH), h = overflow ? 10 : 12;
 
             this.layer.place(bar, 35, index === 0 ? 51 : 65, w, h);
             this.layer.setTile(bar, w, h, 0, 0, overflow ? 84 : 8, h, arrBars[index]);
@@ -204,9 +205,9 @@ export class NCSummonedWnd {
         this.drawText(panel, 15, 35, this.layer.getManager().getSysString(SysString_T.Level), NWindowStyle.MUTED_LABEL_COLOR);
         this.drawText(panel, 33, 35, `${info.level} ${info.name || "(null)"}`, NWindowStyle.VALUE_COLOR);
         for (const [y, current, maximum] of [[53, info.curHp, info.maxHp], [67, info.curMp, info.maxMp]]) {
-            this.drawText(panel, 67, y, String(current), NWindowStyle.DEFAULT_COLOR, "right", true);
-            this.drawText(panel, 77, y, "/", NWindowStyle.DEFAULT_COLOR, "center", true);
-            this.drawText(panel, 83, y, String(maximum), NWindowStyle.DEFAULT_COLOR, "left", true);
+            this.drawText(panel, 87, y, String(current), NWindowStyle.DEFAULT_COLOR, "right", true);
+            this.drawText(panel, 97, y, "/", NWindowStyle.DEFAULT_COLOR, "center", true);
+            this.drawText(panel, 103, y, String(maximum), NWindowStyle.DEFAULT_COLOR, "left", true);
         }
         const values = [info.pAtk, info.pDef, info.accuracy, info.critical, info.attackSpeed, info.soulshotsUsed, info.mAtk, info.mDef, info.evasion, info.speed, info.castSpeed, info.spiritshotsUsed];
 

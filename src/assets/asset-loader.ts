@@ -201,11 +201,20 @@ import type { UCorePackage, UEnginePackage } from "@l2js/engine/un-package";
 // }
 
 
+// Material classes that @l2js/core does not list among the contents of a texture package.
+const materialTypes = new Set(["TexScaler", "MaterialSwitch", "MaterialSequence", "GlowModifier", "FireTexture", "TexOscillatorTriggered"]);
+
+export function getPackageType(impType: string): string { return materialTypes.has(impType) ? "Texture" : impType; }
+
 export class AssetLoader extends AAssetLoader<APackage, UCorePackage, UEnginePackage, ANativePackage> {
 
     public decodeLibraryBuilder: DecodeLibraryBuilder = null;
     public packageCacheSettings: LoadSettings_T = {};
     protected readonly incompleteLoads = new Set<APackage>();
+
+    public hasPackage(pkgName: string, impType: string): boolean { return super.hasPackage(pkgName, getPackageType(impType)); }
+
+    public getPackage(...args: any[]): any { return args.length === 1 ? super.getPackage(args[0]) : super.getPackage(args[0], getPackageType(args[1])); }
 
     public async load<T extends APackage = APackage>(pkg: T): Promise<T> {
         const packages = await this.loadPackageDependencies(pkg);

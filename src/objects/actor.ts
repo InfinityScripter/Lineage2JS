@@ -1,7 +1,7 @@
 import { COMPONENT_EVENT_NOT_HANDLED, GameObject } from "../game/components";
-import UnScriptVM, { cloneScriptValue, getProperty, setProperty, unregisterLevelActor, type ScriptHost_T, type ScriptLevelActors_T, type ScriptNativeCall_T, type ScriptValue_T } from "../ue-script/vm";
-import { ScriptComponent, ScriptObjectFactory_T } from "../game/script-component";
-import { findScriptPropertyKey, getScriptPropertyName } from "../ue-script/script-properties";
+import UnScriptVM, { getProperty, setProperty, unregisterLevelActor, type ScriptHost_T, type ScriptLevelActors_T, type ScriptNativeCall_T, type ScriptValue_T } from "../ue-script/vm";
+import { reportMissingNative, ScriptComponent, ScriptObjectFactory_T } from "../game/script-component";
+import { findScriptPropertyKey, getScriptPropertyName, ScriptPropertyMap } from "../ue-script/script-properties";
 import type { ICollidable } from "./objects";
 import type BaseActor from "../base-actor";
 import { setActorOwner, type OwnedActor_T } from "./components/actor-ownership-component";
@@ -45,11 +45,8 @@ export class Actor extends GameObject {
         this.actorUuid = info.uuid;
         this.scriptClassId = info.scriptClassId;
         this.isLevelActor = isLevelActor;
-        this.scriptProperties = new Map();
+        this.scriptProperties = info.scriptProperties === null ? new Map() : ScriptPropertyMap.create(info.scriptClassId, info.sharedScriptProperties ? { ...info.sharedScriptProperties, ...info.scriptProperties } : info.scriptProperties);
         if (info.scriptProperties !== null) {
-            const properties = info.sharedScriptProperties ? { ...info.sharedScriptProperties, ...info.scriptProperties } : info.scriptProperties;
-
-            for (const [key, value] of Object.entries(properties)) this.scriptProperties.set(key, cloneScriptValue(value)); // structuredClone took 70 ms on TerrainInfo's TIntMap
             // UGameEngine::LoadMap (0x831cbf..0x831cd3) clears serialized Touching.
             setScriptObjectProperty(this, "Touching", []);
         }
@@ -101,7 +98,7 @@ export class Actor extends GameObject {
         const result = this.scriptComponent.dispatchNative(call);
 
         if (result !== COMPONENT_EVENT_NOT_HANDLED) return result;
-        throw new Error(`UnrealScript native '${call.name}' (${call.index}) is not implemented for '${call.context.scriptClassId}'.`);
+        return reportMissingNative(call);
     }
 
     public getUnrealScriptProperty(id: string): ScriptValue_T {

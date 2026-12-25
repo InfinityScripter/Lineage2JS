@@ -1,3 +1,4 @@
+import { isTouchMode } from "./touch/touch-mode";
 import { DECODE_CACHE_VERSION } from "./assets/decode-version";
 import RenderManager, { type HTMLViewportElement_T } from "./rendering/render-manager";
 import { BoxHelper } from "three";
@@ -5,8 +6,10 @@ import { BoxHelper } from "three";
 import AssetManager from "./assets/asset-manager";
 import runSectorPrecache, { preloadStartupSectors } from "./sector-precache";
 import GameManager from "./game/game-manager";
+import { detectSharedCache } from "./assets/decode-worker/shared-cache";
+import { shareCatalogs } from "./assets/decode-worker/decode-cache";
 import type { LoadSettings_T } from "@l2js/engine/contracts/config";
-import fetchAsset from "./assets/asset-source";
+import fetchAsset, { setAssetParts } from "./assets/asset-source";
 import pickAssetSource from "./asset-source-picker";
 import { setLoadingProgress, hideLoadingProgress, loadingTexts } from "./loading-progress";
 import loginServer from "./network/login-server";
@@ -22,8 +25,9 @@ export async function startCore(interactive: boolean = true): Promise<RenderMana
 
     if (globalThis.isSecureContext && "storage" in navigator && !await navigator.storage.persisted()) {
         setLoadingProgress(null, loadingTexts.persistentStorage(), true, false);
-        document.querySelector<HTMLElement>(".storage-warning").hidden = await navigator.storage.persist();
+        const isPersistent = await navigator.storage.persist();
         hideLoadingProgress();
+        document.querySelector<HTMLElement>(".storage-warning").hidden = isPersistent || isTouchMode(); // it would cover the loading picture of a phone
     }
 
     const startTime = performance.now();
@@ -36,9 +40,10 @@ export async function startCore(interactive: boolean = true): Promise<RenderMana
         },
         cache: {
             enabled: true,
-            version: DECODE_CACHE_VERSION
+            version: DECODE_CACHE_VERSION,
+            shared: await detectSharedCache()
         },
-        decodeWorkerPoolSize: 3, // num workers, 0 will run on main thread
+        decodeWorkerPoolSize: isTouchMode() ? 1 : 3, // num workers, 0 will run on main thread; every worker costs a phone 60 MB and more
         textures: "auto",
         loadTerrain: true,
         loadBaseModel: true,
@@ -100,6 +105,7 @@ export async function startCore(interactive: boolean = true): Promise<RenderMana
     } as const;
 
     await pickAssetSource();
+    setAssetParts(!!(loadSettings.cache && loadSettings.cache.shared));
 
     if (new URLSearchParams(location.search).has("precacheSectors")) {
         await runSectorPrecache(loadSettings);
@@ -116,6 +122,11 @@ export async function startCore(interactive: boolean = true): Promise<RenderMana
     const assetManager = engine.getComponent("asset"), renderManager = engine.getComponent("render"), uiManager = engine.getComponent("ui");
 
     (global as any).renderManager = renderManager;
+
+    (global as any).shareCatalogs = () => shareCatalogs(loadSettings);
+    const shareLater = () => setTimeout(() => shareCatalogs(loadSettings).catch(error => console.warn("[core] failed to share the catalogs:", error)).finally(shareLater), 120000);
+
+    shareLater();
 
     const objectGroup = renderManager.objectGroup;
 

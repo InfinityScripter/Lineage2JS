@@ -30,10 +30,13 @@ export class NCTrainWnd {
     public onEnchant: (id: number, level: number) => void = null;
     public onAquireInfo: (id: number, level: number, mode: AquireSkillMode_T) => void = null;
     public onAquire: (id: number, level: number, mode: AquireSkillMode_T) => void = null;
+    public getReputation: () => number = null;
+    protected readonly caption: HTMLElement;
     protected readonly infoBack: HTMLDivElement;
     protected readonly learningHeading: HTMLDivElement;
     protected readonly details: HTMLDivElement;
     protected readonly listSp: HTMLDivElement;
+    protected readonly listSpLabel: HTMLDivElement;
     protected readonly infoSp: HTMLDivElement;
     protected readonly infoSpLabel: HTMLDivElement;
     protected readonly infoExp: HTMLDivElement;
@@ -52,11 +55,11 @@ export class NCTrainWnd {
         this.element = layer.createWindow(0, 0, 256, 401, parent);
         this.element.hidden = true;
         this.element.setAttribute("aria-label", manager.getSysString(SysString_T.SkillTrainer));
-        NCFrameCtrl.createDOM(layer, this.element, 256, manager.getSysString(SysString_T.SkillTrainer), false, () => this.setVisible(false));
+        this.caption = NCFrameCtrl.createDOM(layer, this.element, 256, manager.getSysString(SysString_T.SkillTrainer), false, () => this.setVisible(false));
         this.listView = layer.createWindow(0, 20, 256, 381, this.element);
         layer.tile(this.listView, 0, 0, 256, 381, 0, 0, 256, 381, TEX_LIST);
         layer.text(this.listView, manager.getSysString(SysString_T.SkillList), NWindowStyle.DEFAULT_COLOR, FontType_T.SMALL, 11, 12);
-        layer.text(this.listView, manager.getSysString(SysString_T.SP), NWindowStyle.DEFAULT_COLOR, FontType_T.SMALL, 130, 326);
+        this.listSpLabel = layer.text(this.listView, manager.getSysString(SysString_T.SP), NWindowStyle.DEFAULT_COLOR, FontType_T.SMALL, 130, 326);
         this.listSp = layer.text(this.listView, "", NWindowStyle.DEFAULT_COLOR, FontType_T.SMALL, 224, 326);
         this.list = layer.scrollPane(this.listView, 20, 27, 230, 274, 40);
         this.list.addEventListener("mousedown", event => {
@@ -111,10 +114,20 @@ export class NCTrainWnd {
     }
     public setStatus(status: TrainStatus_T) {
         this.status = status;
+        this.paintPoints();
+    }
+    protected isClan() { return !this.isEnchantList && this.aquireMode === AquireSkillMode_T.Clan; }
+    protected paintPoints() { // a clan pays for its skills with reputation
+        const layer = this.layer, status = this.status, isClan = this.isClan(), strings = layer.getManager().strings.sysStrings, label = strings[isClan ? 1372 : SysString_T.SP];
+        const sp = status ? String(isClan ? this.getReputation() : status.sp) : "";
+
+        layer.renderText(this.caption, strings[isClan ? 1436 : SysString_T.SkillTrainer], NWindowStyle.WINDOW_TITLE_COLOR);
+        [this.listSpLabel, this.infoSpLabel].forEach(element => {
+            layer.renderText(element, label, NWindowStyle.DEFAULT_COLOR);
+            layer.place(element, 142 - layer.measureText(label), 326);
+        });
         this.infoSpLabel.hidden = this.isEnchantInfo || !status;
-        const layer = this.layer;
-        const sp = status ? String(status.sp) : "";
-        const exp = status && status.level >= 1 && status.level <= 78 ? String(status.exp - EXPERIENCE_TABLE[status.level]) : "";
+        const exp = status && status.level >= 1 && status.level <= 80 ? String(status.exp - EXPERIENCE_TABLE[status.level]) : "";
 
         [[this.listSp, sp, 326], [this.infoSp, sp, 326], [this.infoExp, exp, 306]].forEach(([element, value, y]) => {
             layer.renderText(element as HTMLDivElement, value as string, NWindowStyle.DEFAULT_COLOR);
@@ -128,11 +141,13 @@ export class NCTrainWnd {
     }
     public async showEnchantList(rows: EnchantSkill_T[]) {
         this.isEnchantList = true;
+        this.paintPoints();
         await this.showRows(rows);
     }
     public async showAquireList(rows: AquireSkillEntry_T[], mode = AquireSkillMode_T.Class) {
         this.isEnchantList = false;
         this.aquireMode = mode;
+        this.paintPoints();
         await this.showRows(rows);
     }
     protected async showRows(rows: (EnchantSkill_T | AquireSkillEntry_T)[]) {
@@ -210,7 +225,7 @@ export class NCTrainWnd {
 
                 layer.text(element, levelLabel, NWindowStyle.MUTED_LABEL_COLOR, FontType_T.SMALL, 34, 19);
                 layer.text(element, level, NWindowStyle.VALUE_COLOR, FontType_T.SMALL, 36 + layer.measureText(levelLabel), 19);
-                this.drawCost(element, SysString_T.RequiredSP, (row as AquireSkillEntry_T).spCost, 76, 19);
+                this.drawCost(element, this.isClan() ? 1437 : SysString_T.RequiredSP, (row as AquireSkillEntry_T).spCost, 76, 19);
             }
         });
     }
@@ -244,9 +259,9 @@ export class NCTrainWnd {
             layer.text(this.details, level, NWindowStyle.VALUE_COLOR, FontType_T.SMALL, x, 48);
             layer.text(this.details, skill ? manager.getSysString(skill.type) : "", NWindowStyle.VALUE_COLOR, FontType_T.SMALL, x + layer.measureText(level) + 10, 48);
             this.drawCost(this.details, SysString_T.MPCost, skill ? skill.mpConsume : 0, 13, 68);
-            if (skill && skill.hpConsume > 0) this.drawCost(this.details, SysString_T.Range, skill.hpConsume, 13, 80);
+            if (skill && skill.range >= 0) this.drawCost(this.details, SysString_T.Range, skill.range, 13, 80);
             this.drawWrapped(skill?.description || "", 13, 102, 230, NWindowStyle.DESCRIPTION_COLOR);
-            this.drawCost(this.details, SysString_T.RequiredSP, info.spCost, 13, 220);
+            this.drawCost(this.details, this.isClan() ? 1437 : SysString_T.RequiredSP, info.spCost, 13, 220);
         }
         this.getRequirements().forEach((row, index) => {
             const y = (this.isEnchantInfo ? 213 : 242) + index * 34;

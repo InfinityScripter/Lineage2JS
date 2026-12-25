@@ -6,6 +6,7 @@ import { FontType_T } from "./nwindow-canvas";
 import type { QuestLocation_T } from "./nc-quest-wnd";
 import { SKIN_SLOTS } from "./skin-textures";
 import SysString_T from "./sys-string";
+import type { CursedWeapon_T } from "../network/game-packets";
 import NWindowStyle from "./nwindow-style";
 
 const markerHeadingOffset = Math.PI * 0.5;
@@ -21,24 +22,31 @@ type MapInfo_T = { scaleX: number, scaleY: number, originX: number, originY: num
 
 const arrMapInfo: MapInfo_T[] = [
     { scaleX: 41 / 8192, scaleY: 41 / 8192, originX: 4096 * 32, originY: 8192 * 32, width: 1804, height: 2624, x: 0, y: 0, texture: "" },
-    { scaleX: 0.05, scaleY: 0.05, originX: -2832 * 32, originY: 7388 * 32, width: 653, height: 626, x: 242, y: 2536, texture: "L2Font-e.TownMap.map_talkin_island_village" },
-    { scaleX: 0.05, scaleY: 0.05, originX: -2792 * 32, originY: 4556 * 32, width: 768, height: 706, x: 269, y: 2079, texture: "L2Font-e.TownMap.map_gludin_village" },
-    { scaleX: 0.05, scaleY: 0.05, originX: -624 * 32, originY: 3672 * 32, width: 606, height: 647, x: 592, y: 1932, texture: "L2Font-e.TownMap.map_gludio_castle_town" },
-    { scaleX: 0.05, scaleY: 0.05, originX: 24 * 32, originY: 292 * 32, width: 950, height: 740, x: 721, y: 1394, texture: "L2Font-e.TownMap.map_dark_elven_village" },
-    { scaleX: 0.05, scaleY: 0.05, originX: 370 * 32, originY: 4326 * 32, width: 657, height: 618, x: 763, y: 2042, texture: "L2Font-e.TownMap.map_dion_castle_town" },
-    { scaleX: 0.05, scaleY: 0.05, originX: 370 * 32, originY: 5160 * 32, width: 650, height: 510, x: 739, y: 2156, texture: "L2Font-e.TownMap.map_floran_village" },
-    { scaleX: 0.05, scaleY: 0.05, originX: 2348 * 32, originY: 1524 * 32, width: 659, height: 623, x: 1086, y: 1595, texture: "L2Font-e.TownMap.map_town_of_oren" },
-    { scaleX: 0.05, scaleY: 0.05, originX: 1224 * 32, originY: 1334 * 32, width: 633, height: 675, x: 907, y: 1568, texture: "L2Font-e.TownMap.map_elven_village" },
-    { scaleX: 0.05, scaleY: 0.05, originX: 2298 * 32, originY: 4376 * 32, width: 950, height: 860, x: 1080, y: 2053, texture: "L2Font-e.TownMap.map_giran_castle_town" },
-    { scaleX: 0.05, scaleY: 0.05, originX: 3472 * 32, originY: 2188 * 32, width: 740, height: 760, x: 1260, y: 1706, texture: "L2Font-e.TownMap.map_hunters_village" },
-    { scaleX: 0.05, scaleY: 0.05, originX: 4352 * 32, originY: 512 * 32, width: 821, height: 971, x: 1410, y: 1446, texture: "L2Font-e.TownMap.map_town_of_aden" },
-    { scaleX: 0.05, scaleY: 0.05, originX: 3172 * 32, originY: 6644 * 32, width: 983, height: 839, x: 1227, y: 2436, texture: "L2Font-e.TownMap.map_heine" },
-    { scaleX: 0.05, scaleY: 0.05, originX: -1648 * 32, originY: -3776 * 32, width: 767, height: 701, x: 438, y: 743, texture: "L2Font-e.TownMap.map_orc_village" },
-    { scaleX: 0.05, scaleY: 0.05, originX: 3442 * 32, originY: -5874 * 32, width: 557, height: 737, x: 1253, y: 401, texture: "L2Font-e.TownMap.map_dwarven_village" },
-    { scaleX: 0.05, scaleY: 0.05, originX: 930 * 32, originY: -1744 * 32, width: 993, height: 699, x: 851, y: 1063, texture: "L2Font-e.TownMap.map_rune_village" },
-    { scaleX: 0.05, scaleY: 0.05, originX: 4383 * 32, originY: -2010 * 32, width: 763, height: 663, x: 1412, y: 1037, texture: "L2Font-e.TownMap.map_godard_castle_town" },
+    { scaleX: 0.05, scaleY: 0.05, originX: -2832 * 32, originY: 7388 * 32, width: 1024, height: 1024, x: 242, y: 2536, texture: "L2Font-e.TownMap.map_talkin_island_village" },
+    { scaleX: 0.05, scaleY: 0.05, originX: -2792 * 32, originY: 4556 * 32, width: 1024, height: 1024, x: 269, y: 2079, texture: "L2Font-e.TownMap.map_gludin_village" },
+    { scaleX: 0.05, scaleY: 0.05, originX: -624 * 32, originY: 3672 * 32, width: 1024, height: 1024, x: 592, y: 1932, texture: "L2Font-e.TownMap.map_gludio_castle_town" },
+    { scaleX: 0.05, scaleY: 0.05, originX: 24 * 32, originY: 292 * 32, width: 1024, height: 1024, x: 721, y: 1394, texture: "L2Font-e.TownMap.map_dark_elven_village" },
+    { scaleX: 0.05, scaleY: 0.05, originX: 370 * 32, originY: 4326 * 32, width: 1024, height: 1024, x: 763, y: 2042, texture: "L2Font-e.TownMap.map_dion_castle_town" },
+    { scaleX: 0.05, scaleY: 0.05, originX: 370 * 32, originY: 5160 * 32, width: 1024, height: 1024, x: 739, y: 2156, texture: "L2Font-e.TownMap.map_floran_village" },
+    { scaleX: 0.05, scaleY: 0.05, originX: 2348 * 32, originY: 1524 * 32, width: 1024, height: 1024, x: 1086, y: 1595, texture: "L2Font-e.TownMap.map_town_of_oren" },
+    { scaleX: 0.05, scaleY: 0.05, originX: 1224 * 32, originY: 1334 * 32, width: 1024, height: 1024, x: 907, y: 1568, texture: "L2Font-e.TownMap.map_elven_village" },
+    { scaleX: 0.05, scaleY: 0.05, originX: 2298 * 32, originY: 4376 * 32, width: 1024, height: 1024, x: 1080, y: 2053, texture: "L2Font-e.TownMap.map_giran_castle_town" },
+    { scaleX: 0.05, scaleY: 0.05, originX: 3472 * 32, originY: 2188 * 32, width: 1024, height: 1024, x: 1260, y: 1706, texture: "L2Font-e.TownMap.map_hunters_village" },
+    { scaleX: 0.05, scaleY: 0.05, originX: 4352 * 32, originY: 512 * 32, width: 1024, height: 1024, x: 1410, y: 1446, texture: "L2Font-e.TownMap.map_town_of_aden" },
+    { scaleX: 0.05, scaleY: 0.05, originX: 3172 * 32, originY: 6644 * 32, width: 1024, height: 1024, x: 1227, y: 2436, texture: "L2Font-e.TownMap.map_heine" },
+    { scaleX: 0.05, scaleY: 0.05, originX: -1648 * 32, originY: -3776 * 32, width: 1024, height: 1024, x: 438, y: 743, texture: "L2Font-e.TownMap.map_orc_village" },
+    { scaleX: 0.05, scaleY: 0.05, originX: 3442 * 32, originY: -5874 * 32, width: 1024, height: 1024, x: 1253, y: 401, texture: "L2Font-e.TownMap.map_dwarven_village" },
+    { scaleX: 0.05, scaleY: 0.05, originX: 930 * 32, originY: -1744 * 32, width: 1024, height: 1024, x: 852, y: 1062, texture: "L2Font-e.TownMap.map_rune_village" },
+    { scaleX: 0.05, scaleY: 0.05, originX: 4383 * 32, originY: -2010 * 32, width: 1024, height: 1024, x: 1401, y: 1038, texture: "L2Font-e.TownMap.map_godard_castle_town" },
+    // The rest of the zones with a picture in the Interlude zonename-e.dat; it gives 1024x1024 for every picture
+    { scaleX: 0.05, scaleY: 0.05, originX: 77344, originY: -147392, width: 1024, height: 1024, x: 1104, y: 605, texture: "L2Font-e.TownMap.map_town_of_schuttgart" },
+    { scaleX: 0.05, scaleY: 0.05, originX: 34830, originY: 235950, width: 1024, height: 1024, x: 106, y: 2485, texture: "L2Font-e.TownMap.dungeon_map_elven_ruin" },
+    { scaleX: 0.05, scaleY: 0.05, originX: 7400, originY: -124192, width: 1024, height: 1024, x: 745, y: 765, texture: "L2Font-e.TownMap.dungeon_map_dungeon_of_trial" },
+    { scaleX: 0.05, scaleY: 0.05, originX: 134800, originY: -182650, width: 1024, height: 1024, x: 1388, y: 453, texture: "L2Font-e.TownMap.dungeon_map_abaodoned_mime" },
+    { scaleX: 0.05, scaleY: 0.05, originX: -57500, originY: 39808, width: 1024, height: 1024, x: 444, y: 1572, texture: "L2Font-e.TownMap.dungeon_map_black_magic_laboratory" },
+    { scaleX: 0.05, scaleY: 0.05, originX: 8320, originY: 68086, width: 1024, height: 1024, x: 794, y: 1687, texture: "L2Font-e.TownMap.dungeon_map_elven_underground_fortress" },
 ];
-const cacheMapIds = new Map([[20, 3], [21, 2], [35, 1], [43, 9], [48, 5], [58, 6], [62, 13], [64, 14], [74, 10], [77, 11], [101, 7], [107, 4], [113, 8], [118, 12], [122, 12], [269, 16], [291, 15]]);
+const cacheMapIds = new Map([[20, 3], [21, 2], [35, 1], [43, 9], [48, 5], [58, 6], [62, 13], [64, 14], [74, 10], [77, 11], [101, 7], [107, 4], [113, 8], [118, 12], [122, 12], [269, 16], [291, 15], [326, 17], [32, 18], [60, 19], [66, 20], [110, 21], [114, 22]]);
 const TEX_ZOOM_IN = "L2UI_CH3.Minimap.MapButton_ZoomIn1";
 const TEX_ZOOM_IN_DOWN = "L2UI_CH3.Minimap.MapButton_ZoomIn2";
 const TEX_ZOOM_OUT = "L2UI_CH3.Minimap.MapButton_ZoomOut1";
@@ -52,15 +60,18 @@ const TEX_MARKER = "L2UI.MinimapWnd.MinimapPos";
 const TEX_SHADOW = "L2UI_CH3.Minimap.MapShadow";
 const TEX_SUN = "L2UI_CH3.Minimap.Map_Sun";
 const TEX_MOON = "L2UI_CH3.Minimap.Map_Moon";
+const TEX_ZARICHE = "L2UI_CH3.Minimap.cursedmapicon01", TEX_AKAMANAH = "L2UI_CH3.Minimap.cursedmapicon02", TEX_BOTH_CURSED = "L2UI_CH3.Minimap.cursedmapicon00";
 const TEX_QUEST = "L2UI_CH3.Minimap.MapIcon_Mark";
 const TEX_BUTTON = SKIN_SLOTS.button;
 const TEX_BUTTON_DOWN = SKIN_SLOTS.buttonDown;
-const arrMaps = Array.from({ length: 6 }, (_, i) => `L2Font-e.Minimap.ch4_worldmap${i + 1}`);
+const arrMaps = Array.from({ length: 6 }, (_, i) => `L2Font-e.Minimap.int_worldmap${i + 1}`);
 
 export class NCMapWnd {
-    public static getTextures() { return [TEX_BACK, TEX_MARKER, TEX_TARGET, TEX_PARTY, TEX_SHADOW, TEX_SUN, TEX_MOON, TEX_QUEST, TEX_BUTTON, TEX_BUTTON_DOWN, TEX_ZOOM_IN, TEX_ZOOM_IN_DOWN, TEX_ZOOM_OUT, TEX_ZOOM_OUT_DOWN, ...NCFrameCtrl.getTextures(), ...NCMinimizedWnd.getTextures(TEX_FOLDED), ...new NCTooltip().getTextures()]; }
+    public static getTextures() { return [TEX_BACK, TEX_MARKER, TEX_TARGET, TEX_PARTY, TEX_SHADOW, TEX_SUN, TEX_MOON, TEX_ZARICHE, `${TEX_ZARICHE}_drop`, TEX_AKAMANAH, `${TEX_AKAMANAH}_drop`, TEX_BOTH_CURSED, TEX_QUEST, TEX_BUTTON, TEX_BUTTON_DOWN, TEX_ZOOM_IN, TEX_ZOOM_IN_DOWN, TEX_ZOOM_OUT, TEX_ZOOM_OUT_DOWN, ...NCFrameCtrl.getTextures(), ...NCMinimizedWnd.getTextures(TEX_FOLDED), ...new NCTooltip().getTextures()]; }
     public readonly element: HTMLDivElement;
     public onShow: () => void = null;
+    public onAtlas: () => void = null;
+    public onGuide: () => void = null;
     protected readonly layer: NDomLayer;
     protected readonly minimized: NCMinimizedWnd;
     protected readonly viewport: HTMLDivElement;
@@ -85,6 +96,8 @@ export class NCMapWnd {
     protected worldY = 0;
     protected worldZ = 0;
     protected readonly arrTargetMarkers: MapTargetMarker_T[] = [];
+    protected cursedWeapons: (CursedWeapon_T & { name: string })[] = [];
+    protected readonly arrCursedMarkers: HTMLDivElement[] = [];
     protected readonly arrPartyMarkers: MapPartyMarker_T[] = [];
     protected readonly tooltip = new NCTooltip();
     protected partyMembers: readonly MapPartyMember_T[] = [];
@@ -196,6 +209,10 @@ export class NCMapWnd {
         const center = () => this.centerPosition();
         const current = layer.button(this.element, 249, 355, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, label, center);
 
+        layer.button(this.element, 9, 355, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, "Мобы", () => this.onAtlas?.());
+
+        layer.button(this.element, 252, 25, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, layer.getManager().getSysString(SysString_T.WorldInfo), () => this.onGuide?.());
+
         const partyLabel = layer.getManager().getSysString(SysString_T.PartyMember);
         const party = layer.button(this.element, 89, 355, 76, 23, TEX_BUTTON, TEX_BUTTON_DOWN, null, partyLabel, () => this.cyclePartyMember());
 
@@ -232,6 +249,7 @@ export class NCMapWnd {
             layer.getManager().playButtonSound(true);
             center();
         });
+        this.viewport.classList.add("ndom-drag");
         this.viewport.addEventListener("mousedown", event => {
             if (event.button !== 0) return;
 
@@ -434,6 +452,31 @@ export class NCMapWnd {
         this.marker.hidden = x < 12 || x > 316 || y < 12 || y >= 316;
     }
 
+    public setCursedWeapons(weapons: readonly CursedWeapon_T[], names: Record<number, string>) { // MinimapWnd.uc DrawCursedWeapon
+        this.cursedWeapons = weapons.map(weapon => ({ ...weapon, name: names[weapon.itemId] }));
+        this.placeCursedWeapons();
+    }
+
+    protected placeCursedWeapons() {
+        for (const element of this.arrCursedMarkers.splice(0)) element.remove();
+        if (this.mapId) return;
+
+        const cells = new Map<string, { left: number, top: number, icon: string, title: string }>(), size = Math.trunc(arrMapInfo[0].scaleX * (3 * 4096));
+
+        for (const { itemId, isOwned, x, y, name } of this.cursedWeapons) { // DrawGridIcon marks the square of the grid, not the exact place
+            const [left, top] = this.project(x, y, true).map(value => Math.floor(value / size) * size);
+            const other = cells.get(`${left}:${top}`), icon = `${itemId === 8190 ? TEX_ZARICHE : TEX_AKAMANAH}${isOwned ? "" : "_drop"}`;
+
+            cells.set(`${left}:${top}`, { left, top, icon: other ? TEX_BOTH_CURSED : icon, title: other ? `${other.title}\n${name}` : name });
+        }
+        for (const { left, top, icon, title } of cells.values()) {
+            const element = this.layer.tile(this.map, left, top - 12, 60, 72, 0, 0, 60, 72, icon);
+
+            element.title = title;
+            this.arrCursedMarkers.push(element);
+        }
+    }
+
     protected paintTargetMarkers() {
         for (const marker of this.arrTargetMarkers) {
             const x = marker.x - this.viewport.scrollLeft, y = marker.y - this.viewport.scrollTop;
@@ -546,6 +589,7 @@ export class NCMapWnd {
             this.layer.place(marker.element, marker.x, marker.y);
         }
         this.setQuestLocation(this.questLocation);
+        this.placeCursedWeapons();
         this.paintTargetMarkers();
         this.paintPartyMarkers();
     }
@@ -623,6 +667,11 @@ export class NCMapWnd {
         this.setPosition(x, y, false, z);
         this.setMapId(this.getMapId(x, y, z));
         this.centerPosition();
+    }
+
+    public showTarget(location: { x: number, y: number, z: number }) {
+        this.setTargetLocations([location]);
+        this.centerLocation(location.x, location.y, location.z);
     }
 
     protected centerLocation(x: number, y: number, z: number) {

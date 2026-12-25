@@ -19,6 +19,9 @@ const PACKET_LOG_SIZE = 256;
 
 export type CharacterCreate_T = { name: string, race: number, sex: number, classId: number, INT: number, STR: number, CON: number, MEN: number, DEX: number, WIT: number, hairStyle: number, hairColor: number, face: number };
 
+// Interlude tails that nothing needs: a second position, a zero.
+const UNUSED_TAIL: Record<number, number> = { 0x05: 12, 0x12: 4, 0x2a: 4, 0x48: 12, 0xa6: 4 };
+
 export class GameClient {
     protected readonly socket = new L2Socket(url => new GameSocket(url));
     protected crypt = new GameCrypt();
@@ -26,6 +29,7 @@ export class GameClient {
     protected replayPlayback: ReplayPlayback_T = null;
     protected isConnecting = false;
     protected readonly arrRecentPackets: PacketLogEntry_T[] = [];
+    protected readonly reportedUnread = new Set<number>();
     protected packetLogIndex = 0;
 
     public onPacket: GamePacketHandler_T = null;
@@ -77,11 +81,22 @@ export class GameClient {
         if (opcode === GamePackets.GameServerPacket_T.KeyPacket && !this.crypt.isActive()) {
             if (packet.c() === 0) throw new Error(`Game server rejected protocol revision ${GamePackets.PROTOCOL_REVISION}.`);
 
-            this.crypt.setKey(packet.b(8));
+            const key = packet.b(8);
+
+            if (packet.d() !== 0) this.crypt.setKey(key); // The server decides whether the traffic is encrypted.
         }
 
         if (this.replayRecorder) this.replayRecorder.addPacket(body, performance.now() / 1000);
         this.onPacket(opcode, packet);
+        this.checkUnreadBytes(opcode, body, packet.getRemaining());
+    }
+
+    protected checkUnreadBytes(opcode: number, body: Uint8Array, unread: number) {
+        const id = opcode === GamePackets.GameServerPacket_T.Extended ? 0xfe00 | body[1] : opcode;
+
+        if (!unread || unread === UNUSED_TAIL[id] || this.reportedUnread.has(id)) return;
+        this.reportedUnread.add(id);
+        console.warn(`[packets] 0x${id.toString(16)} (${GamePackets.GameServerPacket_T[opcode]}): ${unread} of ${body.length} bytes were not read.`);
     }
 
     protected send(writer: PacketWriter) {
@@ -263,7 +278,7 @@ export class GameClient {
     public requestMagicSkillList(first: number, second: number) { this.send(new PacketWriter().d(GamePackets.GameClientPacket_T.RequestMagicSkillList).d(second).d(first)); } // UNetworkHandler::RequestMagicSkillList 0x6c8683: "ddd".
     public characterDelete(slot: number) { this.send(this.write(GamePackets.GameClientPacket_T.CharacterDelete).d(slot)); }
     public characterRestore(slot: number) { this.send(this.write(GamePackets.GameClientPacket_T.CharacterRestore).d(slot)); }
-    public enterWorld() { this.send(this.write(GamePackets.GameClientPacket_T.EnterWorld)); }
+    public enterWorld() { this.send(this.write(GamePackets.GameClientPacket_T.EnterWorld).b(new Uint8Array(104))); } // Hardware ids and a route to the server, left empty.
     public requestSkillList() { this.send(this.write(GamePackets.GameClientPacket_T.RequestSkillList)); }
     public requestShortCutUse(slot: number, ctrl: boolean, shift: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestShortCutUse).d(slot).d(ctrl ? 1 : 0).c(shift ? 1 : 0)); }
     public requestShortCutReg(type: number, slot: number, id: number, level: number = 1) { this.send(this.write(GamePackets.GameClientPacket_T.RequestShortCutReg).d(type).d(slot).d(id).d(level)); }
@@ -271,7 +286,7 @@ export class GameClient {
         .d(itemId)
         .d(isEnabled ? 1 : 0)); }
     public requestSkillCoolTime() { this.send(this.write(GamePackets.GameClientPacket_T.RequestSkillCoolTime)); }
-    public dlgAnswer(messageId: SystemMessage_T, isOk: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.DlgAnswer).d(messageId).d(isOk ? 1 : 0)); }
+    public dlgAnswer(messageId: SystemMessage_T, isOk: boolean, requesterId: number) { this.send(this.write(GamePackets.GameClientPacket_T.DlgAnswer).d(messageId).d(isOk ? 1 : 0).d(requesterId)); }
     public appearing() { this.send(this.write(GamePackets.GameClientPacket_T.Appearing)); }
     public logout() { this.send(this.write(GamePackets.GameClientPacket_T.Logout)); }
     public moveWithDelta(delta: GamePackets.Location_T) { this.send(this.write(GamePackets.GameClientPacket_T.MoveWithDelta).d(Math.trunc(delta.x)).d(Math.trunc(delta.y)).d(Math.trunc(delta.z))); }
@@ -295,17 +310,24 @@ export class GameClient {
     public requestSocialAction(actionId: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestSocialAction).d(actionId)); }
     public requestActionUse(actionId: ActionType_T, ctrl: boolean, shift: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestActionUse).d(actionId).d(ctrl ? 1 : 0).c(shift ? 1 : 0)); }
     public requestMagicSkillUse(skillId: number, ctrl: boolean, shift: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestMagicSkillUse).d(skillId).d(ctrl ? 1 : 0).c(shift ? 1 : 0)); }
+    public requestMagicSkillUseGround(point: GamePackets.Location_T, skillId: number, ctrl: boolean, shift: boolean) {
+        this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestExMagicSkillUseGround)
+            .d(Math.round(point.x)).d(Math.round(point.y)).d(Math.round(point.z)).d(skillId).d(ctrl ? 1 : 0).c(shift ? 1 : 0));
+    }
     public requestBypassToServer(command: string) { this.send(this.write(GamePackets.GameClientPacket_T.RequestBypassToServer).S(command)); }
-    public requestJoinPledge(objectId: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestJoinPledge).d(objectId)); }
+    public requestJoinPledge(objectId: number, pledgeType: number = 0) { this.send(this.write(GamePackets.GameClientPacket_T.RequestJoinPledge).d(objectId).d(pledgeType)); }
     public answerJoinPledge(isAccepted: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestAnswerJoinPledge).d(isAccepted ? 1 : 0)); }
     public requestJoinParty(name: string, itemDistribution: GamePackets.PartyLootType_T) { this.send(this.write(GamePackets.GameClientPacket_T.RequestJoinParty).S(name).d(itemDistribution)); }
     public answerJoinParty(isAccepted: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestAnswerJoinParty).d(isAccepted ? 1 : 0)); }
+    public requestDuel(name: string, isParty: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestDuelStart).S(name).d(isParty ? 1 : 0)); }
+    public answerDuel(isParty: boolean, isAccepted: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestDuelAnswerStart).d(isParty ? 1 : 0).d(0).d(isAccepted ? 1 : 0)); }
+    public surrenderDuel() { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestDuelSurrender)); }
     public requestFriendInvite(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.RequestFriendInvite).S(name)); }
     public answerFriendInvite(isAccepted: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestAnswerFriendInvite).d(isAccepted ? 1 : 0)); }
     public sendBypassBuildCmd(command: string) { this.send(this.write(GamePackets.GameClientPacket_T.SendBypassBuildCmd).S(command)); } // UNetworkHandler::SendBypassBuildCmd, Engine.dll 0x6c8fd0: "cS", 0x5b.
     public requestLinkHtml(link: string) { this.send(this.write(GamePackets.GameClientPacket_T.RequestLinkHtml).S(link)); }
     public useItem(objectId: number, ctrl: boolean = false) { this.send(this.write(GamePackets.GameClientPacket_T.UseItem).d(objectId).d(ctrl ? 1 : 0)); }
-    public requestEnchantItem(objectId: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestEnchantItem).d(objectId)); }
+    public requestEnchantItem(objectId: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestEnchantItem).d(objectId).d(0)); }
     public requestItemList() { this.send(this.write(GamePackets.GameClientPacket_T.RequestItemList)); }
 
     public characterCreate(info: CharacterCreate_T) {
@@ -386,12 +408,18 @@ export class GameClient {
     public requestWithdrawalPledge() { this.send(this.write(GamePackets.GameClientPacket_T.RequestWithdrawalPledge)); }
     public requestOustPledgeMember(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.RequestOustPledgeMember).S(name)); }
     public requestGiveNickName(name: string, title: string) { this.send(this.write(GamePackets.GameClientPacket_T.RequestGiveNickName).S(name).S(title)); }
-    public requestPledgePower(objectId: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestPledgePower).d(objectId).d(1)); }
-    public requestMemberPledgePower(objectId: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestPledgePower).d(objectId).d(2)); }
-    public setMemberPledgePower(objectId: number, privs: Uint8Array) {
+    public requestPledgePower(grade: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestPledgePower).d(grade).d(1)); }
+    public requestMemberPledgePower(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestPledgeMemberPowerInfo).d(0).S(name)); }
+    public setMemberPledgeGrade(name: string, grade: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestPledgeSetMemberPowerGrade).S(name).d(grade)); }
+    public requestPledgeRanks() { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestPledgePowerGradeList)); }
+    public requestPledgeMemberInfo(pledgeType: number, name: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestPledgeMemberInfo).d(pledgeType).S(name)); }
+    public requestPledgeWarList(page: number, tab: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestPledgeWarList).d(page).d(tab)); }
+    public requestPledgeApprentice(isAssigned: boolean, memberName: string, apprenticeName: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestPledgeSetAcademyMaster).d(isAssigned ? 1 : 0).S(memberName).S(apprenticeName)); }
+    public requestPledgeMove(memberName: string, pledgeType: number, replacedName: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestPledgeReorganizeMember).d(replacedName ? 1 : 0).S(memberName).d(pledgeType).S(replacedName)); }
+    public setPledgePower(grade: number, privs: Uint8Array) {
         if (privs.length !== 32) throw new Error(`Invalid pledge power size ${privs.length}.`);
 
-        this.send(this.write(GamePackets.GameClientPacket_T.RequestPledgePower).d(objectId).d(3).b(privs.subarray(0, 4)));
+        this.send(this.write(GamePackets.GameClientPacket_T.RequestPledgePower).d(grade).d(2).b(privs.subarray(0, 4)));
     }
     public requestStartPledgeWar(pledgeName: string) { this.send(this.write(GamePackets.GameClientPacket_T.RequestStartPledgeWar).S(pledgeName)); }
     public requestReplyStartPledgeWar(name: string, isAccepted: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.RequestReplyStartPledgeWar).S(name).d(isAccepted ? 1 : 0)); }
@@ -561,7 +589,7 @@ export class GameClient {
         .d(castleId)
         .d(clanId)
         .d(isApproved ? 1 : 0)); }
-    public gameGuardReply() { this.send(this.write(GamePackets.GameClientPacket_T.GameGuardReply)); } // GameGuardReply.readImpl reads nothing; runImpl just flags the client gg-ok.
+    public gameGuardReply() { this.send(this.write(GamePackets.GameClientPacket_T.GameGuardReply).b(new Uint8Array(12))); }
     public startRotating(heading: number, side: number) { this.send(this.write(GamePackets.GameClientPacket_T.StartRotating).d(heading).d(side)); }
     public finishRotating(heading: number, unknown: number) { this.send(this.write(GamePackets.GameClientPacket_T.FinishRotating).d(heading).d(unknown)); }
     public requestRecordInfo() { this.send(this.write(GamePackets.GameClientPacket_T.RequestRecordInfo)); }
@@ -615,7 +643,7 @@ export class GameClient {
         .d(maxLevel)
         .d(lootType)
         .S(title)); }
-    public requestPartyMatchDetail(roomId: number, location: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestPartyMatchDetail).d(roomId).d(location)); }
+    public requestPartyMatchDetail(roomId: number, location: number) { this.send(this.write(GamePackets.GameClientPacket_T.RequestPartyMatchDetail).d(roomId).d(location).d(0).d(0)); }
     public requestWithDrawalParty() { this.send(this.write(GamePackets.GameClientPacket_T.RequestWithDrawalParty)); }
     public requestOustPartyMember(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.RequestOustPartyMember).S(name)); }
     public requestTutorialLinkHtml(link: string) { this.send(this.write(GamePackets.GameClientPacket_T.RequestTutorialLinkHtml).S(link)); }
@@ -674,16 +702,34 @@ export class GameClient {
     }
 
     public requestOustFromPartyRoom(objectId: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestOustFromPartyRoom).d(objectId)); }
+    public requestAskJoinPartyRoom(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestAskJoinPartyRoom).S(name)); }
+    public answerJoinPartyRoom(isAccepted: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.AnswerJoinPartyRoom).d(isAccepted ? 1 : 0)); }
+    public requestPartyWaitingList(page: number, minLevel: number, maxLevel: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestListPartyMatchingWaitingRoom).d(page).d(minLevel).d(maxLevel).d(1)); } // the server answers with an empty list to any other last number
+    public requestExitPartyWaitingRoom() { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestExitPartyMatchingWaitingRoom)); }
     public requestDismissPartyRoom(roomId: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestDismissPartyRoom).d(roomId).d(0)); }
     public requestWithdrawPartyRoom(roomId: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestWithdrawPartyRoom).d(roomId).d(0)); }
     public requestChangePartyLeader(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestChangePartyLeader).S(name)); }
     public requestExEnchantSkillInfo(id: number, level: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestExEnchantSkillInfo).d(id).d(level)); }
     public requestExEnchantSkill(id: number, level: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestExEnchantSkill).d(id).d(level)); }
+    public requestConfirmRefinery(objectIds: number[], count?: number) {
+        const ids = [GamePackets.GameClientExPacket_T.RequestConfirmTargetItem, GamePackets.GameClientExPacket_T.RequestConfirmRefinerItem, GamePackets.GameClientExPacket_T.RequestConfirmGemStone];
+        const packet = this.write(GamePackets.GameClientPacket_T.Extended).h(ids[objectIds.length - 1]);
+
+        for (const objectId of objectIds) packet.d(objectId);
+        if (count !== undefined) packet.d(count);
+        this.send(packet);
+    }
+    public requestRefine([target, refiner, gemstone]: number[], count: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestRefine).d(target).d(refiner).d(gemstone).d(count)); }
+    public requestConfirmCancelItem(objectId: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestConfirmCancelItem).d(objectId)); }
+    public requestRefineCancel(objectId: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestRefineCancel).d(objectId)); }
     public requestManorList() { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestManorList)); }
     public requestWriteHeroWords(words: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestWriteHeroWords).S(words)); }
     public requestExAskJoinMPCC(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestExAskJoinMPCC).S(name)); }
     public requestExAcceptJoinMPCC(isAccepted: boolean) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestExAcceptJoinMPCC).d(isAccepted ? 1 : 0)); }
     public requestExOustFromMPCC(name: string) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestExOustFromMPCC).S(name)); }
+    public requestExMPCCShowPartyMembersInfo(leaderId: number) { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestExMPCCShowPartyMembersInfo).d(leaderId)); }
+    public requestBossRecord() { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestGetBossRecord).d(0)); }
+    public requestCursedWeaponLocation() { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestCursedWeaponLocation)); }
     public requestOlympiadObserverEnd() { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestOlympiadObserverEnd)); }
     public requestOlympiadMatchList() { this.send(this.write(GamePackets.GameClientPacket_T.Extended).h(GamePackets.GameClientExPacket_T.RequestOlympiadMatchList)); }
 

@@ -28,6 +28,7 @@ import type { ScriptObjectFactory_T } from "../game/script-component";
 
 import { ColorByte } from "../utils/color-byte";
 import UnScriptVM, { getProperty, setProperty, setLevelActors, registerLevelActor, updateLevelActor, unregisterLevelActor, type ScriptHost_T, type ScriptValue_T, type ScriptTraceQuery_T, type ScriptTraceResult_T } from "../ue-script/vm";
+import { ScriptPropertyMap } from "../ue-script/script-properties";
 import type { DecodeLibrary, Vector3Arr, ColorArr, IAmbientSoundObjectDecodeInfo } from "@l2js/engine";
 import type { LightType_T, LightEffect_T } from "@l2js/engine/contracts/light";
 import type { IMusicVolumeDecodeInfo, IWaterVolumeDecodeInfo, PhysicsVolumeDecodeInfo_T } from "@l2js/engine/contracts/volume";
@@ -868,6 +869,7 @@ export class SectorObject extends GameObject {
         }
 
         this.hasInitializedL2GameEvents = true;
+        for (const info of this.arrLevelActorRecords) if (info) ScriptPropertyMap.shareRecord(info);
         for (const [id, value] of this.arrPendingL2GameEvents) this.l2EventTrigger(id, value);
         this.arrPendingL2GameEvents.length = 0;
     }

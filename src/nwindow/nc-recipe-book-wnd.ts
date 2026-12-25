@@ -5,6 +5,7 @@ import type { RecipeInfo_T } from "../assets/decode-worker/decode-protocol";
 import type { RecipeBook_T } from "../network/game-packets";
 import SysString_T from "./sys-string";
 import NWindowStyle from "./nwindow-style";
+import { isHovered } from "../touch/touch-mode";
 
 const TEX_BACK = "L2UI_CH3.RecipeWnd.Recipe2_Back";
 const TEX_SELECTED = "L2UI.NWindow.item_click";
@@ -212,9 +213,9 @@ export class NCRecipeBookWnd {
     }
     protected showRecipeTooltip() {
         const recipe = this.recipes[this.hoverIndex], button = this.list.content.children[this.hoverIndex] as HTMLElement;
-        const hovered = this.list.querySelector(":scope > :hover");
+        const hovered = [...this.list.children].find(isHovered);
 
-        if (!recipe || !button || !this.list.matches(":hover") || (hovered && hovered !== this.list.content) || !this.isVisible()) {
+        if (!recipe || !button || !isHovered(this.list) || (hovered && hovered !== this.list.content) || !this.isVisible()) {
             if (this.onHideTooltip) this.onHideTooltip();
             return;
         }

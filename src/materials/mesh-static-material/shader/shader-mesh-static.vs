@@ -114,8 +114,8 @@ varying vec3 vSkillLightNormal;
     attribute vec4 sway;
 #endif
 
-#if defined(USE_UV) && (defined(USE_MAP_DIFFUSE) || defined(USE_MAP_OPACITY) || defined(USE_MAP_SPECULAR) || defined(USE_MAP_SPECULAR_MASK) || defined(USE_MAP_DETAIL))
-    #if defined(USE_MAP_DIFFUSE_TRANSFORM) || defined(USE_MAP_OPACITY_TRANSFORM) || defined(USE_MAP_SPECULAR_TRANSFORM) || defined(USE_MAP_SPECULAR_MASK_TRANSFORM) || defined(USE_MAP_DETAIL_TRANSFORM)
+#if defined(USE_UV) && (defined(USE_MAP_DIFFUSE) || defined(USE_MAP_OPACITY) || defined(USE_MAP_SPECULAR) || defined(USE_MAP_SPECULAR_MASK) || defined(USE_MAP_DETAIL) || defined(USE_MAP_MATERIAL2))
+    #if defined(USE_MAP_DIFFUSE_TRANSFORM) || defined(USE_MAP_OPACITY_TRANSFORM) || defined(USE_MAP_SPECULAR_TRANSFORM) || defined(USE_MAP_SPECULAR_MASK_TRANSFORM) || defined(USE_MAP_DETAIL_TRANSFORM) || defined(USE_MAP_MATERIAL2_TRANSFORM)
 
         // nested UV transforms, flattened innermost-first by material-decoder.ts
         struct TransformStage {
@@ -359,6 +359,55 @@ varying vec3 vSkillLightNormal;
         uniform SpecularMaskData shSpecularMask;
     #endif
 
+    #ifdef USE_MAP_MATERIAL2_TRANSFORM
+        varying vec2 vUvTransformedMaterial2;
+
+        struct TransformMaterial2Data {
+            mat3 matrix;
+            #if USE_MAP_MATERIAL2_TRANSFORM == PAN
+                vec2 rate;
+            #elif USE_MAP_MATERIAL2_TRANSFORM == ROTATE
+                vec3 rotation;
+                float offsetU;
+                float offsetV;
+                int type;
+                vec3 oscillationRate;
+                vec3 oscillationAmplitude;
+                vec3 oscillationPhase;
+            #elif USE_MAP_MATERIAL2_TRANSFORM == OSCILLATE
+                float rateU;
+                float rateV;
+                float phaseU;
+                float phaseV;
+                float amplitudeU;
+                float amplitudeV;
+                int typeU;
+                int typeV;
+                bool useLocalTime;
+                float timeSeconds;
+                float offsetU;
+                float offsetV;
+            #endif
+        };
+
+        struct Material2Data {
+            #ifdef USE_MAP_MATERIAL2
+                vec2 mapSize;
+
+                #if defined(USE_MAP_MATERIAL2_TRANSFORM) && USE_MAP_MATERIAL2_TRANSFORM != ENVMAP && USE_MAP_MATERIAL2_TRANSFORM != ENVMAPWORLD
+                TransformMaterial2Data transform;
+
+                #ifdef USE_MAP_MATERIAL2_TRANSFORM_CHAIN
+                    TransformStage innerTransforms[MAX_TRANSFORM_STAGES];
+                    int numInnerTransforms;
+                #endif
+                #endif
+            #endif
+        };
+
+        uniform Material2Data shMaterial2;
+    #endif
+
     #ifdef USE_MAP_DETAIL_TRANSFORM
         varying vec2 vUvTransformedDetail;
 
@@ -534,7 +583,7 @@ float oscillateAxis(float val, float rate, float phase, float amplitude, float o
     return val;
 }
 
-#if defined(USE_MAP_DIFFUSE_TRANSFORM_CHAIN) || defined(USE_MAP_OPACITY_TRANSFORM_CHAIN) || defined(USE_MAP_SPECULAR_TRANSFORM_CHAIN) || defined(USE_MAP_SPECULAR_MASK_TRANSFORM_CHAIN) || defined(USE_MAP_DETAIL_TRANSFORM_CHAIN)
+#if defined(USE_MAP_DIFFUSE_TRANSFORM_CHAIN) || defined(USE_MAP_OPACITY_TRANSFORM_CHAIN) || defined(USE_MAP_SPECULAR_TRANSFORM_CHAIN) || defined(USE_MAP_SPECULAR_MASK_TRANSFORM_CHAIN) || defined(USE_MAP_DETAIL_TRANSFORM_CHAIN) || defined(USE_MAP_MATERIAL2_TRANSFORM_CHAIN)
     vec2 applyTransformStage(vec2 uv, TransformStage stage, float timeSeconds, vec2 size) {
         if (stage.type == PAN) {
             mat3 m = stage.matrix;
@@ -922,6 +971,61 @@ void main() {
         #endif
     #endif
 
+    #if defined(USE_UV) && defined(USE_MAP_MATERIAL2) && defined(USE_MAP_MATERIAL2_TRANSFORM)
+        #ifdef USE_MAP_MATERIAL2_UV1
+            vUvTransformedMaterial2 = vUv2;
+        #else
+            vUvTransformedMaterial2 = uv;
+        #endif
+        #if USE_MAP_MATERIAL2_TRANSFORM == PAN
+            mat3 transformMaterial2Matrix = shMaterial2.transform.matrix;
+            transformMaterial2Matrix[2].xy += (shMaterial2.transform.rate * globalTimeSeconds);
+            vUvTransformedMaterial2 = (transformMaterial2Matrix * vec3(vUvTransformedMaterial2, 1)).xy;
+        #elif USE_MAP_MATERIAL2_TRANSFORM == ROTATE
+            vUvTransformedMaterial2 = rotateUV(
+                vUvTransformedMaterial2,
+                shMaterial2.transform.rotation,
+                shMaterial2.transform.oscillationRate,
+                shMaterial2.transform.oscillationAmplitude,
+                shMaterial2.transform.oscillationPhase,
+                shMaterial2.transform.offsetU,
+                shMaterial2.transform.offsetV,
+                globalTimeSeconds,
+                shMaterial2.transform.type,
+                shMaterial2.mapSize
+            );
+            vUvTransformedMaterial2 = (shMaterial2.transform.matrix * vec3(vUvTransformedMaterial2, 1)).xy;
+        #elif USE_MAP_MATERIAL2_TRANSFORM == OSCILLATE
+            vUvTransformedMaterial2.x = oscillateAxis(
+                vUvTransformedMaterial2.x,
+                shMaterial2.transform.rateU,
+                shMaterial2.transform.phaseU,
+                shMaterial2.transform.amplitudeU,
+                shMaterial2.transform.offsetU,
+                shMaterial2.transform.typeU,
+                shMaterial2.transform.useLocalTime ? shMaterial2.transform.timeSeconds : globalTimeSeconds,
+                shMaterial2.mapSize.x
+            );
+            vUvTransformedMaterial2.y = oscillateAxis(
+                vUvTransformedMaterial2.y,
+                shMaterial2.transform.rateV,
+                shMaterial2.transform.phaseV,
+                shMaterial2.transform.amplitudeV,
+                shMaterial2.transform.offsetV,
+                shMaterial2.transform.typeV,
+                shMaterial2.transform.useLocalTime ? shMaterial2.transform.timeSeconds : globalTimeSeconds,
+                shMaterial2.mapSize.y
+            );
+            vUvTransformedMaterial2 = (shMaterial2.transform.matrix * vec3(vUvTransformedMaterial2, 1)).xy;
+        #endif
+        #ifdef USE_MAP_MATERIAL2_TRANSFORM_CHAIN
+            for (int i = MAX_TRANSFORM_STAGES - 1; i >= 0; i--) {
+                if (i >= shMaterial2.numInnerTransforms) continue;
+                vUvTransformedMaterial2 = applyTransformStage(vUvTransformedMaterial2, shMaterial2.innerTransforms[i], globalTimeSeconds, shMaterial2.mapSize);
+            }
+        #endif
+    #endif
+
 
 
     // #ifdef USE_TRANSFORMED_SPECULAR
@@ -1145,6 +1249,14 @@ void main() {
             vUvTransformedSpecularMask = ( viewMatrix * vec4( vReflect, 0.0 ) ).xy * 0.5 + 0.5;
         #elif USE_MAP_SPECULAR_MASK_TRANSFORM == ENVMAPWORLD
             vUvTransformedSpecularMask = vReflect.xy * 0.5 + 0.5;
+        #endif
+    #endif
+
+    #ifdef USE_MAP_MATERIAL2_TRANSFORM
+        #if USE_MAP_MATERIAL2_TRANSFORM == ENVMAP
+            vUvTransformedMaterial2 = ( viewMatrix * vec4( vReflect, 0.0 ) ).xy * 0.5 + 0.5;
+        #elif USE_MAP_MATERIAL2_TRANSFORM == ENVMAPWORLD
+            vUvTransformedMaterial2 = vReflect.xy * 0.5 + 0.5;
         #endif
     #endif
 

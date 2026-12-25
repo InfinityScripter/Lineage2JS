@@ -30,6 +30,7 @@ export class NTownMapWnd {
 
         back.style.pointerEvents = "none";
         NCFrameCtrl.createDOM(layer, this.element, 334, layer.getManager().getSysString(SysString_T.Map));
+        this.viewport.classList.add("ndom-drag");
         this.viewport.addEventListener("mousedown", event => {
             if (event.button !== 0) return;
 

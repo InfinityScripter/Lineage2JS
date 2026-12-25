@@ -36,6 +36,7 @@ import EnvInfo from "./env-info";
 import type AudioManager from "../audio/audio-manager";
 import ReverbEnvironment from "../audio/reverb-environment";
 import { getMintedSoundUri } from "../assets/sound-uris";
+import ScreenPicture, { type PictureLight_T } from "./screen-picture";
 import { retainSharedTextureBuffer } from "../assets/decoders/texture-decoder";
 import { setUseTrilinear, setTextureDetail } from "../materials/texture-settings";
 import InstancedSpriteBatcher from "../objects/emitters/instanced-sprite-batcher";
@@ -70,7 +71,7 @@ import ActorOwnershipComponent from "../objects/components/actor-ownership-compo
 import { setScriptObjectProperty } from "../objects/actor-properties";
 import type PawnAttackComponent from "../objects/components/pawn-attack-component";
 import type SkillVisualEffect from "@l2js/engine/skills/skill-visual-effect";
-import NPawnLightComponent from "./components/pawn-light-component";
+import NPawnLightComponent, { type PawnLight_T } from "./components/pawn-light-component";
 import AmbientSoundComponent from "../audio/components/ambient-sound-component";
 import type HairSimulationComponent from "../objects/components/hair-simulation-component";
 import type { INpcDefinition, INpcEquipment } from "@l2js/engine/contracts/pawn";
@@ -78,6 +79,7 @@ import type { IAnimationViewShakeNotifyDecodeInfo, IAnimationScreenFadeNotifyDec
 import HudComponent from "./components/hud-component";
 import QuestArrowComponent from "./components/quest-arrow-component";
 import ViewportWindow from "./viewport-window";
+import { isTouchMode } from "../touch/touch-mode";
 import type PawnFishingComponent from "../objects/components/pawn-fishing-component";
 
 export type HTMLViewportElement_T = HTMLDivElement;
@@ -107,6 +109,7 @@ const tmpColorByte = new ColorByte();
 const tmpHardwareSun = { color: new Color(), attenuation: new Vector2(), cone: 0 };
 
 const DEFAULT_FAR = 65536; // Core.dll FAR_CLIPPING_PLANE 0x101cff8c.
+const MAX_TOUCH_PIXEL_RATIO = 2; // a phone screen has 3 and four times fewer pixels to spare
 const SECTOR_FADE_MS = 1000;
 const DEFAULT_CLEAR_COLOR = 0x0c0c0c;
 const DEFAULT_HORIZONTAL_FOV = 60; // Matches user.ini DefaultFOV/DesiredFOV (was 90 from l2.ini)
@@ -198,6 +201,8 @@ export class RenderManager implements IEngineComponent<GameManager> {
     public readonly objectGroup = new Object3D();
     public readonly mixer = new SkeletalAnimationMixer(this.scene);
     public readonly skyRenderer = new SkyRenderer();
+    protected picture: ScreenPicture = null;
+    protected pictureLight: PictureLight_T = null;
     public get globalSky() { return this.skyRenderer.globalSky; }
     public readonly skillLightProbe = new SkillLightProbe();
 
@@ -211,6 +216,8 @@ export class RenderManager implements IEngineComponent<GameManager> {
 
     public needsUpdate: boolean = true;
     public isPersistentRendering: boolean = true;
+    public get isMinimumFrame() { return this.projectors.isMinimumFrame; }
+    public set isMinimumFrame(isEnabled: boolean) { this.projectors.isMinimumFrame = isEnabled; }
     public get keepMinFrameRate() { return this.projectors.keepMinFrameRate; }
     public set keepMinFrameRate(enabled: boolean) { this.projectors.keepMinFrameRate = enabled; }
     public frustumCullingEnabled: boolean = true;
@@ -349,6 +356,10 @@ export class RenderManager implements IEngineComponent<GameManager> {
             document.body.dataset.gpuUnavailable = "";
             throw error;
         }
+
+        // Metal takes flat values from the first vertex. Without this ANGLE rebuilds the index list for every such draw and Safari hoards the copies.
+        const provokingVertex = this.renderer.getContext().getExtension("WEBGL_provoking_vertex");
+        if (provokingVertex) provokingVertex.provokingVertexWEBGL(provokingVertex.FIRST_VERTEX_CONVENTION_WEBGL);
 
         this.terrainWind = new TerrainWind(this.renderer);
 
@@ -871,12 +882,22 @@ export class RenderManager implements IEngineComponent<GameManager> {
     }
 
     public setSize(width: number, height: number, updateStyle?: boolean) {
-        this.pixelRatio = global.devicePixelRatio;
+        this.pixelRatio = Math.min(global.devicePixelRatio, isTouchMode() ? MAX_TOUCH_PIXEL_RATIO : Infinity);
 
         this.renderer.setPixelRatio(this.pixelRatio);
         this.renderer.setSize(width, height, updateStyle);
 
         this.lastSize.set(width, height);
+    }
+
+    /** A picture behind the pawns instead of a level. Its light falls on them, as they stand in no zone. */
+    public setPicture(url: string | null, horizontalFov?: number, light: PictureLight_T = null): void {
+        this.picture?.dispose();
+        this.picture = url ? new ScreenPicture(url, horizontalFov, () => { this.needsUpdate = true; }) : null;
+        this.pictureLight = light;
+        this.camera.clearViewOffset();
+        this.crowd.isPicture = !!url;
+        this.needsUpdate = true;
     }
 
     public setHorizontalFov(fov = DEFAULT_HORIZONTAL_FOV, maxAspect = Infinity) {
@@ -1446,7 +1467,7 @@ export class RenderManager implements IEngineComponent<GameManager> {
 
     protected updatePawnVisibility(frustum = this.frustum, origin = this.getViewTarget().getWorldPosition(tmpPawnViewOrigin)): void {
         const network = this.manGame.getComponent("network");
-        this.crowd.updatePawnVisibility(this.player, frustum, origin, this.frustumCullingEnabled, network.isInWorld(), network.isObserving());
+        this.crowd.updatePawnVisibility(this.player, frustum, origin, this.frustumCullingEnabled, network.isInWorld(), network.isObserving() || this.manGame.getComponent("input").isCameraInsidePlayer());
     }
 
     // USkeletalMeshInstance::Render, UnSkeletalMesh.cpp line 4908: zone ambient plus hardware lights.
@@ -1615,7 +1636,10 @@ export class RenderManager implements IEngineComponent<GameManager> {
         const state = this.resolvePawnLocation(actor);
         const sector = state.sector;
 
-        if (!sector) return;
+        if (!sector) {
+            if (this.pictureLight) this.lightActorMeshes(actor, this.pictureLight, [], sunAmbient, this.pictureLight.lights, (actor as BaseActor).getRenderSphere());
+            return;
+        }
 
         const zoneInfo = state.zoneIndex === null ? null : sector.bspZones[state.zoneIndex]?.zoneInfo;
         const renderable = (actor as BaseActor).isActor ? (actor as BaseActor).findComponent<PawnRenderableComponent>("pawnRenderable") : null;
@@ -1681,6 +1705,19 @@ export class RenderManager implements IEngineComponent<GameManager> {
 
         if (pawnLights) pawnLights.updateLighting(lightingSphere);
 
+        this.lightActorMeshes(actor, ambientZone || zoneInfo, state.lights, sunAmbient, skillLights ? skillLights.getLights() : pawnLights ? pawnLights.getLights() : undefined, lightingSphere);
+
+        state.lightingRootPosition.copy(lightingSphere ? lightingSphere.center : center);
+        state.envVersion = envVersion;
+        state.ambientZoneVersion = ambientZoneVersion;
+        state.pawnLightVersion = pawnLightVersion;
+        state.skillLightVersion = skillLightVersion;
+        state.ambientR = sunAmbient.r;
+        state.ambientG = sunAmbient.g;
+        state.ambientB = sunAmbient.b;
+    }
+
+    protected lightActorMeshes(actor: THREE.Object3D, zone: any, lights: DynamicLight[], sunAmbient: ColorByte, pawnLights: readonly PawnLight_T[] | undefined, sphere: Sphere): void {
         arrLightingObjects.length = 0;
         arrLightingObjects.push(actor);
 
@@ -1691,17 +1728,8 @@ export class RenderManager implements IEngineComponent<GameManager> {
             for (const child of object.children) if (!(child as BaseActor).isActor) arrLightingObjects.push(child);
 
             if (object.layers.mask !== 0 && (object as LitSkinnedMesh).isLitSkinnedMesh)
-                (object as LitSkinnedMesh).updateActorLighting(ambientZone || zoneInfo, state.lights, sunAmbient, skillLights ? skillLights.getLights() : pawnLights ? pawnLights.getLights() : undefined, lightingSphere);
+                (object as LitSkinnedMesh).updateActorLighting(zone, lights, sunAmbient, pawnLights, sphere);
         }
-
-        state.lightingRootPosition.copy(lightingSphere ? lightingSphere.center : center);
-        state.envVersion = envVersion;
-        state.ambientZoneVersion = ambientZoneVersion;
-        state.pawnLightVersion = pawnLightVersion;
-        state.skillLightVersion = skillLightVersion;
-        state.ambientR = sunAmbient.r;
-        state.ambientG = sunAmbient.g;
-        state.ambientB = sunAmbient.b;
     }
 
     protected updateViewBillboards(camera: PerspectiveCamera) {
@@ -2263,7 +2291,8 @@ export class RenderManager implements IEngineComponent<GameManager> {
         // Render Sky (Background)
         this.renderer.clear();
 
-        this.skyRenderer.render(this.renderer);
+        if (this.picture) this.picture.render(this.renderer, this.camera);
+        else this.skyRenderer.render(this.renderer);
         if (this.fogInfoVolumes && this.environmentPresentation.outdoorFog)
             this.fogInfoVolumes.draw(this.renderer, this.camera, this.frustum, this.arrSceneSectors, this.environment.getTimeOfDay(), this.manUI.fogPreset);
 

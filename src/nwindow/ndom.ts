@@ -1,5 +1,5 @@
 import NCTooltip, { type TooltipSource_T } from "./nc-tooltip";
-import { DIGIT_CELLS, DIGIT_FONTS, DigitFont_T, FontType_T } from "./nwindow-canvas";
+import { DIGIT_CELLS, DIGIT_FONTS, DigitFont_T, FontType_T, TEX_DEFAULT_ICON } from "./nwindow-canvas";
 import type NWindowManager from "./nwindow-manager";
 import { SKIN_SLOTS } from "./skin-textures";
 import { supportsBitmap } from "../browser";
@@ -45,7 +45,7 @@ function glyphHtml(x: number, y: number, w: number, h: number, u: number, v: num
 export type NDomCheckBox_T = HTMLDivElement & { setChecked(checked: boolean): void, getChecked(): boolean };
 export type NDomButton_T = HTMLDivElement & { setLabel(label: string): void, setEnabled(isEnabled: boolean): void, setTextures(normal: string, down: string, over?: string): void };
 export type NDomScrollPane_T = HTMLDivElement & { content: HTMLDivElement, setContentHeight(height: number, preserveScroll?: boolean): void, setHeight(height: number): void, setScroll(position: number, isClamped?: boolean): void, getScroll(): number };
-export type NDomEdit_T = HTMLDivElement & { input: HTMLInputElement, getValue(): string, setValue(value: string): void, appendValue(value: string): void, setEnabled(isEnabled: boolean): void, setWidthLimit(width: number): void, focus(): void };
+export type NDomEdit_T = HTMLDivElement & { input: HTMLInputElement, getValue(): string, setValue(value: string): void, appendValue(value: string): void, setEnabled(isEnabled: boolean): void, setWidthLimit(width: number): void, focus(): void, onNumber?: () => void };
 
 export class NDomLayer {
     protected readonly tooltips = new NCTooltip();
@@ -301,6 +301,7 @@ export class NDomLayer {
     public bindResizeCursor(element: HTMLElement, index: number, fallback: "ns-resize" | "ew-resize", onStart: (event: MouseEvent) => (move: MouseEvent) => void) {
         const manager = this.manager, cursor = manager.getCursor(index, fallback);
 
+        element.classList.add("ndom-drag");
         element.style.cursor = cursor;
         element.style.setProperty("--nwindow-native-cursor", fallback);
         element.addEventListener("mousedown", event => {
@@ -351,6 +352,7 @@ export class NDomLayer {
     public async loadTextures(paths: string[], tinted: [string, number][] = [], useIntrinsicAlpha = true, atlasWidth = ATLAS_WIDTH) { // tinted copies share atlas pages of the same call
         const canvas = this.manager.canvas;
 
+        paths = paths.map(path => path || TEX_DEFAULT_ICON);
         await canvas.loadTextures([...paths, ...tinted.map(([path]) => path)], useIntrinsicAlpha);
 
         const requests = [...new Map<string, [string, number]>([...paths.map(path => [path, NWindowStyle.NO_TINT] as [string, number]), ...tinted].map(([path, tint]) => {
@@ -844,6 +846,7 @@ export class NDomLayer {
         pushButton(downButton, 1);
         this.tile(thumb, 0, 0, 15, 8, 0, 0, 15, 8, SKIN_SLOTS.scrollThumbTop);
         thumb.tabIndex = -1;
+        thumb.classList.add("ndom-drag");
         thumb.addEventListener("mousedown", event => {
             if (event.button !== 0 && event.button !== 2) return;
 
@@ -901,6 +904,7 @@ export class NDomLayer {
 
             input.value = value;
             input.setSelectionRange(newCaret, newCaret);
+            element.onNumber?.();
         }
 
         element.className = "ndom-edit";

@@ -37,7 +37,7 @@ export class NCTutorialViewerWnd { // NConsole OnCreate 0x100624c0 creates it at
         this.viewer.onHide = () => this.hide();
     }
 
-    public placeOnScreen(screenWidth: number, _screenHeight: number) { this.layer.place(this.element, Math.trunc(screenWidth - WIDTH - 20), 20); }
+    public placeOnScreen(screenWidth: number, _screenHeight: number) { this.layer.place(this.element, Math.trunc(screenWidth - WIDTH), 0); } // TutorialViewerWnd in interface.xdat: top right
 
     public async show(html: string) { // NConsole::ShowTutorialHtml 0x10068d70
         this.element.hidden = false;

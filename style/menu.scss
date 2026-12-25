@@ -1,0 +1,16 @@
+// Our own icons of the bottom menu; the sight around the sword turns while auto hunting is on.
+.menu-icon {
+    position: absolute;
+    pointer-events: none;
+
+    > div { position: absolute; inset: 0; background: center / 100% 100%; }
+
+    &-hunt.active {
+        box-shadow: 0 0 8px 2px #ffb938;
+
+        > :first-child { filter: brightness(1.7); }
+        > :nth-child(2) { animation: menu-hunt 3s linear infinite; }
+    }
+}
+
+@keyframes menu-hunt { to { transform: rotate(360deg); } }

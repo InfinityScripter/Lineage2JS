@@ -99,6 +99,7 @@ export class Terrain extends GameMesh implements ICollidable {
         super(geometry, expandTerrainPasses(geometry, material));
 
         this.hasTerrainPasses = this.material !== material;
+        this.renderOrder = -2; // see object-batching
         this.lightingInfo = lightingInfo;
         if (lightingInfo) (geometry.getAttribute("color") as THREE.BufferAttribute).setUsage(DynamicDrawUsage);
 

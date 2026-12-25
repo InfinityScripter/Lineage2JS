@@ -3,6 +3,7 @@ import type NDomLayer from "./ndom";
 import type { RecipeInfo_T } from "../assets/decode-worker/decode-protocol";
 import { ItemType2_T, type InventoryItem_T, type RecipeShopItemInfo_T } from "../network/game-packets";
 import NWindowStyle from "./nwindow-style";
+import SysString_T from "./sys-string";
 
 export class NCRecipeBuyManufactureWnd extends NCRecipeManufactureWnd {
     public onShopCreate: (objectId: number, recipeId: number, price: number) => void = null;
@@ -18,7 +19,11 @@ export class NCRecipeBuyManufactureWnd extends NCRecipeManufactureWnd {
     }
 
     public placeOnScreen(width: number, height: number) { this.layer.place(this.element, width - 302, Math.trunc(height * 0.5 - 252)); }
-    public async showShop(recipe: RecipeInfo_T, state: RecipeShopItemInfo_T, inventory: InventoryItem_T[]) {
+    public async showShop(recipe: RecipeInfo_T, state: RecipeShopItemInfo_T, inventory: InventoryItem_T[], ownerName: string) {
+        const title = `${this.layer.getManager().getSysString(SysString_T.ItemCreation)} - ${ownerName}`;
+
+        this.layer.renderText(this.caption, title, NWindowStyle.WINDOW_TITLE_COLOR);
+        this.element.setAttribute("aria-label", title);
         this.ownerId = state.objectId;
         this.price = state.price;
         await this.show(recipe, { ...state, isDwarven: true }, inventory);

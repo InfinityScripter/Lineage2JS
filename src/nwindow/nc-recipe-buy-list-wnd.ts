@@ -22,6 +22,7 @@ export class NCRecipeBuyListWnd {
     public readonly element: HTMLDivElement;
     public readonly list: HTMLDivElement;
     public onOpen: (objectId: number, recipeId: number) => void = null;
+    protected readonly caption: HTMLDivElement;
     protected readonly content: HTMLDivElement;
     protected readonly thumb: HTMLDivElement;
     protected readonly thumbCenter: HTMLDivElement;
@@ -41,7 +42,7 @@ export class NCRecipeBuyListWnd {
         this.element = layer.createWindow(0, 0, 256, 401);
         this.element.hidden = true;
         layer.tile(this.element, 0, 20, 256, 381, 0, 0, 256, 381, TEX_BACK);
-        NCFrameCtrl.createDOM(layer, this.element, 256, manager.getSysString(SysString_T.ItemCreation), false, () => this.setVisible(false));
+        this.caption = NCFrameCtrl.createDOM(layer, this.element, 256, manager.getSysString(SysString_T.ItemCreation), false, () => this.setVisible(false));
         this.element.setAttribute("aria-label", manager.getSysString(SysString_T.ItemCreation));
         layer.text(this.element, manager.getSysString(SysString_T.RecipeList), NWindowStyle.DEFAULT_COLOR, FontType_T.SMALL, 11, 32);
         layer.text(this.element, manager.getSysString(SysString_T.CreatorMP), NWindowStyle.DEFAULT_COLOR, FontType_T.SMALL, 18, 323);
@@ -125,9 +126,13 @@ export class NCRecipeBuyListWnd {
         this.updateScroll();
         this.paintRows();
     }
-    public async show(list: RecipeShopSellList_T) {
+    public async show(list: RecipeShopSellList_T, ownerName: string) {
         const strings = this.layer.getManager().strings, generation = ++this.generation;
 
+        const title = `${this.layer.getManager().getSysString(SysString_T.ItemCreation)} - ${ownerName}`;
+
+        this.layer.renderText(this.caption, title, NWindowStyle.WINDOW_TITLE_COLOR);
+        this.element.setAttribute("aria-label", title);
         this.ownerId = list.objectId;
         this.items = [];
         list.items.forEach(item => {
@@ -190,7 +195,7 @@ export class NCRecipeBuyListWnd {
             layer.text(element, costLabel, NWindowStyle.YELLOW_COLOR, FontType_T.SMALL, 49, 21);
             layer.text(element, separator, NWindowStyle.DEFAULT_COLOR, FontType_T.SMALL, separatorX, 21);
             layer.text(element, price, color, FontType_T.SMALL, priceX, 21);
-            layer.text(element, manager.getSysString(SysString_T.ForSale), NWindowStyle.YELLOW_COLOR, FontType_T.SMALL, priceX + layer.measureText(price) + 5, 21);
+            layer.text(element, manager.getSysString(SysString_T.AdenaUnit), NWindowStyle.YELLOW_COLOR, FontType_T.SMALL, priceX + layer.measureText(price) + 5, 21);
             const rateLabel = manager.getSysString(SysString_T.SuccessRate), rateSeparatorX = 49 + layer.measureText(rateLabel);
 
             layer.text(element, rateLabel, NWindowStyle.MUTED_LABEL_COLOR, FontType_T.SMALL, 49, 35);

@@ -109,10 +109,7 @@ export async function decodeSkillVisuals(library: DecodeLibrary, attacks: readon
         const soulshot = visual ? null : await getSoulShotEffects(attack.id);
         const native: NativeEffectBinding_T = visual ? null : soulshot ? { effects: [], soundPhases: ["casting"] } : getNativeEffectBinding(attack.id, attack.castStyle);
 
-        if (!visual && !native)
-            throw new Error(`Skill '${attack.id}:${attack.level}' (${attack.name}) has no resolved visual or implemented native recipe.`);
-
-        const decoded = Object.assign({}, attack, { visual: createSkillVisualDefinition(visual ? [] : null, native) });
+        const decoded = Object.assign({}, attack, { visual: createSkillVisualDefinition(native ? null : [], native) }); // without both the caster only plays the animation
 
         if (soulshot) {
             decoded.visual.soulshot = soulshot;

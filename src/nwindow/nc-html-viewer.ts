@@ -1,8 +1,10 @@
 import NDomLayer, { NDOM_EDIT_TEXTURES } from "./ndom";
 import CHtmlMultiEdit from "./c-html-multi-edit";
+import NCComboBox, { COMBO_ROW } from "./nc-combo-box";
 import { FontType_T } from "./nwindow-canvas";
 import { SKIN_SLOTS } from "./skin-textures";
 import NWindowStyle from "./nwindow-style";
+import { isHovered } from "../touch/touch-mode";
 
 const TEXT_COLOR = NWindowStyle.DEFAULT_COLOR;
 const LINK_COLOR = NWindowStyle.HTML_LINK_COLOR;
@@ -50,7 +52,7 @@ type HtmlCell_T = { element: HTMLTableCellElement, block: HtmlBlock_T, fixedWidt
 type HtmlColumn_T = { width: number, minimumWidth: number, wordWidth: number };
 type HtmlTable_T = { table: HTMLTableElement, frame: SVGSVGElement, row: HTMLTableRowElement, cell: HTMLTableCellElement, border: number, padding: number, spacing: number, width: number, height: number, isPercentage: boolean, rows: HtmlCell_T[][], columns: HtmlColumn_T[], naturalWidth: number, minimumWidth: number, wordWidth: number };
 type HtmlLink_T = { target: string, isUnderlined: boolean, msg: string };
-type HtmlVariable_T = { name: string, isMultiline: boolean, edit: { getValue(): string, setValue(value: string): void }, holder: HTMLElement, block: HtmlBlock_T };
+type HtmlVariable_T = { name: string, isMultiline: boolean, isList?: boolean, edit: { getValue(): string, setValue(value: string): void }, holder: HTMLElement, block: HtmlBlock_T };
 
 function measureHtmlTable(table: HtmlTable_T) { // NWindow 0x1003e2e2..0x1003e477.
     for (const row of table.rows) for (let i = 0; i < row.length; i++) {
@@ -543,7 +545,7 @@ export class NCHtmlViewer { // NCHtmlViewer (vtable 0x101a8a18) on NCScrollWnd: 
             this.scrollBy(direction * this.getLineStep());
 
             const timer = window.setInterval(() => {
-                if (button.matches(":hover")) this.scrollBy(direction * this.getLineStep());
+                if (isHovered(button)) this.scrollBy(direction * this.getLineStep());
             }, REPEAT_PERIOD);
             const stop = () => {
                 window.clearInterval(timer);
@@ -604,13 +606,21 @@ export class NCHtmlViewer { // NCHtmlViewer (vtable 0x101a8a18) on NCScrollWnd: 
 
     public tick(deltaSeconds: number) { this.arrMultiEdits.forEach(edit => edit.tick(deltaSeconds)); }
 
+    protected resolveNames(html: string): string { // the codes at 0x24a254 of Interlude NWindow.dll: the server writes an id, the client puts the name of an item, a character, a skill or a client text
+        const strings = this.layer.getManager().strings;
+        const names: Record<string, Record<number, string>> = { "#": strings.itemNames, "@": strings.npcNames, "^": strings.skillNames, "$": strings.sysStrings };
+
+        return html.replace(/&(?:amp;)?([#@^$])(\d+)(?:\.\d+)?;/g, (code, kind, id) => code === "&#10;" || code === "&#160;" ? code : names[kind][id] ?? code);
+    }
+
     public async setHtml(html: string) { // Load from string 0x100419d0: tokenize, build, layout, create controls.
         const serial = ++this.loadSerial;
-        const tokens = tokenizeHtml(html);
+        const tokens = tokenizeHtml(this.resolveNames(html));
         const textures: string[] = [], images: string[] = [];
 
         for (const token of tokens) {
             if (token.tag === "MULTIEDIT") textures.push(...CHtmlMultiEdit.getTextures());
+            if (token.tag === "COMBOBOX") textures.push(...NCComboBox.getTextures());
             if (token.tag === "IMG" && token.attrs.SRC) images.push(`?${token.attrs.SRC}`);
             if (token.tag === "HTML" && token.attrs.IMGSRC) textures.push(`?${token.attrs.IMGSRC}`);
             if (token.tag === "BUTTON") {
@@ -756,6 +766,19 @@ export class NCHtmlViewer { // NCHtmlViewer (vtable 0x101a8a18) on NCScrollWnd: 
                     edit.input.setAttribute("aria-label", attrs.VAR || "");
                     this.arrMultiEdits.push(edit);
                     this.variables.push({ name: attrs.VAR, isMultiline: true, edit, holder, block: getBlock() });
+                    break;
+                }
+                case "COMBOBOX": { // LIST holds the entries, the first one is chosen unless SEL names another
+                    if (!token.isOpen) break;
+
+                    const width = "WIDTH" in attrs ? atoi(attrs.WIDTH) : 50, items = (attrs.LIST || "").split(";").filter(Boolean);
+                    const holder = addHolder(addRow(), width, COMBO_ROW + LINE_SPACING);
+                    const combo = new NCComboBox(this.layer, holder, 0, 0, width, COMBO_ROW);
+
+                    holder.style.zIndex = getBlock().element.style.zIndex = "1"; // the open list covers the rows below
+                    combo.setItems(items);
+                    combo.setSelected(Math.max(0, items.indexOf(attrs.SEL)));
+                    this.variables.push({ name: attrs.VAR, isMultiline: false, isList: true, edit: { getValue: () => items[combo.getSelected()] || "", setValue: value => combo.setSelected(items.indexOf(value)) }, holder, block: getBlock() });
                     break;
                 }
                 case "TABLE": { // TABLE 0x1003e110: border 0, cellpadding 1, cellspacing 2 by default (ctor 0x1003dfb0); "ALIGN," never matches.
@@ -947,6 +970,7 @@ export class NCHtmlViewer { // NCHtmlViewer (vtable 0x101a8a18) on NCScrollWnd: 
                     if (link && link.target !== null) {
                         const target = link.target;
 
+                        word.classList.add("ndom-link");
                         word.addEventListener("click", () => {
                             this.layer.getManager().playButtonSound(true);
                             if (link.isUnderlined) { if (this.onFile) this.onFile(target); }
@@ -1112,17 +1136,15 @@ export class NCHtmlViewer { // NCHtmlViewer (vtable 0x101a8a18) on NCScrollWnd: 
 
             if (value === null) return 0;
 
-            let arg4 = "-", arg5 = "-";
+            let arg4 = "-", arg5 = "-"; // NWindow.dll 0x1013d3f3: pages 4, 5 and 7 send a dash, every other page sends its field
 
-            if (tokens[0] === "4" || tokens[0] === "5" || tokens[0] === "7") {
+            if (tokens[0] !== "4" && tokens[0] !== "5" && tokens[0] !== "7") {
                 if (tokens.length < 5) return 0;
 
                 arg4 = this.getVariable(tokens[4]);
                 if (arg4 === null) return 0;
             }
-            if (tokens[0] === "4" || tokens[0] === "7") {
-                if (tokens.length < 6) return 0;
-
+            if (tokens[0] !== "4" && tokens[0] !== "7" && tokens.length > 5) {
                 arg5 = this.getVariable(tokens[5]);
                 if (arg5 === null) return 0;
             }

@@ -1,27 +1,22 @@
 const FRAME_SOURCE = `<!doctype html>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; worker-src data:">
 <script>
 window.addEventListener("message", function start(event) {
     if (event.source !== parent || !event.ports.length) return;
     window.removeEventListener("message", start);
     const port = event.ports[0];
-    const source = URL.createObjectURL(new Blob([event.data.source], { type: "text/javascript" }));
-    const script = URL.createObjectURL(new Blob([event.data.bootstrap], { type: "text/javascript" }));
-    let worker;
+    const getUrl = text => "data:text/javascript;charset=utf-8," + encodeURIComponent(text); // Safari starts no blob worker in a sandboxed frame
     try {
-        // Chromium rejects a module worker entry from an opaque blob URL.
-        worker = new Worker(script);
+        const worker = new Worker(getUrl(event.data.bootstrap));
         worker.onerror = event => {
             event.preventDefault();
             port.postMessage({ error: event.message || "Plugin worker failed." });
         };
         worker.onmessage = event => port.postMessage(event.data);
         port.onmessage = event => worker.postMessage(event.data);
-        worker.postMessage({ source });
+        worker.postMessage({ source: getUrl(event.data.source) });
     } catch (error) {
         port.postMessage({ error: String(error) });
-    } finally {
-        URL.revokeObjectURL(script);
     }
 });
 </script>`;

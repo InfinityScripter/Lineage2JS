@@ -18,10 +18,12 @@ enum SizePhase_T { Normal, Growing, Shrinking, Enlarged }
 type AbnormalSize_T = { phase: SizePhase_T, radius: number, height: number, weaponScale: number };
 type AbnormalStat_T = { state: number, effect: GameObject, time: number, scale: number, size: AbnormalSize_T | null };
 
-const ABNORMAL_EFFECTS: Record<number, string> = { [AbnormalEffect_T.ABNORMAL_EFFECT_BLEEDING]: "LineageEffect.a_u001_a", [AbnormalEffect_T.ABNORMAL_EFFECT_POISON]: "LineageEffect.a_u000_a", [AbnormalEffect_T.ABNORMAL_EFFECT_UNKNOWN_3]: "LineageEffect.a_u001_a", [AbnormalEffect_T.ABNORMAL_EFFECT_UNKNOWN_4]: "LineageEffect.a_u001_a", [AbnormalEffect_T.ABNORMAL_EFFECT_UNKNOWN_5]: "LineageEffect.a_u001_a", [AbnormalEffect_T.ABNORMAL_EFFECT_UNKNOWN_6]: "LineageEffect.a_u008_a", [AbnormalEffect_T.ABNORMAL_EFFECT_STUN]: "LineageEffect.a_u002_a", [AbnormalEffect_T.ABNORMAL_EFFECT_SLEEP]: "LineageEffect.a_u004_a", [AbnormalEffect_T.ABNORMAL_EFFECT_MUTED]: "LineageEffect.a_u005_a", [AbnormalEffect_T.ABNORMAL_EFFECT_ROOT]: "LineageEffect.a_u006_a", [AbnormalEffect_T.ABNORMAL_EFFECT_FLAME]: "LineageEffect.a_u007_a" }; // FNAbnormalStat::Init 0x763b40 / Update 0x764970
+const ABNORMAL_EFFECTS: Record<number, string> = { [AbnormalEffect_T.ABNORMAL_EFFECT_BLEEDING]: "LineageEffect.a_u001_a", [AbnormalEffect_T.ABNORMAL_EFFECT_POISON]: "LineageEffect.a_u000_a", [AbnormalEffect_T.ABNORMAL_EFFECT_UNKNOWN_3]: "LineageEffect.a_u001_a", [AbnormalEffect_T.ABNORMAL_EFFECT_UNKNOWN_4]: "LineageEffect.a_u001_a", [AbnormalEffect_T.ABNORMAL_EFFECT_UNKNOWN_5]: "LineageEffect.a_u001_a", [AbnormalEffect_T.ABNORMAL_EFFECT_UNKNOWN_6]: "LineageEffect.a_u008_a", [AbnormalEffect_T.ABNORMAL_EFFECT_STUN]: "LineageEffect.a_u002_a", [AbnormalEffect_T.ABNORMAL_EFFECT_SLEEP]: "LineageEffect.a_u004_a", [AbnormalEffect_T.ABNORMAL_EFFECT_MUTED]: "LineageEffect.a_u005_a", [AbnormalEffect_T.ABNORMAL_EFFECT_ROOT]: "LineageEffect.a_u006_a", [AbnormalEffect_T.ABNORMAL_EFFECT_FLAME]: "LineageEffect.a_u007_a", [AbnormalEffect_T.ABNORMAL_EFFECT_FLOATING_ROOT]: "LineageEffect.mb_frintessa_trance_a_tc", [AbnormalEffect_T.ABNORMAL_EFFECT_DANCE_ROOT]: "LineageEffect.a_u002_a", [AbnormalEffect_T.ABNORMAL_EFFECT_GHOST_STUN]: "LineageEffect.a_u002_a", [AbnormalEffect_T.ABNORMAL_EFFECT_SEIZURE_1]: "LineageEffect.s_u805_ta", [AbnormalEffect_T.ABNORMAL_EFFECT_SEIZURE_2]: "LineageEffect.s_u805_ta", [AbnormalEffect_T.ABNORMAL_EFFECT_MAGIC_SQUARE]: "LineageEffect.m_u020_long_ta" }; // FNAbnormalStat::Init 0x763b40 / Update 0x764970
 const PULSE_STATES = AbnormalEffect_T.ABNORMAL_EFFECT_BLEEDING | AbnormalEffect_T.ABNORMAL_EFFECT_POISON | AbnormalEffect_T.ABNORMAL_EFFECT_UNKNOWN_3 | AbnormalEffect_T.ABNORMAL_EFFECT_UNKNOWN_4 | AbnormalEffect_T.ABNORMAL_EFFECT_UNKNOWN_5 | AbnormalEffect_T.ABNORMAL_EFFECT_UNKNOWN_6 | AbnormalEffect_T.ABNORMAL_EFFECT_FLAME;
+const SEIZURE_STATES = AbnormalEffect_T.ABNORMAL_EFFECT_SEIZURE_1 | AbnormalEffect_T.ABNORMAL_EFFECT_SEIZURE_2; // Interlude Engine 0x104b36f0
+const STEALTH_ALPHA = 96, STEALTH_TIME = 0.3; // Interlude Engine 0x104b34a0
 const HOLD_STATES = AbnormalEffect_T.ABNORMAL_EFFECT_HOLD_1 | AbnormalEffect_T.ABNORMAL_EFFECT_HOLD_2;
-const E_BONE_STATES = AbnormalEffect_T.ABNORMAL_EFFECT_POISON | AbnormalEffect_T.ABNORMAL_EFFECT_STUN | AbnormalEffect_T.ABNORMAL_EFFECT_SLEEP | AbnormalEffect_T.ABNORMAL_EFFECT_MUTED | AbnormalEffect_T.ABNORMAL_EFFECT_FLAME;
+const E_BONE_STATES = AbnormalEffect_T.ABNORMAL_EFFECT_DANCE_ROOT | AbnormalEffect_T.ABNORMAL_EFFECT_GHOST_STUN | AbnormalEffect_T.ABNORMAL_EFFECT_POISON | AbnormalEffect_T.ABNORMAL_EFFECT_STUN | AbnormalEffect_T.ABNORMAL_EFFECT_SLEEP | AbnormalEffect_T.ABNORMAL_EFFECT_MUTED | AbnormalEffect_T.ABNORMAL_EFFECT_FLAME;
 
 function setSizeScale(effect: GameObject, scale: number): void {
     effect.traverse((emitter: any) => {
@@ -121,11 +123,12 @@ export class PawnAbnormalComponent extends ObjectComponent<BaseActor> {
 
             if (stat.effect && stat.effect.parent) this.renderManager.removeTransientEffect(stat.effect);
             if (stat.state === AbnormalEffect_T.ABNORMAL_EFFECT_BIG_HEAD) this.setHeadScale(1);
+            if (stat.state === AbnormalEffect_T.ABNORMAL_EFFECT_STEALTH) this.setStealthAlpha(-1);
             if (stat.size) { this.releaseSize(stat); releasedSize = true; }
             this.stats.splice(i, 1);
         }
 
-        for (let state = 1; state < 0x20000; state <<= 1) {
+        for (let state = 1; state < 0x1000000; state <<= 1) {
             if (!(added & state)) continue;
 
             if (!this.library && ABNORMAL_EFFECTS[state]) continue;
@@ -133,7 +136,7 @@ export class PawnAbnormalComponent extends ObjectComponent<BaseActor> {
             const stat: AbnormalStat_T = { state, effect: null, time: 0, scale: 1, size: null };
 
             switch (state) {
-                case AbnormalEffect_T.ABNORMAL_EFFECT_STUN: case AbnormalEffect_T.ABNORMAL_EFFECT_SLEEP: case AbnormalEffect_T.ABNORMAL_EFFECT_MUTED: case AbnormalEffect_T.ABNORMAL_EFFECT_ROOT: this.spawnEffect(stat); break;
+                case AbnormalEffect_T.ABNORMAL_EFFECT_STUN: case AbnormalEffect_T.ABNORMAL_EFFECT_SLEEP: case AbnormalEffect_T.ABNORMAL_EFFECT_MUTED: case AbnormalEffect_T.ABNORMAL_EFFECT_ROOT: case AbnormalEffect_T.ABNORMAL_EFFECT_FLOATING_ROOT: case AbnormalEffect_T.ABNORMAL_EFFECT_DANCE_ROOT: case AbnormalEffect_T.ABNORMAL_EFFECT_GHOST_STUN: case AbnormalEffect_T.ABNORMAL_EFFECT_MAGIC_SQUARE: this.spawnEffect(stat); break;
                 case AbnormalEffect_T.ABNORMAL_EFFECT_HOLD_1: case AbnormalEffect_T.ABNORMAL_EFFECT_HOLD_2: case AbnormalEffect_T.ABNORMAL_EFFECT_BIG_HEAD: case AbnormalEffect_T.ABNORMAL_EFFECT_TEXTURE_CHANGE: break;
                 case AbnormalEffect_T.ABNORMAL_EFFECT_GROW: this.initSize(stat); break;
             }
@@ -162,11 +165,19 @@ export class PawnAbnormalComponent extends ObjectComponent<BaseActor> {
                 continue;
             }
 
-            if (!(stat.state & PULSE_STATES)) continue;
+            if (stat.state === AbnormalEffect_T.ABNORMAL_EFFECT_STEALTH) {
+                stat.time = Math.min(STEALTH_TIME, stat.time + deltaTime);
+                this.setStealthAlpha(255 - (255 - STEALTH_ALPHA) * stat.time / STEALTH_TIME);
+                continue;
+            }
 
-            if (stat.time === 0 || stat.time > 3) {
+            if (!(stat.state & (PULSE_STATES | SEIZURE_STATES))) continue;
+
+            const period = stat.state & SEIZURE_STATES ? 7.5 : 3;
+
+            if (stat.time === 0 || stat.time > period) {
                 this.spawnEffect(stat);
-                if (stat.time > 3) stat.time -= 3;
+                if (stat.time > period) stat.time -= period;
             }
 
             stat.time += deltaTime;
@@ -270,7 +281,7 @@ export class PawnAbnormalComponent extends ObjectComponent<BaseActor> {
 
         stat.effect = effect;
         effect.position.copy(parent.position);
-        if (stat.state === AbnormalEffect_T.ABNORMAL_EFFECT_ROOT)
+        if (stat.state === AbnormalEffect_T.ABNORMAL_EFFECT_ROOT || stat.state === AbnormalEffect_T.ABNORMAL_EFFECT_FLOATING_ROOT)
             (effect.scriptProperties.get("TrailerPrePivot") as Vector3Arr)[2] = Math.fround(-(parent.getUnrealScriptProperty("DrawScale") as number) * mesh.meshOrigin.z);
         this.renderManager.addTransientEffect(effect, parent);
 
@@ -282,7 +293,7 @@ export class PawnAbnormalComponent extends ObjectComponent<BaseActor> {
                 if (scale > 1) setSizeScale(effect, scale);
                 break;
             }
-            case AbnormalEffect_T.ABNORMAL_EFFECT_POISON: case AbnormalEffect_T.ABNORMAL_EFFECT_STUN: case AbnormalEffect_T.ABNORMAL_EFFECT_SLEEP: case AbnormalEffect_T.ABNORMAL_EFFECT_MUTED: {
+            case AbnormalEffect_T.ABNORMAL_EFFECT_POISON: case AbnormalEffect_T.ABNORMAL_EFFECT_STUN: case AbnormalEffect_T.ABNORMAL_EFFECT_SLEEP: case AbnormalEffect_T.ABNORMAL_EFFECT_MUTED: case AbnormalEffect_T.ABNORMAL_EFFECT_DANCE_ROOT: case AbnormalEffect_T.ABNORMAL_EFFECT_GHOST_STUN: {
                 if (parent.attachObjectToBone(effect, mesh.tagNames[index], true)) {
                     const bigHead = this.stats.find(stat => stat.state === AbnormalEffect_T.ABNORMAL_EFFECT_BIG_HEAD);
 
@@ -292,9 +303,16 @@ export class PawnAbnormalComponent extends ObjectComponent<BaseActor> {
                 else parent.attachObjectToBone(effect, 0, true);
                 break;
             }
-            case AbnormalEffect_T.ABNORMAL_EFFECT_ROOT: case AbnormalEffect_T.ABNORMAL_EFFECT_FLAME: setSizeScale(effect, radius / 9); break;
+            case AbnormalEffect_T.ABNORMAL_EFFECT_ROOT: case AbnormalEffect_T.ABNORMAL_EFFECT_FLOATING_ROOT: case AbnormalEffect_T.ABNORMAL_EFFECT_FLAME: case AbnormalEffect_T.ABNORMAL_EFFECT_SEIZURE_1: case AbnormalEffect_T.ABNORMAL_EFFECT_SEIZURE_2: setSizeScale(effect, radius / 9); break;
+            case AbnormalEffect_T.ABNORMAL_EFFECT_MAGIC_SQUARE: break;
             default: throw new Error(`Abnormal state 0x${stat.state.toString(16)} has no effect.`);
         }
+    }
+
+    protected setStealthAlpha(alpha: number): void { // -1 gives the usual look back
+        const parent = this.getParent();
+
+        for (const pawn of parent.ridePawn ? [parent, parent.ridePawn] : [parent]) pawn.getComponent<PawnRenderableComponent>("pawnRenderable").setStealthAlpha(alpha);
     }
 
     protected setHeadScale(scale: number): void {
@@ -319,6 +337,7 @@ export class PawnAbnormalComponent extends ObjectComponent<BaseActor> {
         this.setFrozen(false);
         if (this.abnormalState & AbnormalEffect_T.ABNORMAL_EFFECT_HOLD_2) this.setOverlayColor(255, 255, 255);
         if (this.abnormalState & AbnormalEffect_T.ABNORMAL_EFFECT_BIG_HEAD) this.setHeadScale(1);
+        if (this.stats.some(stat => stat.state === AbnormalEffect_T.ABNORMAL_EFFECT_STEALTH)) this.setStealthAlpha(-1);
         for (const stat of this.stats) {
             if (stat.size) this.releaseSize(stat);
             if (stat.effect && stat.effect.parent) this.renderManager.removeTransientEffect(stat.effect);

@@ -815,7 +815,9 @@ export abstract class BaseEmitter extends Object3D {
         if (spawnSound && !(owner as any).scriptProperties.get("FirstSpawnParticle")) {
             (owner as any).scriptProperties.set("FirstSpawnParticle", true);
             owner.getWorldPosition(tmpSoundWorldPos);
-            this.pendingSounds.push({ soundName: spawnSound.soundName, dataUri: spawnSound.dataUri, position: [tmpSoundWorldPos.x, tmpSoundWorldPos.y, tmpSoundWorldPos.z], volume: spawnSound.volume / 255, pitch: 1, refDistance: spawnSound.radius, maxDistance: spawnSound.radius * 100 });
+            const index = Math.floor(Math.random() * spawnSound.soundNames.length);
+
+            this.pendingSounds.push({ soundName: spawnSound.soundNames[index], dataUri: spawnSound.dataUris[index], position: [tmpSoundWorldPos.x, tmpSoundWorldPos.y, tmpSoundWorldPos.z], volume: spawnSound.volume / 255, pitch: randRange(spawnSound.pitchMin, spawnSound.pitchMax), refDistance: spawnSound.radius, maxDistance: spawnSound.radius * 100 });
         }
 
 

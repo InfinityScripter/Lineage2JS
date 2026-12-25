@@ -2,35 +2,48 @@ import type NDomLayer from "./ndom";
 import type { NDomCheckBox_T } from "./ndom";
 import { SKIN_SLOTS } from "./skin-textures";
 import SysString_T from "./sys-string";
+import NWindowStyle from "./nwindow-style";
 
 const TEX_BACK = "L2UI_CH3.ChatWnd.Chatting_Back5";
+const FILTER_CAPTION = 1995; // "$s1 channel filtering option"
 
-export type ChatFilter_T = { system: boolean, damage: boolean, chat: boolean, normal: boolean, shout: boolean, pledge: boolean, party: boolean, market: boolean, tell: boolean, ally: boolean, useitems: boolean, hero: boolean };
+export type ChatFilter_T = { system: boolean, damage: boolean, normal: boolean, shout: boolean, pledge: boolean, party: boolean, market: boolean, tell: boolean, ally: boolean, useitems: boolean, hero: boolean, union: boolean };
+export type ChatWindowOptions_T = { systemMsgWnd: boolean, systemMsgWndDamage: boolean, systemMsgWndExpendableItem: boolean, hidesCommander: boolean };
+type ControlKey_T = keyof ChatFilter_T | keyof ChatWindowOptions_T;
 
-const CONTROLS: [keyof ChatFilter_T, number, number, number, number][] = [["system", SysString_T.System, 17, 17, 100], ["damage", SysString_T.Damage, 28, 37, 80], ["chat", SysString_T.ChatFilter, 17, 61, 100], ["normal", SysString_T.GeneralChatFilter, 28, 81, 80], ["shout", SysString_T.Shout, 28, 99, 80], ["pledge", SysString_T.ClanChatFilter, 28, 117, 80], ["party", SysString_T.PartyChatFilter, 138, 81, 80], ["market", SysString_T.TradeChatFilter, 138, 99, 80], ["tell", SysString_T.Whisper, 138, 117, 80], ["ally", SysString_T.AllianceChatFilter, 28, 135, 80], ["useitems", SysString_T.Consumables, 138, 37, 92], ["hero", SysString_T.HeroVoice, 138, 135, 92]];
-const TAB_CHANNELS: (keyof ChatFilter_T)[] = [null, "market", "party", "pledge", "ally"];
+const CONTROLS: [ControlKey_T, number, number, number, number][] = [ // ChatFilterWnd in interface.xdat: system string, x, y, width
+    ["system", 356, 23, 38, 100], ["damage", 357, 34, 57, 80], ["useitems", 796, 133, 57, 92],
+    ["normal", 383, 34, 102, 80], ["shout", 359, 34, 119, 80], ["pledge", 360, 34, 136, 80], ["party", 361, 133, 102, 80], ["market", 362, 133, 119, 80], ["tell", 363, 133, 136, 80], ["ally", 592, 34, 153, 80], ["union", 1484, 34, 170, 80], ["hero", 1211, 133, 153, 92],
+    ["systemMsgWnd", 1197, 16, 197, 160], ["systemMsgWndDamage", 357, 34, 219, 80], ["systemMsgWndExpendableItem", 796, 133, 219, 92], ["hidesCommander", 1485, 16, 243, 200]
+];
+const PARENTS: Partial<Record<ControlKey_T, ControlKey_T>> = { damage: "system", useitems: "system", systemMsgWndDamage: "systemMsgWnd", systemMsgWndExpendableItem: "systemMsgWnd" };
+const TAB_CHANNELS: ControlKey_T[] = [null, "market", "party", "pledge", "ally"];
+const TAB_LABELS = [144, 355, 188, 128, 559];
 
-export const DEFAULT_CHAT_FILTERS: ChatFilter_T[] = [ // NCChatFilterWnd config defaults 0x10055870..0x100562ef, in browser tab order.
-    { system: true, damage: true, chat: true, normal: true, shout: true, pledge: true, party: true, market: false, tell: true, ally: false, useitems: false, hero: false },
-    { system: true, damage: true, chat: true, normal: false, shout: true, pledge: false, party: false, market: true, tell: true, ally: false, useitems: false, hero: false },
-    { system: true, damage: true, chat: true, normal: false, shout: true, pledge: false, party: true, market: false, tell: true, ally: false, useitems: false, hero: false },
-    { system: true, damage: true, chat: true, normal: false, shout: true, pledge: true, party: false, market: false, tell: true, ally: false, useitems: false, hero: false },
-    { system: true, damage: true, chat: true, normal: false, shout: true, pledge: false, party: false, market: false, tell: true, ally: true, useitems: false, hero: false }
+export const DEFAULT_CHAT_FILTERS: ChatFilter_T[] = [ // SetDefaultFilterValue in ChatWnd.uc
+    { system: true, damage: true, normal: true, shout: true, pledge: true, party: true, market: false, tell: true, ally: false, useitems: false, hero: false, union: true },
+    { system: true, damage: true, normal: false, shout: true, pledge: false, party: false, market: true, tell: true, ally: false, useitems: false, hero: false, union: false },
+    { system: true, damage: true, normal: false, shout: true, pledge: false, party: true, market: false, tell: true, ally: false, useitems: false, hero: false, union: false },
+    { system: true, damage: true, normal: false, shout: true, pledge: true, party: false, market: false, tell: true, ally: false, useitems: false, hero: false, union: false },
+    { system: true, damage: true, normal: false, shout: true, pledge: false, party: false, market: false, tell: true, ally: true, useitems: false, hero: false, union: false }
 ];
 
-export class NCChatFilterWnd {
+export class NCChatFilterWnd { // ChatFilterWnd.uc
     public static getTextures() { return [TEX_BACK, SKIN_SLOTS.button, SKIN_SLOTS.buttonDown, SKIN_SLOTS.checkBox, SKIN_SLOTS.checkBoxChecked]; }
     public readonly element: HTMLDivElement;
-    public onApply: (index: number, filter: ChatFilter_T) => void = null;
-    protected readonly controls = new Map<keyof ChatFilter_T, NDomCheckBox_T>();
+    public onApply: (index: number, filter: ChatFilter_T, options: ChatWindowOptions_T) => void = null;
+    protected readonly controls = new Map<ControlKey_T, NDomCheckBox_T>();
+    protected readonly caption: HTMLDivElement;
     protected selected = 0;
 
     public constructor(protected readonly layer: NDomLayer) {
         const manager = layer.getManager();
 
-        this.element = layer.createWindow(0, 0, 256, 191);
+        this.element = layer.createWindow(0, 0, 256, 300);
         this.element.hidden = true;
-        layer.tile(this.element, 0, 0, 256, 191, 0, 0, 256, 191, TEX_BACK);
+        layer.tile(this.element, 0, 0, 256, 300, 0, 0, 256, 300, TEX_BACK);
+        this.caption = layer.createWindow(0, 0, 256, 32, this.element);
+        layer.text(this.element, manager.getSysString(358), NWindowStyle.DEFAULT_COLOR, undefined, 23, 83);
         for (const [key, label, x, y, width] of CONTROLS) {
             const control = layer.checkbox(this.element, x, y, width, 12, manager.getSysString(label), () => this.updateControls());
 
@@ -44,14 +57,14 @@ export class NCChatFilterWnd {
             });
             this.controls.set(key, control);
         }
-        layer.button(this.element, 51, 160, 76, 23, SKIN_SLOTS.button, SKIN_SLOTS.buttonDown, null, manager.getSysString(SysString_T.OK), () => {
-            const filter = {} as ChatFilter_T;
+        layer.button(this.element, 51, 264, 76, 23, SKIN_SLOTS.button, SKIN_SLOTS.buttonDown, null, manager.getSysString(SysString_T.OK), () => {
+            const values = Object.fromEntries([...this.controls].map(([key, control]) => [key, control.getChecked()])) as ChatFilter_T & ChatWindowOptions_T;
+            const { systemMsgWnd, systemMsgWndDamage, systemMsgWndExpendableItem, hidesCommander, ...filter } = values;
 
-            for (const [key, control] of this.controls) filter[key] = control.getChecked();
-            if (this.onApply) this.onApply(this.selected, filter);
+            if (this.onApply) this.onApply(this.selected, filter, { systemMsgWnd, systemMsgWndDamage, systemMsgWndExpendableItem, hidesCommander });
             this.setVisible(false);
         });
-        layer.button(this.element, 131, 160, 76, 23, SKIN_SLOTS.button, SKIN_SLOTS.buttonDown, null, manager.getSysString(SysString_T.Cancel), () => this.setVisible(false));
+        layer.button(this.element, 131, 264, 76, 23, SKIN_SLOTS.button, SKIN_SLOTS.buttonDown, null, manager.getSysString(SysString_T.Cancel), () => this.setVisible(false));
     }
 
     public placeOnScreen(_width: number, _height: number) { }
@@ -61,20 +74,24 @@ export class NCChatFilterWnd {
         if (isVisible) this.layer.activate(this.element.parentElement);
     }
 
-    public show(index: number, filter: ChatFilter_T) {
+    public show(index: number, filter: ChatFilter_T, options: ChatWindowOptions_T) {
+        const manager = this.layer.getManager(), values = { ...filter, ...options };
+
         this.selected = index;
-        for (const [key, control] of this.controls) control.setChecked(filter[key]);
+        this.caption.replaceChildren();
+        this.layer.text(this.caption, manager.strings.systemMessages[FILTER_CAPTION].replace("$s1", manager.getSysString(TAB_LABELS[index])), NWindowStyle.DEFAULT_COLOR, undefined, 19, 17);
+        for (const [key, control] of this.controls) control.setChecked(values[key]);
         this.updateControls();
         this.setVisible(true);
     }
 
     protected updateControls() {
         for (const [key, control] of this.controls) {
-            const disabled = key === "damage" || key === "useitems" ? !this.controls.get("system").getChecked() : key !== "system" && key !== "chat" && (!this.controls.get("chat").getChecked() || key === TAB_CHANNELS[this.selected]);
+            const isDisabled = key === TAB_CHANNELS[this.selected] || !!PARENTS[key] && !this.controls.get(PARENTS[key]).getChecked();
 
-            control.setAttribute("aria-disabled", String(disabled));
-            control.style.pointerEvents = disabled ? "none" : "";
-            control.style.opacity = disabled ? "0.5" : "";
+            control.setAttribute("aria-disabled", String(isDisabled));
+            control.style.pointerEvents = isDisabled ? "none" : "";
+            control.style.opacity = isDisabled ? "0.5" : "";
         }
     }
 }

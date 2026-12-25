@@ -4,7 +4,7 @@ import type CabinetFileReader from "./cabinet-file-reader";
 import { startLoadingStep } from "../loading-profile";
 
 export type AssetFiles_T = [string, File][];
-export type ServedAssets_T = { files: Record<string, string>; version: string; fallbacks?: string[]; };
+export type ServedAssets_T = { files: Record<string, string>; version: string; fallbacks?: string[]; readParts?: boolean; };
 
 type AssetEntry_T = { path: string; file?: File; read(): Promise<Blob | Uint8Array>; open?(): Promise<CabinetFileReader>; };
 
@@ -95,6 +95,7 @@ export async function openAssetReader(path: string) { return isServedAsset(path)
 export function getRawAssetSourceId() { return assetFiles ? assetSourceId : getAssetSourceId(); }
 export function getAssetSourceId() { return servedAssets.version ? `${assetSourceId}-${servedAssets.version}` : assetSourceId; }
 export function getServedAssets() { return servedAssets; }
+export function setAssetParts(enabled: boolean) { servedAssets.readParts = enabled; } // the page server can send parts of client files, no need to copy whole ones
 export function setServedAssets(assets: ServedAssets_T) {
     if (!assets || typeof assets.version !== "string" || !assets.files || typeof assets.files !== "object" || Array.isArray(assets.files))
         throw new Error(`Invalid served asset manifest.`);
@@ -107,7 +108,7 @@ export function setServedAssets(assets: ServedAssets_T) {
     if (!Array.isArray(fallbacks) || fallbacks.some(key => typeof key !== "string" || !Object.prototype.hasOwnProperty.call(assets.files, key)))
         throw new Error(`Invalid served asset fallbacks.`);
 
-    servedAssets = { files: Object.assign(Object.create(null), assets.files), version: assets.version, fallbacks: fallbacks.slice() };
+    servedAssets = { files: Object.assign(Object.create(null), assets.files), version: assets.version, fallbacks: fallbacks.slice(), readParts: assets.readParts === true };
     servedFallbacks = new Set(fallbacks);
 }
 export function isServedAsset(path: string) { return !!getServedPath(path.replace(/^\/?assets\//, "").toLowerCase()); }

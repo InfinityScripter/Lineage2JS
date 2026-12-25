@@ -41,7 +41,12 @@ export function updateTextureFiltering(texture: THREE.Texture, minFilter: THREE.
 
     texture.minFilter = nextMin;
     texture.magFilter = magFilter;
-    texture.needsUpdate = true;
+    if ((texture as any).isCompressedArrayTexture) // its layers live only on the graphics card, a new upload would leave them black
+        updateBoundTexture(texture, (gl, target) => {
+            gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, nextMin === LinearFilter ? gl.LINEAR : nextMin === NearestFilter ? gl.NEAREST : nextMin === LinearMipmapLinearFilter ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST_MIPMAP_NEAREST);
+            gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, magFilter === LinearFilter ? gl.LINEAR : gl.NEAREST);
+        });
+    else texture.needsUpdate = true;
 }
 
 export function copyTextureFiltering(source: THREE.Texture, target: THREE.Texture): void {
@@ -66,7 +71,11 @@ export function setTextureDetail(renderer: WebGLRenderer, detail: number): void 
 
 function updateTextureLOD(texture: THREE.Texture): void {
     const bounds = cacheTextureLOD.get(texture);
-    if (!bounds || !textureRenderer) return;
+    if (bounds) updateBoundTexture(texture, (gl, target) => gl.texParameteri(target, gl.TEXTURE_BASE_LEVEL, Math.max(bounds[0], Math.min(bounds[1], textureDetail))));
+}
+
+function updateBoundTexture(texture: THREE.Texture, update: (gl: WebGL2RenderingContext, target: number) => void): void {
+    if (!textureRenderer) return;
 
     const object = (textureRenderer.properties.get(texture) as { __webglTexture: WebGLTexture }).__webglTexture;
     if (!object) return;
@@ -77,7 +86,7 @@ function updateTextureLOD(texture: THREE.Texture): void {
     const previous = gl.getParameter(binding);
 
     gl.bindTexture(target, object);
-    gl.texParameteri(target, gl.TEXTURE_BASE_LEVEL, Math.max(bounds[0], Math.min(bounds[1], textureDetail)));
+    update(gl, target);
     gl.bindTexture(target, previous);
 }
 

@@ -171,9 +171,10 @@ export class NCTooltip { // Tooltip helper owned by every NCWnd ([wnd+0x8c], NCW
         const hide = () => { if (tooltip) { tooltip.remove(); tooltip = null; } };
         const show = () => {
             hide();
-            const rect = button.getBoundingClientRect();
+            const rect = button.getBoundingClientRect(), source = typeof info === "function" ? info() : info;
 
-            tooltip = this.createDOM(layer, parent, layer.toUI(rect.left), layer.toUI(rect.top), typeof info === "function" ? info() : info, topOffset);
+            if (!(typeof source === "string" ? source : source.title)) return;
+            tooltip = this.createDOM(layer, parent, layer.toUI(rect.left), layer.toUI(rect.top), source, topOffset);
         };
 
         button.addEventListener("mouseenter", show);

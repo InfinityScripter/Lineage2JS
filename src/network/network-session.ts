@@ -25,6 +25,8 @@ const GAME_TIME_SCALE = 1 / 6; // GameTimeController: one in-game day lasts four
 
 type TimeCheck_T = { challenge: number, count: number };
 
+const ACCOUNT_IN_USE_RETRIES = 3;
+
 export class NetworkSession {
     public login: LoginClient = null;
     public lobby: L2Lobby = null;
@@ -83,7 +85,7 @@ export class NetworkSession {
 
         this.lobby.showLogin();
         setLoadingProgress(0.9, loadingTexts.loginLighting(), true);
-        while (!render.isSectorWarm(render.getLevel())) await new Promise(resolve => setTimeout(resolve, 50));
+        while (render.getLevel() && !render.isSectorWarm(render.getLevel())) await new Promise(resolve => setTimeout(resolve, 50));
         this.network.ui.showLogin();
         if (firstLogin) void asset.precacheCharacters();
     }
@@ -95,20 +97,31 @@ export class NetworkSession {
 
         this.loginAccount = account;
         this.loginPassword = password;
-        const login = this.login = new LoginClient();
         this.account = account.toLowerCase();
         this.network.ui.setLoginBusy(true);
 
-        try {
-            const servers = await login.login(this.loginUrl, account, password);
+        for (let retries = ACCOUNT_IN_USE_RETRIES; ; retries--) {
+            const login = this.login = new LoginClient();
 
-            if (this.login !== login) return;
-            this.network.ui.showServers(servers, login.lastServerId);
-            void login.pingServers((serverId, ping) => this.network.ui.setServerPing(serverId, ping));
-        } catch (e) {
-            if (this.login !== login) return;
-            this.network.ui.showLogin();
-            this.network.ui.showMessage(this.getLoginErrorMessage(e));
+            try {
+                const servers = await login.login(this.loginUrl, account, password);
+
+                if (this.login !== login) return;
+                this.network.ui.showServers(servers, login.lastServerId);
+                void login.pingServers((serverId, ping) => this.network.ui.setServerPing(serverId, ping));
+                return;
+            } catch (e) {
+                if (this.login !== login) return;
+                if (retries > 0 && (e as { systemMessageIds?: number[] }).systemMessageIds?.includes(SystemMessage_T.AccountInUse)) { // after a page reload the server first drops the old connection
+                    login.close();
+                    await new Promise(resolve => setTimeout(resolve, 2000));
+                    if (this.login !== login) return;
+                    continue;
+                }
+                this.network.ui.showLogin();
+                this.network.ui.showMessage(this.getLoginErrorMessage(e));
+                return;
+            }
         }
     }
 
@@ -142,7 +155,11 @@ export class NetworkSession {
             game.onTargetRequest = () => this.network.combat.onManualTargetRequest();
             game.clipMove = (target, origin) => this.network.plugins.clipMove(target, origin);
             game.onPacket = (opcode, packet) => { if (this.game === game) this.network.onPacket(opcode, packet); };
-            game.onClose = (code, reason) => { if (this.game === game) void this.onDisconnected(`Game server closed the connection (${code}${reason ? ` ${reason}` : ""}).`); };
+            game.onClose = (code, reason) => {
+                if (this.game !== game) return;
+                console.warn(`Game server closed the connection (${code} ${reason}).`);
+                void this.onDisconnected(this.network.ui.getSystemMessage(SystemMessage_T.DisconnectedFromServer));
+            };
 
             this.gameServerUrl = login.getGameServerUrl(server);
             await game.connect(this.gameServerUrl, login.takeSelectedServerSocket());
@@ -181,6 +198,12 @@ export class NetworkSession {
         if (this.gmTransfer) this.gmTransfer.selectedSlot = index;
         this.lobby.select(index);
         this.network.ui.setSelectedCharacter(index);
+    }
+
+    public async showCreate() {
+        if (this.lobby.hasPicture()) setLoadingProgress(0.5, loadingTexts.loginScreens(0, 1, ["character creation"]), true);
+        await this.lobby.showCreate();
+        this.network.ui.showCreateCharacter(this.templates);
     }
 
     public cancelCreate() {
@@ -282,11 +305,10 @@ export class NetworkSession {
     }
 
     public onCharCreateOk(packet: PacketReader) {
-        if (packet.d() !== 1 || packet.getRemaining()) throw new Error("Invalid CharCreateOk payload.");
+        if (packet.d() !== 1) throw new Error("Invalid CharCreateOk payload.");
     }
 
-    public onCharDeleteOk(packet: PacketReader) {
-        if (packet.getRemaining()) throw new Error("Invalid CharDeleteOk payload.");
+    public onCharDeleteOk() {
     }
 
     public onCharSelected(packet: PacketReader) {

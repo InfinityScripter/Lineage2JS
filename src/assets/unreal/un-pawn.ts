@@ -127,6 +127,8 @@ export type ICharacterEquipment = {
     hair?: number;
     back?: number;
     enchantLevel?: number;
+    augmentationId?: number;
+    variation?: [number, number];
 };
 
 export type IWeaponEnchantMesh = {

@@ -136,7 +136,7 @@ export class NCHennaListWnd {
         });
         this.scroll = 0;
         this.selected = -1;
-        const title = manager.getSysString(isRemove ? SysString_T.DeletingASymbol : SysString_T.SymbolDrawing), adena = String(list.adena);
+        const title = manager.getSysString(isRemove ? SysString_T.DeletingASymbol : SysString_T.SymbolDrawing), adena = list.adena.toLocaleString("en-US");
 
         this.element.setAttribute("aria-label", title);
         this.layer.renderText(this.caption, title, NWindowStyle.WINDOW_TITLE_COLOR);

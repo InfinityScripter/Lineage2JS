@@ -30,7 +30,7 @@ function getCrestUrl(crest: CanvasImageSource) {
     return cacheCrestUrls.get(crest);
 }
 
-function drawCrest(layer: NDomLayer, parent: HTMLElement, x: number, y: number, width: number, crest: CanvasImageSource) { // NWindow 0x100131f0: 16x12 sampled from v=4
+export function drawCrest(layer: NDomLayer, parent: HTMLElement, x: number, y: number, width: number, crest: CanvasImageSource) { // NWindow 0x100131f0: 16x12 sampled from v=4
     if (!crest) return false;
 
     const element = layer.createWindow(x, y, width, 12, parent);
@@ -111,7 +111,6 @@ class NCSiegePartInfoWnd { // NCSiegePartInfoWnd: OnCreate 0x1010c610, paint 0x1
     public onCancelApplication: () => void = null;
     public onApprove: (clan: SiegeClan_T) => void = null;
     public onRefuse: (clan: SiegeClan_T) => void = null;
-    public isRequested = false;
     protected readonly header: HTMLDivElement;
     protected readonly arrButtons: NDomButton_T[];
     protected isListed = false;
@@ -135,13 +134,14 @@ class NCSiegePartInfoWnd { // NCSiegePartInfoWnd: OnCreate 0x1010c610, paint 0x1
         this.list.arrClans = [];
         this.list.setRows([], true);
         this.isListed = false;
-        this.isRequested = false;
         this.approvedCount = 0;
         this.waitingCount = 0;
+        this.arrButtons.forEach(button => button.hidden = true); // until the server's list tells whether the own clan is in it
         this.paintHeader();
     }
 
-    public addClans(clans: SiegeClan_T[], userClanId: number) { // 0x1010bf20 per clan
+    public setClans(clans: SiegeClan_T[], userClanId: number, isOwner: boolean) { // 0x1010bf20 per clan; SiegeInfoWnd.uc HandleSiegeInfoClanListStart, HandleSiegeInfoClanListEnd
+        this.reset();
         const manager = this.layer.getManager(), rows = this.list.getRows().slice();
 
         for (const clan of clans) {
@@ -160,12 +160,9 @@ class NCSiegePartInfoWnd { // NCSiegePartInfoWnd: OnCreate 0x1010c610, paint 0x1
 
         this.list.setRows(rows);
         this.paintHeader();
-    }
 
-    public updateButtons(isOwner: boolean) { // 0x1010b050
-        const [participate, cancelApplication, approve, refuse] = this.arrButtons;
+        const [participate, cancelApplication, approve, refuse] = this.arrButtons; // 0x1010b050
 
-        this.isRequested = true;
         participate.hidden = this.isListed || isOwner;
         cancelApplication.hidden = !this.isListed || isOwner;
         approve.hidden = refuse.hidden = !(this.isDefender && isOwner);
@@ -263,7 +260,7 @@ export class NCSiegeInfoMainWnd { // NCSiegeInfoMainWnd: NConsole 0x100635a0 (0,
         this.paint();
     }
 
-    public addClans(isDefender: boolean, clans: SiegeClan_T[]) { if (this.info) this.arrPartWnds[isDefender ? 1 : 0].addClans(clans, this.userClanId); } // 0x1010c340 / 0x1010c350
+    public setClans(isDefender: boolean, clans: SiegeClan_T[]) { if (this.info) this.arrPartWnds[isDefender ? 1 : 0].setClans(clans, this.userClanId, this.isOwner()); } // 0x1010c340 / 0x1010c350
 
     protected getCastleId() { return this.info ? this.info.castleId : 0; }
     protected isOwner() { return !!this.info && this.info.ownerPrivileges !== 0; }
@@ -285,8 +282,8 @@ export class NCSiegeInfoMainWnd { // NCSiegeInfoMainWnd: NConsole 0x100635a0 (0,
             wnd.element.hidden = index !== i + 1;
             if (index !== i + 1) return;
 
-            if (!wnd.isRequested && this.info && this.onRequestList) this.onRequestList(this.info.castleId, i === 1);
-            wnd.updateButtons(this.isOwner());
+            wnd.reset();
+            if (this.info) this.onRequestList?.(this.info.castleId, i === 1);
         });
         if (index === 0 && this.info) this.dateWnd.setTimes(this.info.serverTime, this.info.siegeTime, this.info.ownerPrivileges === 1, this.info.siegeTimeChoices);
     }

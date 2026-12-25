@@ -792,9 +792,9 @@ export class AudioManager implements IEngineComponent<GameManager> {
     }
 
     protected async loadVoiceSound(path: string): Promise<AudioBuffer> {
-        const uri = await this.gameManager.getComponent("asset").loadSound(path);
+        const uri = await this.gameManager.getComponent("asset").loadSound(path, false); // the English client has a voice for a few messages only
 
-        return this.loadAmbientBuffer(uri, "voice");
+        return uri && this.loadAmbientBuffer(uri, "voice");
     }
 
     protected async readMusicBuffer(path: string): Promise<Blob | null> {
@@ -1331,11 +1331,11 @@ export class AudioManager implements IEngineComponent<GameManager> {
         const dx = x - tmpPosition.x, dy = y - tmpPosition.y, dz = z - tmpPosition.z;
 
         const pendingBuffer = typeof dataUri === "string" ? this.loadAmbientBuffer(dataUri, "one-shot") : this.loadSoundBuffer(dataUri);
-        const pendingUnlock = this.ensureUnlocked();
+        const isMuted = !this.unlocked && this.audioContext.state !== "running"; // before the first tap: waiting here would keep the actor and its level in memory and play everything at once later
         const buffer = await pendingBuffer;
         // SpawnNTransientEffect 0x104ca91e uses USound.Duration independently of playback.
         if (buffer && onStarted) onStarted(buffer.duration);
-        await pendingUnlock;
+        if (isMuted) return;
         if (!buffer || this.gameManager.isWorldLoading()) return;
         if (skipIfPlaying && owner && this.isPlaying(owner, soundName)) return;
 

@@ -13,7 +13,7 @@ export class NCGMInventoryWnd extends NCInventoryWnd {
         this.element.children[1].remove();
         NCFrameCtrl.createDOM(layer, this.element, 256, "", false, () => this.setVisible(false));
         this.folded.remove();
-        this.crystal.hidden = this.trash.hidden = true;
+        this.crystal.hidden = this.trash.hidden = this.sortButton.hidden = true;
         this.weightBar.parentElement.hidden = true;
         [this.equipment, ...this.arrBags.map(bag => bag.content)].forEach(grid => {
             grid.addEventListener("mousedown", event => {

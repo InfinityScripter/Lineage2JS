@@ -27,7 +27,15 @@ export const SCHEMA_QUESTNAME_E_DAT: ISchemaValue[] = [
     { type: "float", name: "entity_y" },
     { type: "float", name: "entity_z" },
     { type: "ASCF", name: "race_restricion" },
-    { type: "ASCF", name: "short_description" }
+    { type: "ASCF", name: "short_description" },
+    { type: "compat32", name: "cnt3" }, // Interlude: requirements shown in the quest list
+    { type: new SizedContainerType("int32", "cnt3"), name: "req_class" },
+    { type: "compat32", name: "cnt4" },
+    { type: new SizedContainerType("int32", "cnt4"), name: "req_item" },
+    { type: "uint32", name: "clan_pet_quest" },
+    { type: "uint32", name: "req_quest_complete" },
+    { type: "uint32", name: "UNK_0" },
+    { type: "uint32", name: "area_id" }
 ];
 
 export default SCHEMA_QUESTNAME_E_DAT;

@@ -32,10 +32,6 @@ function readPlayer(packet: PacketReader, count: number): EventMatchPlayer_T {
     return { objectId: packet.d(), name: packet.S(), hp: packet.d(), maxHp: packet.d(), mp: packet.d(), maxMp: packet.d(), cp: packet.d(), maxCp: packet.d(), attributes: Array.from({ length: count - 6 }, () => packet.d()), effects: [] };
 }
 
-function checkPacket(packet: PacketReader) {
-    if (packet.getRemaining()) throw new Error(`Invalid event match packet trailing data.`);
-}
-
 function readCount(packet: PacketReader, minSize: number): number {
     const count = packet.d();
     if (count < 0 || count > Math.floor(packet.getRemaining() / minSize)) throw new Error(`Invalid event match count '${count}'.`);
@@ -66,7 +62,6 @@ export class NetworkEventMatch {
                 packet.c();
                 const first = packet.S(), second = packet.S();
                 packet.d(); packet.d(); packet.d();
-                checkPacket(packet);
                 if (observing === 1) {
                     state.id = id;
                     state.teamNames = [first, second];
@@ -81,7 +76,6 @@ export class NetworkEventMatch {
             }
             case GameServerExPacket_T.ExEventMatchMessage: {
                 const type = packet.c() as EventMatchMessage_T, message = type === EventMatchMessage_T.STRING ? packet.S() : "";
-                checkPacket(packet);
                 if (type > EventMatchMessage_T.STATIC_5) throw new Error(`Invalid event match message '${type}'.`);
                 state.messageType = type;
                 state.message = message;
@@ -92,14 +86,12 @@ export class NetworkEventMatch {
             }
             case GameServerExPacket_T.ExEventMatchScore: {
                 const id = packet.d(), first = packet.d(), second = packet.d();
-                checkPacket(packet);
                 if (id === state.id) state.scores = [first, second];
                 break;
             }
             case GameServerExPacket_T.ExEventMatchTeamInfo: {
                 const id = packet.d(), team = packet.c(), count = readCount(packet, 46);
                 const players = Array.from({ length: count }, () => readPlayer(packet, 10));
-                checkPacket(packet);
                 if (team >= 1 && team <= 2) {
                     if (id === state.id) state.teams[team - 1] = players.slice(0, 9);
                     if (state.management?.id === id) {
@@ -112,14 +104,12 @@ export class NetworkEventMatch {
             }
             case GameServerExPacket_T.ExEventMatchCreate: {
                 const id = packet.d();
-                checkPacket(packet);
                 state.gmVisible = true;
                 if (state.management?.id !== id) state.management = { id, state: 0, team1State: 0, team1: "", team2State: 0, team2: "", fenceState: 0, players: [] };
                 break;
             }
             case GameServerExPacket_T.ExEventMatchUserInfo: {
                 const player = readPlayer(packet, 8);
-                checkPacket(packet);
                 for (const team of state.teams) {
                     const previous = team.find(entry => entry.objectId === player.objectId);
                     if (previous) Object.assign(previous, player, { attributes: [...player.attributes, ...previous.attributes.slice(2)], effects: previous.effects });
@@ -128,14 +118,12 @@ export class NetworkEventMatch {
             }
             case GameServerExPacket_T.ExColosseumFenceInfo: {
                 const id = packet.d(), fenceState = packet.d(), position = readPosition(packet), width = packet.d(), height = packet.d();
-                checkPacket(packet);
                 void this.setFence(id, fenceState, position, width, height);
                 break;
             }
             case GameServerExPacket_T.ExEventMatchSpelledInfo: {
                 const id = packet.d(), objectId = packet.d(), count = readCount(packet, 10);
                 const effects = Array.from({ length: count }, () => ({ id: packet.d(), level: packet.h(), duration: packet.d() }));
-                checkPacket(packet);
                 if (id === state.id) for (const team of state.teams) {
                     const player = team.find(entry => entry.objectId === objectId);
                     if (player) player.effects = effects;
@@ -144,13 +132,11 @@ export class NetworkEventMatch {
             }
             case GameServerExPacket_T.ExEventMatchFirecracker: {
                 const objectId = packet.d();
-                checkPacket(packet);
                 void this.firecracker(objectId);
                 break;
             }
             case GameServerExPacket_T.ExEventMatchTeamUnlocked: {
                 const id = packet.d(), team = packet.c();
-                checkPacket(packet);
                 if (id === state.id && team >= 1 && team <= 2) state.teams[team - 1] = [];
                 if (state.management?.id === id && team >= 1 && team <= 2) {
                     if (team === 1) state.management.team1State = 0;
@@ -160,14 +146,12 @@ export class NetworkEventMatch {
                 break;
             }
             case GameServerExPacket_T.ExEventMatchGMTest:
-                checkPacket(packet);
                 state.gmVisible = true;
                 break;
             case GameServerExPacket_T.ExEventMatchManage: {
                 const id = packet.d(), status = packet.c(), team1State = packet.c(), team1 = packet.S(), team2State = packet.c(), team2 = packet.S(), fenceState = packet.c();
                 const count = readCount(packet, 16);
                 const players = Array.from({ length: count }, () => ({ team: packet.c(), role: packet.c(), objectId: packet.d(), name: packet.S(), classId: packet.d(), level: packet.d() }));
-                checkPacket(packet);
                 state.gmVisible = true;
                 state.management = { id, state: status, team1State, team1, team2State, team2, fenceState, players };
                 break;
@@ -259,7 +243,6 @@ export class NetworkEventMatch {
             const start = readPosition(packet), end = type === 2 ? readPosition(packet) : null;
             entries.push({ name: label, start, end, color: (r << 16) | (g << 8) | b, alpha });
         }
-        checkPacket(packet);
         if (!count) return;
         const group = new ServerPrimitive(name, origin, radius, height), canvas = this.network.ui.getScreenCanvas();
         // FDynamicActor::Render 0x8efe71 passes world coordinates, not actor-local coordinates.

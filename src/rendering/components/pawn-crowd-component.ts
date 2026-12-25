@@ -37,6 +37,7 @@ function resetDynamicActorFilter(pawn: BaseActor): boolean {
 export class PawnCrowdComponent {
     protected readonly pawnCrowd: PawnCrowd;
     public readonly pawnRenderables = new Set<PawnRenderableComponent>();
+    public isPicture = false; // the character stands before a picture, there is no level around
     protected readonly arrVisiblePawns: PawnRenderableComponent[] = [];
     protected pawnRange: number = null;
     protected pawnLimit = 10000;
@@ -166,7 +167,8 @@ export class PawnCrowdComponent {
             const inRange = inWorld ? component.updateActorView(Math.sqrt(dx * dx + dy * dy), range) : component.prepareActorView();
 
             if (!state.sector || !state.sector.staticMeshGroup) {
-                pawn.visible = false;
+                pawn.visible = this.isPicture && !pawn.checkLoadingResource(false);
+                if (pawn.visible) component.createSkin();
                 continue;
             }
 

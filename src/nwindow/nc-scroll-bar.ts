@@ -33,6 +33,7 @@ export class NCScrollBar { // NCScrollWnd scrollbar column (0x1002bdc3..0x1002bf
         layer.tile(this.thumb, 0, 0, 15, 8, 0, 0, 15, 8, TEX_TOP);
         this.thumbCenter = layer.tile(this.thumb, 0, 8, 15, 0, 0, 0, 15, 8, TEX_CENTER);
         this.thumbBottom = layer.tile(this.thumb, 0, 0, 15, 8, 0, 0, 15, 8, TEX_BOTTOM);
+        this.slider.classList.add("ndom-drag");
         this.slider.addEventListener("mousedown", event => {
             if (event.button !== 0) return;
 

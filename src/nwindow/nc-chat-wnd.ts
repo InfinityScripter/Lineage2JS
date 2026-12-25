@@ -32,11 +32,11 @@ const MAX_CHAT_LENGTH = 99; // Lisvus Say2.runImpl rejects text.length() >= 100.
 
 const TABS: [number, number, string][] = [[SysString_T.AllChat, Say2_T.ALL, ""], [SysString_T.TradeChat, Say2_T.TRADE, "+"], [SysString_T.PartyChat, Say2_T.PARTY, "#"], [SysString_T.ClanChat, Say2_T.CLAN, "@"], [SysString_T.AllianceChat, Say2_T.ALLIANCE, "$"]]; // 0x1005b245..0x1005b2f1 tab sysstring labels; send type per tab from jump table 0x1005a338.
 
-const CHAT_FILTER_TYPES: { [type: number]: keyof ChatFilter_T } = { [Say2_T.ALL]: "normal", [Say2_T.SHOUT]: "shout", [Say2_T.TELL]: "tell", [Say2_T.PARTY]: "party", [Say2_T.CLAN]: "pledge", [Say2_T.TRADE]: "market", [Say2_T.ALLIANCE]: "ally", [Say2_T.HERO_VOICE]: "hero" };
+const CHAT_FILTER_TYPES: { [type: number]: keyof ChatFilter_T } = { [Say2_T.ALL]: "normal", [Say2_T.SHOUT]: "shout", [Say2_T.TELL]: "tell", [Say2_T.PARTY]: "party", [Say2_T.CLAN]: "pledge", [Say2_T.TRADE]: "market", [Say2_T.ALLIANCE]: "ally", [Say2_T.HERO_VOICE]: "hero", [Say2_T.PARTYROOM_COMMANDER]: "union", [Say2_T.CHANNEL_ALL]: "union" };
 
-const CHAT_COLORS: { [type: number]: [number, number] } = { [Say2_T.SHOUT]: [NWindowStyle.CHAT_SHOUT_COLOR, Say2_T.SHOUT], [Say2_T.TELL]: [NWindowStyle.MAGENTA_COLOR, Say2_T.TELL], [Say2_T.PARTY]: [NWindowStyle.GREEN_COLOR, Say2_T.PARTY], [Say2_T.CLAN]: [NWindowStyle.CHAT_CLAN_COLOR, Say2_T.CLAN], [Say2_T.PETITION_PLAYER]: [NWindowStyle.CHAT_ANNOUNCEMENT_COLOR, Say2_T.PETITION_PLAYER], [Say2_T.PETITION_GM]: [NWindowStyle.CHAT_ANNOUNCEMENT_COLOR, Say2_T.PETITION_GM], [Say2_T.TRADE]: [NWindowStyle.CHAT_TRADE_COLOR, Say2_T.TRADE], [Say2_T.ALLIANCE]: [NWindowStyle.CHAT_ALLIANCE_COLOR, Say2_T.ALLIANCE], [Say2_T.ANNOUNCEMENT]: [NWindowStyle.CHAT_ANNOUNCEMENT_COLOR, Say2_T.ANNOUNCEMENT], 11: [NWindowStyle.CHAT_SHOUT_COLOR, Say2_T.SHOUT], [Say2_T.PARTYROOM_ALL]: [NWindowStyle.DEFAULT_COLOR, Say2_T.PARTYROOM_ALL], [Say2_T.PARTYROOM_COMMANDER]: [NWindowStyle.CHAT_COMMANDER_COLOR, Say2_T.PARTYROOM_COMMANDER], [Say2_T.CHANNEL_ALL]: [NWindowStyle.CHAT_CHANNEL_COLOR, Say2_T.CHANNEL_ALL], [Say2_T.HERO_VOICE]: [NWindowStyle.CHAT_HERO_COLOR, Say2_T.HERO_VOICE], [Say2_T.CRITICAL_ANNOUNCE]: [NWindowStyle.CYAN_COLOR, Say2_T.CRITICAL_ANNOUNCE] }; // NConsoleWnd 0x1007d200: [color, routed type]; anything missing takes the default branch 0x1007d352 (0xffdcdcdc, type 0).
+const CHAT_COLORS: { [type: number]: [number, number] } = { [Say2_T.SHOUT]: [NWindowStyle.CHAT_SHOUT_COLOR, Say2_T.SHOUT], [Say2_T.TELL]: [NWindowStyle.MAGENTA_COLOR, Say2_T.TELL], [Say2_T.PARTY]: [NWindowStyle.GREEN_COLOR, Say2_T.PARTY], [Say2_T.CLAN]: [NWindowStyle.CHAT_CLAN_COLOR, Say2_T.CLAN], [Say2_T.PETITION_PLAYER]: [NWindowStyle.CHAT_ANNOUNCEMENT_COLOR, Say2_T.PETITION_PLAYER], [Say2_T.PETITION_GM]: [NWindowStyle.CHAT_ANNOUNCEMENT_COLOR, Say2_T.PETITION_GM], [Say2_T.TRADE]: [NWindowStyle.CHAT_TRADE_COLOR, Say2_T.TRADE], [Say2_T.ALLIANCE]: [NWindowStyle.CHAT_ALLIANCE_COLOR, Say2_T.ALLIANCE], [Say2_T.ANNOUNCEMENT]: [NWindowStyle.CHAT_ANNOUNCEMENT_COLOR, Say2_T.ANNOUNCEMENT], [Say2_T.BOAT]: [NWindowStyle.CHAT_SHOUT_COLOR, Say2_T.SHOUT], [Say2_T.PARTYROOM_ALL]: [NWindowStyle.DEFAULT_COLOR, Say2_T.PARTYROOM_ALL], [Say2_T.PARTYROOM_COMMANDER]: [NWindowStyle.CHAT_COMMANDER_COLOR, Say2_T.PARTYROOM_COMMANDER], [Say2_T.CHANNEL_ALL]: [NWindowStyle.CHAT_CHANNEL_COLOR, Say2_T.CHANNEL_ALL], [Say2_T.HERO_VOICE]: [NWindowStyle.CHAT_HERO_COLOR, Say2_T.HERO_VOICE], [Say2_T.CRITICAL_ANNOUNCE]: [NWindowStyle.CYAN_COLOR, Say2_T.CRITICAL_ANNOUNCE] }; // NConsoleWnd 0x1007d200: [color, routed type]; anything missing takes the default branch 0x1007d352 (0xffdcdcdc, type 0).
 
-const CHAT_PREFIXES = new Map<string, number>([["~", Say2_T.ALL], ["～", Say2_T.ALL], ["!", Say2_T.SHOUT], ["！", Say2_T.SHOUT], ["\"", Say2_T.TELL], ["”", Say2_T.TELL], ["#", Say2_T.PARTY], ["＃", Say2_T.PARTY], ["@", Say2_T.CLAN], ["＠", Say2_T.CLAN], ["&", Say2_T.PETITION_PLAYER], ["＆", Say2_T.PETITION_PLAYER], ["*", Say2_T.PETITION_GM], ["＊", Say2_T.PETITION_GM], ["+", Say2_T.TRADE], ["＋", Say2_T.TRADE], ["$", Say2_T.ALLIANCE], ["＄", Say2_T.ALLIANCE], ["%", Say2_T.HERO_VOICE], ["％", Say2_T.HERO_VOICE]]); // Prefix table 0x1023dbb8 (ASCII, fullwidth per type).
+const CHAT_PREFIXES = new Map<string, number>([["~", Say2_T.ALL], ["～", Say2_T.ALL], ["!", Say2_T.SHOUT], ["！", Say2_T.SHOUT], ["\"", Say2_T.TELL], ["”", Say2_T.TELL], ["#", Say2_T.PARTY], ["＃", Say2_T.PARTY], ["@", Say2_T.CLAN], ["＠", Say2_T.CLAN], ["&", Say2_T.PETITION_PLAYER], ["＆", Say2_T.PETITION_PLAYER], ["*", Say2_T.PETITION_GM], ["＊", Say2_T.PETITION_GM], ["+", Say2_T.TRADE], ["＋", Say2_T.TRADE], ["$", Say2_T.ALLIANCE], ["＄", Say2_T.ALLIANCE], ["%", Say2_T.HERO_VOICE], ["％", Say2_T.HERO_VOICE], ["``", Say2_T.PARTYROOM_COMMANDER], ["‘‘", Say2_T.PARTYROOM_COMMANDER], ["`", Say2_T.CHANNEL_ALL], ["‘", Say2_T.CHANNEL_ALL]]); // NWindow 0x1034cd08 (ASCII, fullwidth per type).
 
 function foldName(name: string) { return name.replace(/[A-Z]/g, value => value.toLowerCase()); } // NWindow 0x10171e76: C-locale comparison folds ASCII only.
 
@@ -51,6 +51,7 @@ export class NCChatWnd { // NCChatWnd (vtable 0x101acbc8): NCConsole 0x10062948 
     protected readonly lists: NCChatListBox[] = [];
     protected readonly systemPane: NCChatListBox;
     protected oldChatting = true;
+    protected showsTime = true;
     protected systemMsgWnd = false;
     protected systemMsgWndDamage = true;
     protected systemMsgWndExpendableItem = true;
@@ -67,6 +68,7 @@ export class NCChatWnd { // NCChatWnd (vtable 0x101acbc8): NCConsole 0x10062948 
     protected height = MIN_HEIGHT;
     protected resizeDelta = 0;
     protected filters: ChatFilter_T[];
+    protected hidesCommander = localStorage.getItem("chatHidesCommander") === "true";
     protected readonly tellTargets: string[] = [];
     protected tellTargetIndex = -1;
     protected isReplyMode = false;
@@ -86,8 +88,9 @@ export class NCChatWnd { // NCChatWnd (vtable 0x101acbc8): NCConsole 0x10062948 
         const W = WIDTH, H = MIN_HEIGHT, manager = layer.getManager();
         const saved = localStorage.getItem("chatFilters");
 
-        this.filters = saved === null ? DEFAULT_CHAT_FILTERS.map(filter => ({ ...filter })) : JSON.parse(saved);
-        if (!Array.isArray(this.filters) || this.filters.length !== TABS.length || this.filters.some(filter => !filter || Object.keys(DEFAULT_CHAT_FILTERS[0]).some(key => typeof filter[key as keyof ChatFilter_T] !== "boolean"))) throw new Error(`Invalid chat filters.`);
+        const arrSaved: Partial<ChatFilter_T>[] = saved === null ? [] : JSON.parse(saved);
+
+        this.filters = DEFAULT_CHAT_FILTERS.map((filter, index) => Object.fromEntries(Object.entries(filter).map(([key, value]) => [key, arrSaved[index]?.[key as keyof ChatFilter_T] ?? value])) as ChatFilter_T); // filters saved before a new kind of chat keep their other values
 
         this.element = layer.createWindow(0, 0, W, H);
         this.element.hidden = true;
@@ -239,7 +242,7 @@ export class NCChatWnd { // NCChatWnd (vtable 0x101acbc8): NCConsole 0x10062948 
         for (let i = 0; i < this.lists.length; i++)
             this.lists[i].setVisible(isVisible && i === this.selected);
         this.systemPane.setVisible(isVisible);
-        if (isVisible) this.layer.place(this.filterWindow, 0, -321);
+        if (isVisible) this.setSystemMsgWnd(this.systemMsgWnd);
         if (this.onHideOptions) this.onHideOptions();
         if (isVisible && !this.systemMsgWnd) this.systemPane.setVisible(false);
     }
@@ -262,7 +265,13 @@ export class NCChatWnd { // NCChatWnd (vtable 0x101acbc8): NCConsole 0x10062948 
     }
 
     public setOldChatting(isEnabled: boolean) { this.oldChatting = isEnabled; }
+    public setShowsTime(isEnabled: boolean) { this.showsTime = isEnabled; }
     public getFilter(index: number) { return this.filters[index]; }
+    public getHidesCommander() { return this.hidesCommander; }
+    public setHidesCommander(isHidden: boolean) {
+        this.hidesCommander = isHidden;
+        localStorage.setItem("chatHidesCommander", String(isHidden));
+    }
     public setFilter(index: number, filter: ChatFilter_T) {
         this.filters[index] = { ...filter };
         localStorage.setItem("chatFilters", JSON.stringify(this.filters));
@@ -274,10 +283,14 @@ export class NCChatWnd { // NCChatWnd (vtable 0x101acbc8): NCConsole 0x10062948 
         this.systemMsgWnd = isVisible;
         this.element.classList.toggle("has-system-messages", isVisible);
         this.systemPane.setVisible(isVisible);
-        this.layer.place(this.filterWindow, 0, isVisible ? -321 : -191);
+        this.layer.place(this.filterWindow, 0, isVisible ? -435 : -305);
     }
 
     public focusInput() { this.editBox.focus(); }
+    public startWhisper(name: string) {
+        this.editBox.setValue(`"${name} `);
+        this.editBox.focus();
+    }
     public isInputFocused() { return document.activeElement === this.editBox.input; }
 
     public addCreatureSay(name: string, text: string, type: number) { // NConsoleWnd 0x1007d200 -> NCConsole 0x1005d580 "%s: %s" (0x101ad5e8).
@@ -285,14 +298,16 @@ export class NCChatWnd { // NCChatWnd (vtable 0x101acbc8): NCConsole 0x10062948 
 
         const [color, routed] = CHAT_COLORS[type] || [DEFAULT_COLOR, Say2_T.ALL];
 
-        if (routed === Say2_T.PETITION_PLAYER || routed === Say2_T.PETITION_GM || routed === Say2_T.PARTYROOM_ALL || routed === Say2_T.PARTYROOM_COMMANDER || routed === Say2_T.CHANNEL_ALL) return; // 0x1005d5e9..0x1005d622: 6/7 go to the petition window, 14 to the party room, 15/16 to [+0x264].
+        if (routed === Say2_T.PETITION_PLAYER || routed === Say2_T.PETITION_GM || routed === Say2_T.PARTYROOM_ALL) return; // 0x1005d5e9..0x1005d622: 6/7 go to the petition window, 14 to the party room, 15/16 to [+0x264].
 
         const sender = routed === Say2_T.ANNOUNCEMENT ? this.layer.getManager().getSysString(SysString_T.Announcements) : name;
 
-        this.addChat(routed === Say2_T.CRITICAL_ANNOUNCE ? text : `${sender}: ${text}`, color, routed);
+        const time = this.showsTime ? `[${new Date().toTimeString().slice(0, 5)}] ` : "";
+
+        this.addChat(time + (routed === Say2_T.CRITICAL_ANNOUNCE ? text : `${sender}: ${text}`), color, routed);
     }
 
-    public addSystemMessage(text: string, color: number, group = SystemMessageGroup_T.Default) { this.addChat(text, color, Say2_T.GM, group); } // NWindow 0x10081af2 -> 0x1005c2b0 forwards record+0x10.
+    public addSystemMessage(text: string, color: number, group = SystemMessageGroup_T.Default) { this.addChat(text.replace(/\\n/g, "\n"), color, Say2_T.GM, group); } // NWindow 0x10081af2 -> 0x1005c2b0 forwards record+0x10.
 
     protected addChat(text: string, color: number, type: number, group = SystemMessageGroup_T.Default) { // AddChat 0x10052f40, case table 0x10053920 / 0x100538f4; 11..16 and > 18 are dropped.
         switch (type) {
@@ -306,9 +321,9 @@ export class NCChatWnd { // NCChatWnd (vtable 0x101acbc8): NCConsole 0x10062948 
                 if (group !== SystemMessageGroup_T.Damage && group !== SystemMessageGroup_T.ItemUse || group === SystemMessageGroup_T.Damage && this.systemMsgWndDamage || group === SystemMessageGroup_T.ItemUse && this.systemMsgWndExpendableItem)
                     this.systemPane.addString(text, color);
                 break;
-            case Say2_T.ALL: case Say2_T.SHOUT: case Say2_T.TELL: case Say2_T.PARTY: case Say2_T.CLAN: case Say2_T.TRADE: case Say2_T.ALLIANCE: case Say2_T.HERO_VOICE:
+            case Say2_T.ALL: case Say2_T.SHOUT: case Say2_T.TELL: case Say2_T.PARTY: case Say2_T.CLAN: case Say2_T.TRADE: case Say2_T.ALLIANCE: case Say2_T.HERO_VOICE: case Say2_T.PARTYROOM_COMMANDER: case Say2_T.CHANNEL_ALL:
                 for (let i = 0; i < this.lists.length; i++)
-                    if (this.filters[i].chat && this.filters[i][CHAT_FILTER_TYPES[type]]) this.lists[i].addString(text, color);
+                    if (this.filters[i][CHAT_FILTER_TYPES[type]]) this.lists[i].addString(text, color);
                 break;
         }
     }
@@ -344,6 +359,14 @@ export class NCChatWnd { // NCChatWnd (vtable 0x101acbc8): NCConsole 0x10062948 
         if (index !== this.selected) manager.playWindowSound();
         this.select(index);
         manager.playWindowSound();
+    }
+
+    public selectNextTab(step: number) { // Shortcut.uc HandleSetPrevChatType / HandleSetNextChatType
+        let index = this.selected;
+
+        do index = (index + step + this.tabs.length) % this.tabs.length;
+        while (this.tabs[index].getAttribute("aria-disabled") === "true");
+        this.select(index);
     }
 
     protected select(index: number) {
@@ -420,11 +443,11 @@ export class NCChatWnd { // NCChatWnd (vtable 0x101acbc8): NCConsole 0x10062948 
     }
 
     protected parseChat(line: string) {
-        const first = line.charAt(0);
+        const first = CHAT_PREFIXES.has(line.slice(0, 2)) ? line.slice(0, 2) : line.charAt(0);
         const hasPrefix = CHAT_PREFIXES.has(first) && (!this.oldChatting || first !== "~" && first !== "～");
         const type = first === "＂" ? Say2_T.TELL : hasPrefix ? CHAT_PREFIXES.get(first) : this.oldChatting ? Say2_T.ALL : TABS[this.selected][1];
 
-        if (type !== Say2_T.TELL) return { text: hasPrefix ? line.slice(1) : line, type, target: "" };
+        if (type !== Say2_T.TELL) return { text: hasPrefix ? line.slice(first.length) : line, type, target: "" };
 
         const rest = line.slice(1);
         const length = rest.search(/[ 　]/); // 0x10059bff..0x10059da2.

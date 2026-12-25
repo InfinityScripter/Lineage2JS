@@ -1,3 +1,4 @@
+import { isTouchMode, setTouchMode } from "../touch/touch-mode";
 import { PartyLootType_T } from "../network/game-packets";
 import { type default as NDomLayer, NDOM_SCROLL_TEXTURES, type NDomButton_T, type NDomCheckBox_T, type NDomScrollPane_T } from "./ndom";
 import NCFrameCtrl from "./nc-frame-ctrl";
@@ -104,6 +105,11 @@ export class NCOptionWnd {
     protected readonly titleStatusCp: NDomCheckBox_T;
     protected readonly titleStatusHp: NDomCheckBox_T;
     protected readonly titleStatusMp: NDomCheckBox_T;
+    protected readonly chatTime: NDomCheckBox_T;
+    protected readonly whisperAlert: NDomCheckBox_T;
+    protected readonly buffAlert: NDomCheckBox_T;
+    protected readonly damageText: NDomCheckBox_T;
+    protected readonly lowHpAlert: NDomCheckBox_T;
     protected readonly invertMouseWheel: NDomCheckBox_T;
     protected readonly forceAttackKey: NCComboBox;
     protected readonly fixedAttackKey: NCComboBox;
@@ -387,8 +393,14 @@ export class NCOptionWnd {
         this.titleStatusCp = layer.checkbox(game, 36, 378, 40, 12, "CP");
         this.titleStatusHp = layer.checkbox(game, 84, 378, 40, 12, "HP");
         this.titleStatusMp = layer.checkbox(game, 132, 378, 40, 12, "MP");
+        this.chatTime = layer.checkbox(game, 25, 395, 100, 12, "Time in chat");
+        this.whisperAlert = layer.checkbox(game, 135, 395, 100, 12, "Whisper sound");
+        this.buffAlert = layer.checkbox(game, 25, 412, 100, 12, "Buffs end soon");
+        this.damageText = layer.checkbox(game, 135, 412, 100, 12, "Battle numbers");
+        this.lowHpAlert = layer.checkbox(game, 25, 429, 100, 12, "Red edges at low HP");
         this.invertMouseWheel = layer.checkbox(this.controls, 25, 0, 150, 12, "Invert mouse scroll");
-        [this.enhancedAudio, ...this.nameChecks, this.autoTrackingPawn, this.useColorCursor, this.arrowMode, this.showZoneTitle, this.enterChatting, this.oldChatting, this.transparencyMode, this.systemMsgWnd, this.systemMsgWndDamage, this.systemMsgWndExpendableItem, this.titleStatus, this.titleStatusCp, this.titleStatusHp, this.titleStatusMp, this.invertMouseWheel].forEach(checkbox => {
+        const touchControls = layer.checkbox(this.controls, 25, 0, 230, 12, "Touch controls (after page reload)", setTouchMode, isTouchMode());
+        [this.enhancedAudio, ...this.nameChecks, this.autoTrackingPawn, this.useColorCursor, this.arrowMode, this.showZoneTitle, this.enterChatting, this.oldChatting, this.transparencyMode, this.systemMsgWnd, this.systemMsgWndDamage, this.systemMsgWndExpendableItem, this.titleStatus, this.titleStatusCp, this.titleStatusHp, this.titleStatusMp, this.chatTime, this.whisperAlert, this.buffAlert, this.damageText, this.lowHpAlert, this.invertMouseWheel].forEach(checkbox => {
             checkbox.tabIndex = 0;
             checkbox.addEventListener("keydown", event => {
                 if (checkbox.getAttribute("aria-disabled") === "true" || event.repeat || event.key !== " " && event.key !== "Enter") return;
@@ -458,6 +470,7 @@ export class NCOptionWnd {
             [[this.enterChatting, this.oldChatting], [this.autoTrackingPawn, this.useColorCursor], [this.arrowMode, this.showZoneTitle]],
             [[this.systemMsgWnd], [this.systemMsgWndDamage, this.systemMsgWndExpendableItem]],
             [[this.titleStatus], [this.titleStatusCp, this.titleStatusHp, this.titleStatusMp]],
+            [[this.chatTime, this.whisperAlert], [this.buffAlert, this.damageText], [this.lowHpAlert]],
             [[lootText, this.partyLooting.element]]
         ]);
         names.parentElement.classList.add("ndom-options-tree");
@@ -502,10 +515,10 @@ export class NCOptionWnd {
 
         resetBindings.setAttribute("aria-label", "Reset key bindings");
         this.bindKeyButton(resetBindings, () => this.resetKeyBindings());
-        this.bindingStatus = layer.text(null, "F1–F12 are reserved for shortcuts.");
+        this.bindingStatus = layer.text(null, "F1–F12, 1–= and Alt+1–= are reserved for shortcuts.");
         this.bindingStatus.classList.add("ndom-binding-status");
         this.bindingStatus.setAttribute("role", "status");
-        layoutSections(this.controls, [[[this.invertMouseWheel], ...modifierRows], [[bindingHelp], [headings], [bindings], [resetBindings], [this.bindingStatus]]]);
+        layoutSections(this.controls, [[[this.invertMouseWheel], [touchControls], ...modifierRows], [[bindingHelp], [headings], [bindings], [resetBindings], [this.bindingStatus]]]);
         resetBindings.parentElement.style.justifyContent = "center";
         this.updateKeyBindings();
         this.updateGMControls();
@@ -605,6 +618,11 @@ export class NCOptionWnd {
             this.titleStatusCp.setChecked(options.titleStatusCp);
             this.titleStatusHp.setChecked(options.titleStatusHp);
             this.titleStatusMp.setChecked(options.titleStatusMp);
+            this.chatTime.setChecked(options.chatTime);
+            this.whisperAlert.setChecked(options.whisperAlert);
+            this.buffAlert.setChecked(options.buffAlert);
+            this.damageText.setChecked(options.damageText);
+            this.lowHpAlert.setChecked(options.lowHpAlert);
             this.updateTitleStatusControls();
             this.lootType = options.partyLooting;
             this.partyLooting.setSelected(this.lootType);
@@ -655,7 +673,7 @@ export class NCOptionWnd {
 
         const chord = getWindowKeyChord(event);
 
-        if (event.metaKey || !isWindowKeyChord(chord)) {
+        if (event.metaKey || !isWindowKeyChord(chord) || /^(Alt\+)?(Shift\+)?(Digit\d|Minus|Equal)$/.test(chord)) {
             this.layer.renderText(this.bindingStatus, /^F\d+$/.test(event.code) ? "Function keys are reserved for shortcuts." : "That key combination is reserved.", NWindowStyle.VALUE_COLOR);
             return true;
         }
@@ -674,7 +692,7 @@ export class NCOptionWnd {
     public cancelKeyCapture() {
         this.captureAction = null;
         this.updateKeyBindings();
-        this.layer.renderText(this.bindingStatus, "F1–F12 are reserved for shortcuts.", NWindowStyle.VALUE_COLOR);
+        this.layer.renderText(this.bindingStatus, "F1–F12, 1–= and Alt+1–= are reserved for shortcuts.", NWindowStyle.VALUE_COLOR);
     }
 
     protected startKeyCapture(id: WindowAction_T) {
@@ -837,7 +855,7 @@ export class NCOptionWnd {
             this.partyLooting.setSelected(this.lootType);
         }
         this.onApplyAudio({ ...Object.fromEntries(this.audioKeys.map((key, index) => [key, this.audioGains[this.audioCombos[index].getSelected()]])), backgroundAudio: this.backgroundAudioModes[this.backgroundAudio.getSelected()], enhancedAudio: this.enhancedAudio.getChecked() } as AudioConfig_T);
-        this.onApply({ renderActorLimitOpt: 6 - this.pawnLimit.getSelected(), antiAliasing: this.antiAliasingLevels[this.antiAliasing.getSelected()], postProcessType: this.shader.getSelected(), textureDetail: this.textureDetail.getSelected(), useTrilinear: this.useTrilinear.getChecked(), renderDeco: this.groundDetail.getSelected() > 0, extendedGroundDetail: this.groundDetail.getSelected() === 2, pawnShadow: this.shadowDistance.getSelected() > 0, extendedShadows: this.shadowDistance.getSelected() === 2, sortTransparent: this.sortTransparent.getChecked(), staticMeshLod: this.staticMeshLod.getChecked(), ambientOcclusion: AMBIENT_OCCLUSION_MODES[this.ambientOcclusion.getSelected()], lightShafts: this.lightShafts.getChecked(), enhancedFog: this.enhancedFog.getChecked(), skillEffectLighting: this.skillEffectLightingModes[this.skillEffectLighting.getSelected()], ...Object.fromEntries(this.nameKeys.map((key, index) => [key, this.nameChecks[index].getChecked()])), autoTrackingPawn: this.autoTrackingPawn.getChecked(), useColorCursor: this.useColorCursor.getChecked(), arrowMode: this.arrowMode.getChecked(), showZoneTitle: this.showZoneTitle.getChecked(), enterChatting: this.enterChatting.getChecked(), oldChatting: this.oldChatting.getChecked(), transparencyMode: this.transparencyMode.getChecked(), systemMsgWnd: this.systemMsgWnd.getChecked(), systemMsgWndDamage: this.systemMsgWndDamage.getChecked(), systemMsgWndExpendableItem: this.systemMsgWndExpendableItem.getChecked(), partyLooting: this.lootType, invertMouseWheel: this.invertMouseWheel.getChecked(), forceAttackKey: this.modifierKeys[this.forceAttackKey.getSelected()], fixedAttackKey: this.modifierKeys[this.fixedAttackKey.getSelected()], corpseSelectKey: this.modifierKeys[this.corpseSelectKey.getSelected()], windowKeyBindings: { ...this.windowKeyBindings }, titleStatus: this.titleStatus.getChecked(), titleStatusCp: this.titleStatusCp.getChecked(), titleStatusHp: this.titleStatusHp.getChecked(), titleStatusMp: this.titleStatusMp.getChecked() } as GameOptions_T);
+        this.onApply({ renderActorLimitOpt: 6 - this.pawnLimit.getSelected(), antiAliasing: this.antiAliasingLevels[this.antiAliasing.getSelected()], postProcessType: this.shader.getSelected(), textureDetail: this.textureDetail.getSelected(), useTrilinear: this.useTrilinear.getChecked(), renderDeco: this.groundDetail.getSelected() > 0, extendedGroundDetail: this.groundDetail.getSelected() === 2, pawnShadow: this.shadowDistance.getSelected() > 0, extendedShadows: this.shadowDistance.getSelected() === 2, sortTransparent: this.sortTransparent.getChecked(), staticMeshLod: this.staticMeshLod.getChecked(), ambientOcclusion: AMBIENT_OCCLUSION_MODES[this.ambientOcclusion.getSelected()], lightShafts: this.lightShafts.getChecked(), enhancedFog: this.enhancedFog.getChecked(), skillEffectLighting: this.skillEffectLightingModes[this.skillEffectLighting.getSelected()], ...Object.fromEntries(this.nameKeys.map((key, index) => [key, this.nameChecks[index].getChecked()])), autoTrackingPawn: this.autoTrackingPawn.getChecked(), useColorCursor: this.useColorCursor.getChecked(), arrowMode: this.arrowMode.getChecked(), showZoneTitle: this.showZoneTitle.getChecked(), enterChatting: this.enterChatting.getChecked(), oldChatting: this.oldChatting.getChecked(), transparencyMode: this.transparencyMode.getChecked(), systemMsgWnd: this.systemMsgWnd.getChecked(), systemMsgWndDamage: this.systemMsgWndDamage.getChecked(), systemMsgWndExpendableItem: this.systemMsgWndExpendableItem.getChecked(), partyLooting: this.lootType, invertMouseWheel: this.invertMouseWheel.getChecked(), forceAttackKey: this.modifierKeys[this.forceAttackKey.getSelected()], fixedAttackKey: this.modifierKeys[this.fixedAttackKey.getSelected()], corpseSelectKey: this.modifierKeys[this.corpseSelectKey.getSelected()], windowKeyBindings: { ...this.windowKeyBindings }, titleStatus: this.titleStatus.getChecked(), titleStatusCp: this.titleStatusCp.getChecked(), titleStatusHp: this.titleStatusHp.getChecked(), titleStatusMp: this.titleStatusMp.getChecked(), chatTime: this.chatTime.getChecked(), whisperAlert: this.whisperAlert.getChecked(), buffAlert: this.buffAlert.getChecked(), damageText: this.damageText.getChecked(), lowHpAlert: this.lowHpAlert.getChecked() } as GameOptions_T);
     }
 }
 

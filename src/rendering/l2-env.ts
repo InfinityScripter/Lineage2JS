@@ -84,9 +84,9 @@ export type EnvironmentPresentation_T = { timeOfDay?: number, moonTint?: number 
 
 export class L2Environment {
     protected entryMap = false;
-    protected activeEnv: 0 | 1 | 2 = 0;
+    protected activeEnv: 0 | 1 | 2 | 3 = 0;
     protected env: EnvInfo;
-    protected envColors: Readonly<{ [key in 0 | 1 | 2]: EnvColor }>;
+    protected envColors: Readonly<{ [key in 0 | 1 | 2 | 3]: EnvColor }>;
 
     protected time: number = 1 * 60 * 60;
     protected envVersion: number = 0;
@@ -137,7 +137,7 @@ export class L2Environment {
     public getWind() { return this.env.wind; }
     public getTimeSeconds() { return this.time; }
     public getActiveEnv() { return this.activeEnv; }
-    public setActiveEnv(index: 0 | 1 | 2) {
+    public setActiveEnv(index: 0 | 1 | 2 | 3) {
         if (this.activeEnv !== index) {
             this.activeEnv = index;
             this.envVersion++;

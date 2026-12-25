@@ -27,6 +27,7 @@ const VALIDATE_POSITION_INTERVAL = 1000;
 const STUCK_INTERVAL = 600;
 const STUCK_DISTANCE = 2;
 const USE_VERY_NARROW_FOG_FOR_TELEPORT = true;
+const DEFAULT_MOUNTS = [0, 12526, 12621]; // Wind Strider, Wyvern: Interlude names the mount only in Ride packets.
 
 const tmpLocation: GamePackets.Location_T = { x: 0, y: 0, z: 0 };
 
@@ -297,6 +298,7 @@ export class NetworkMovement {
 
         setVector(object.position, this.readLocation(packet));
         const fast = packet.d() !== 0;
+        if (packet.getRemaining() >= 4) object.heading = packet.d();
         object.destination = null;
         object.pendingFly = null;
         object.pendingVehicleMove = null;
@@ -307,6 +309,7 @@ export class NetworkMovement {
 
         if (object.kind === "user") {
             this.network.actors.teleportGeneration++;
+            this.network.ui.setHunting(false); // the server stops auto hunting on a teleport
             this.network.actors.clearKnownObjects();
         }
 
@@ -407,9 +410,11 @@ export class NetworkMovement {
         this.network.actors.teleportInfoPending = true;
         this.network.session.game.appearing();
 
+        let infoAt = 0;
+
         // Lisvus Appearing sends the destination known list before UserInfo.
         while (this.network.actors.inWorld && generation === this.network.actors.teleportGeneration && (
-            this.network.actors.teleportInfoPending || !render.areProgramsReady() || this.network.actors.npcSpawnCount > 0 || this.network.actors.npcSpawnWaiters.length > 0)) {
+            this.network.actors.teleportInfoPending || !render.areProgramsReady() || this.network.actors.isWaitingForCharacters(infoAt ||= performance.now()))) {
             if (this.teleportLoading) {
                 setLoadingProgress(0.9, this.network.actors.teleportInfoPending ? loadingTexts.destinationResponse() : loadingTexts.nearbyCharacters(this.network.actors.npcSpawnCount + this.network.actors.npcSpawnWaiters.length));
             }
@@ -473,7 +478,7 @@ export class NetworkMovement {
     public onChairSit(packet: PacketReader) {
         const objectId = packet.d(), staticObjectId = packet.d();
 
-        if (objectId <= 0 || staticObjectId <= 0 || packet.getRemaining()) throw new Error("Invalid ChairSit payload.");
+        if (objectId <= 0 || staticObjectId <= 0) throw new Error("Invalid ChairSit payload.");
 
         const object = this.network.actors.objects.get(objectId);
 
@@ -551,7 +556,7 @@ export class NetworkMovement {
     public onStaticObject(packet: PacketReader) {
         const staticObjectId = packet.d(), objectId = packet.d();
 
-        if (staticObjectId <= 0 || objectId <= 0 || packet.getRemaining()) throw new Error("Invalid StaticObject payload.");
+        if (staticObjectId <= 0 || objectId <= 0) throw new Error("Invalid StaticObject payload.");
 
         this.network.actors.staticObjects.set(staticObjectId, objectId);
     }
@@ -862,7 +867,8 @@ export class NetworkMovement {
         }
 
         if (previous && previous.mountType === ride.mountType && previous.npcId === ride.npcId) return;
-        if (ride.npcId <= 0) throw new Error(`Mounted pawn '${ride.objectId}' has no NPC class.`);
+        if (ride.npcId <= 0) ride.npcId = previous && previous.mountType === ride.mountType ? previous.npcId : DEFAULT_MOUNTS[ride.mountType];
+        if (previous && previous.mountType === ride.mountType && previous.npcId === ride.npcId) return;
 
         this.endRide(ride.objectId);
         this.mounts.set(ride.objectId, ride);

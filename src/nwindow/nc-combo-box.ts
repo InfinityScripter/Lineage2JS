@@ -4,7 +4,7 @@ import { SKIN_SLOTS } from "./skin-textures";
 import NWindowStyle from "./nwindow-style";
 
 const TEXT_COLOR = NWindowStyle.DEFAULT_COLOR;
-const COMBO_ROW = 17;
+export const COMBO_ROW = 17;
 const TEX_TEXTBOX1 = "L2UI_CH3.Etc.textbox1";
 const TEX_TEXTBOX2 = "L2UI_CH3.Etc.textbox2";
 const TEX_TEXTBOX3 = "L2UI_CH3.Etc.textbox3";

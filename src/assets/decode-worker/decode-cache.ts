@@ -5,11 +5,12 @@ import { restorePackageAssets } from "./package-cache";
 import requestWebLock from "../web-lock";
 import { startLoadingStep } from "../../loading-profile";
 import { isFirefox } from "../../browser";
-import { CACHE_TTL_MS, isCacheEnabled, getCacheVersion, hashSettings, getCacheDir, writeCacheBytes } from "./cache-storage";
+import { CACHE_TTL_MS, isCacheEnabled, isCacheWritable, getCacheVersion, hashSettings, getCacheDir, getWritableCacheDir, findCacheFile, getSharedCacheMode, writeCacheBytes } from "./cache-storage";
 
-function isAssetCatalog(sectorName: string): boolean {
-    return ["npc_runtime", "skill_visuals", "effect_templates", "character_effects", "character_sounds", "character_equipment", "character_parts"].includes(sectorName);
-}
+const ASSET_CATALOGS = ["npc_runtime", "skill_visuals", "effect_templates", "character_effects", "character_sounds", "character_equipment", "character_parts"];
+const COPY_SIZE = 32 * 1024 * 1024;
+
+function isAssetCatalog(sectorName: string): boolean { return ASSET_CATALOGS.includes(sectorName); }
 
 function cacheFileName(sectorName: string, settings: LoadSettings_T): string {
     return `${sectorName}.v${getCacheVersion(settings)}.${hashSettings(settings)}.bin`;
@@ -19,25 +20,19 @@ async function getCachedFile(sectorName: string, settings: LoadSettings_T): Prom
     if (!isCacheEnabled(settings)) return null;
 
     try {
-        const dir = await getCacheDir(false);
-        const handle = await dir.getFileHandle(cacheFileName(sectorName, settings));
-        const file = await handle.getFile();
+        return await findCacheFile(settings, async (dir, shared) => {
+            const handle = await dir.getFileHandle(cacheFileName(sectorName, settings));
+            const file = await handle.getFile();
 
-        if (Date.now() - file.lastModified > CACHE_TTL_MS) {
-            try { await dir.removeEntry(handle.name); } catch (e) { }
-            return null;
-        }
+            if (!shared && Date.now() - file.lastModified > CACHE_TTL_MS || !isAssetCatalog(sectorName) && !isSerializedLibrary(await file.slice(0, 5).arrayBuffer())) {
+                try { await dir.removeEntry(handle.name); } catch (e) { }
+                return null;
+            }
 
-        if (!isAssetCatalog(sectorName) && !isSerializedLibrary(await file.slice(0, 5).arrayBuffer())) {
-            try { await dir.removeEntry(handle.name); } catch (e) { }
-            return null;
-        }
-
-        return file;
+            return file;
+        });
     } catch (e) {
-        if (!(e instanceof DOMException && e.name === "NotFoundError"))
-            console.warn(`[decode-cache] failed to inspect cached sector '${sectorName}', re-decoding:`, e);
-
+        console.warn(`[decode-cache] failed to inspect cached sector '${sectorName}', re-decoding:`, e);
         return null;
     }
 }
@@ -73,10 +68,10 @@ export async function openCachedLibrary(sectorName: string, settings: LoadSettin
             if (!await restorePackageAssets(seekable.library, settings, preparePackageAsset, seekable.packageBuffers)) return null;
             return seekable;
         } catch (e) {
-            if (isAssetCatalog(sectorName)) {
+            if (isAssetCatalog(sectorName) && file instanceof File) {
                 const dir = await getCacheDir(false);
 
-                await dir.removeEntry(cacheFileName(sectorName, settings));
+                try { await dir.removeEntry(cacheFileName(sectorName, settings)); } catch (e) { }
             }
             console.warn(`[decode-cache] failed to open cached sector '${sectorName}', re-decoding:`, e);
             return null;
@@ -101,19 +96,30 @@ export async function readCachedLibrary<T>(sectorName: string, settings: LoadSet
 }
 
 export async function storeCachedLibraryDurable(sectorName: string, settings: LoadSettings_T, library: any, seekable: SeekableLibrary_T = null, shouldReplace: (cached: any) => boolean = null): Promise<number> {
-    if (!isCacheEnabled(settings)) return 0;
+    if (!isCacheWritable(settings)) return 0;
     const finish = startLoadingStep("cache", sectorName);
     try {
 
-        if (isAssetCatalog(sectorName)) {
+        if (isAssetCatalog(sectorName)) { // grows in place, so it stays in the browser; shareCatalogs copies it to the server
+            const isShared = !!seekable && !(seekable.file instanceof File);
+            if (!globalThis.isSecureContext || isShared && getSharedCacheMode(settings) !== "write") return 0;
+
             const dir = await getCacheDir(true);
             const handle = await dir.getFileHandle(cacheFileName(sectorName, settings), { create: true });
 
-            return await requestWebLock(cacheFileName(sectorName, settings), () => storeAssetCatalog(handle, library.entries, seekable));
+            return await requestWebLock(cacheFileName(sectorName, settings), async () => {
+                if (isShared && !(await handle.getFile()).size) {
+                    const writable = await handle.createWritable();
+                    for (let start = 0; start < seekable.file.size; start += COPY_SIZE)
+                        await writable.write(await seekable.file.slice(start, start + COPY_SIZE).arrayBuffer());
+                    await writable.close();
+                }
+                return storeAssetCatalog(handle, library.entries, seekable);
+            });
         }
 
         return await requestWebLock(cacheFileName(sectorName, settings), async () => {
-            if (sectorName === "npc_npcs" || sectorName === "npc_monsters" || /^character_\d+_/.test(sectorName)) {
+            if (/^(npc_|character_\d+_)/.test(sectorName)) {
                 const file = await getCachedFile(sectorName, settings);
 
                 if (file) {
@@ -128,7 +134,7 @@ export async function storeCachedLibraryDurable(sectorName: string, settings: Lo
 
             const bytes = isFirefox ? serializeLibraryParts(library, seekable) : serializeLibraryBlob(library, seekable);
 
-            await writeCacheFile(cacheFileName(sectorName, settings), sectorName, bytes, seekable);
+            await writeCacheFile(settings, cacheFileName(sectorName, settings), sectorName, bytes, seekable);
 
             return bytes instanceof Blob ? bytes.size : bytes.byteLength;
         });
@@ -138,13 +144,13 @@ export async function storeCachedLibraryDurable(sectorName: string, settings: Lo
 }
 
 export async function storeCachedLibraryBufferDurable(sectorName: string, settings: LoadSettings_T, buffer: ArrayBuffer): Promise<void> {
-    if (!isCacheEnabled(settings)) return;
+    if (!isCacheWritable(settings)) return;
 
-    await writeCacheFile(cacheFileName(sectorName, settings), sectorName, new Uint8Array(buffer));
+    await writeCacheFile(settings, cacheFileName(sectorName, settings), sectorName, new Uint8Array(buffer));
 }
 
-async function writeCacheFile(fileName: string, sectorName: string, bytes: Uint8Array | Blob | LibraryBytes_T, seekable: SeekableLibrary_T = null): Promise<void> {
-    const dir = await getCacheDir(true);
+async function writeCacheFile(settings: LoadSettings_T, fileName: string, sectorName: string, bytes: Uint8Array | Blob | LibraryBytes_T, seekable: SeekableLibrary_T = null): Promise<void> {
+    const dir = await getWritableCacheDir(settings);
     const temporaryName = `${fileName}.tmp`;
 
     if (seekable) {
@@ -170,8 +176,30 @@ async function writeCacheFile(fileName: string, sectorName: string, bytes: Uint8
     console.log(`[decode-cache] cached sector '${sectorName}' (${((bytes instanceof Blob ? bytes.size : bytes.byteLength) / 1024 / 1024).toFixed(1)} MB)`);
 }
 
+export async function shareCatalogs(settings: LoadSettings_T): Promise<void> {
+    if (getSharedCacheMode(settings) !== "write" || !globalThis.isSecureContext) return;
+
+    const local = await getCacheDir(true), shared = await getWritableCacheDir(settings);
+
+    for (const name of ASSET_CATALOGS) {
+        const fileName = cacheFileName(name, settings);
+
+        await requestWebLock(fileName, async () => {
+            const file = await local.getFileHandle(fileName).then(handle => handle.getFile()).catch((): File => null);
+            const target = await shared.getFileHandle(fileName);
+            const stored = file && await target.getFile().catch((): File => null);
+
+            if (!file || stored && stored.size >= file.size) return;
+
+            const writable = await target.createWritable();
+            await writable.write(file);
+            await writable.close();
+        }, { mode: "shared" });
+    }
+}
+
 export async function sweepDecodeCache(settings: LoadSettings_T): Promise<void> {
-    if (!isCacheEnabled(settings)) return;
+    if (!isCacheEnabled(settings) || !globalThis.isSecureContext) return;
 
     let dir: FileSystemDirectoryHandle;
 

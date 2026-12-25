@@ -67,6 +67,10 @@ export class NCShopWnd {
         layer.text(this.element, adena, NWindowStyle.DEFAULT_COLOR, FontType_T.SMALL, 156 - layer.measureText(adena), 350);
         this.total = layer.text(this.element, "", NWindowStyle.DEFAULT_COLOR, FontType_T.SMALL, 247, 331);
         this.money = layer.text(this.element, "", NWindowStyle.DEFAULT_COLOR, FontType_T.SMALL, 247, 350);
+        for (const amount of [this.total, this.money]) {
+            amount.style.pointerEvents = "auto";
+            layer.tooltip(this.element, amount, () => layer.getManager().getAdenaText(Number(amount.dataset.value)));
+        }
         [48, 215].forEach((y, side) => {
             const rows = side ? 3 : 4;
             const list = layer.scrollPane(this.element, 9, y, 239, rows * 35 - 1, 35);
@@ -343,6 +347,7 @@ export class NCShopWnd {
     protected drawAmount(element: HTMLDivElement, value: string, y: number) {
         const text = value.replace(/(.)(?=(.{3})+$)/g, "$1,");
 
+        element.dataset.value = value;
         this.layer.renderText(element, text, NWindowStyle.DEFAULT_COLOR);
         this.layer.place(element, 247 - this.layer.measureText(text), y);
     }

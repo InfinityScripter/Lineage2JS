@@ -22,7 +22,7 @@ async function generate() {
     const cabinetFiles = cabinet ? fs.readdirSync(cabinet).filter(file => /^data\d+\.(cab|hdr)$/i.test(file)).sort().map(file => path.join(cabinet, file)) : [];
     const core = fs.realpathSync(path.join(root, "node_modules/@l2js/core"));
     const sources = [...walk(path.join(root, "src/assets/unreal")), ...walk(path.join(core, "src")), ...walk(path.join(__dirname, "templates")), ...["install-shield-cabinet.ts", "cabinet-file-reader.ts", "cabinet-inflate.ts"].map(file => path.join(root, "src/assets", file)), __filename, path.join(__dirname, "generate-classes.js")];
-    dependencies = [...Object.values(files).filter(file => /\.u$/i.test(file)), ...cabinetFiles, ...sources, require.resolve("zlib-streams/zip-module.wasm")];
+    dependencies = [...Object.values(files).filter(file => /\.u$/i.test(file)), ...cabinetFiles, ...sources];
     const hash = crypto.createHash("sha256");
     hash.update(JSON.stringify({ files, cabinet }));
 
@@ -46,7 +46,7 @@ async function generate() {
             output: { path: dir, filename: "scanner.cjs" },
             optimization: { minimize: false },
             resolve: { extensions: [".ts", ".js"], alias: { "@l2js/core": path.join(core, "src"), "@l2js/engine": path.join(root, "src/assets/unreal"), "@generated/classes": path.join(__dirname, "prebuilt-classes-empty.js") } },
-            module: { rules: [{ test: /zlib-streams[\\/]dist[\\/]zip-module\.wasm$/, type: "asset/inline" }, { test: /\.ts$/, use: { loader: require.resolve("babel-loader"), options: { babelrc: false, configFile: false, presets: [[require.resolve("@babel/preset-typescript"), { allowDeclareFields: true }]] } } }] },
+            module: { rules: [{ test: /\.ts$/, use: { loader: require.resolve("babel-loader"), options: { babelrc: false, configFile: false, presets: [[require.resolve("@babel/preset-typescript"), { allowDeclareFields: true }]] } } }] },
             externals: { "gmp-wasm": "commonjs " + require.resolve("gmp-wasm") }
         });
         try {

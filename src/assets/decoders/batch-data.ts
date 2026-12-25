@@ -1,6 +1,7 @@
 import { Matrix4, Matrix3, Vector3, Quaternion } from "three";
 import { generateUUID } from "three/src/math/MathUtils";
 import buildTriangleIndex from "../../physics/triangle-index";
+import equalScriptProperties from "../../ue-script/equal-script-properties";
 import { buildStaticLightIndices } from "./static-lighting";
 import type { DecodeLibrary, Vector3Arr, IBaseObjectOrInstanceDecodeInfo, IGeometryDecodeInfo } from "@l2js/engine";
 import type { IMaterialGroupDecodeInfo } from "@l2js/engine/contracts/material";
@@ -524,23 +525,6 @@ function mortonKey(position: number[] | undefined): number {
     y = (y | y << 1) & 0x55555555;
 
     return (x | y << 1) >>> 0;
-}
-
-function equalScriptProperties(a: any, b: any): boolean {
-    if (Object.is(a, b)) return true;
-    if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b) || (Array.isArray(a) && a.length !== b.length)) return false;
-
-    const keys = Object.keys(a);
-
-    if (keys.length !== Object.keys(b).length) return false;
-
-    for (let i = 0; i < keys.length; i++) {
-        const key = keys[i];
-
-        if (!Object.prototype.hasOwnProperty.call(b, key) || !equalScriptProperties(a[key], b[key])) return false;
-    }
-
-    return true;
 }
 
 export function shareBatchScriptProperties(manifest: StaticMeshBatchManifest_T): void {

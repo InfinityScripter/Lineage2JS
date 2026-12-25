@@ -66,7 +66,7 @@ export class CBBSHtmlViewer extends NCHtmlViewer { // CBBSHtmlViewer 0x10190ee0,
             this.arrBoardCounts[index < 4 ? 0 : index < 6 ? 1 : 2]++;
         }
         if (this.arrBoardCounts[2] === 3) {
-            const content = this.arrBoardParts.slice(6).join("");
+            const content = this.arrBoardParts.slice(6).join("").replace(/(<\/html>)(null)+$/i, "$1"); // the server writes "null" for an empty part
 
             this.arrBoardParts.fill("", 6);
             this.arrBoardCounts[2] = 0;
@@ -90,7 +90,8 @@ export class CBBSHtmlViewer extends NCHtmlViewer { // CBBSHtmlViewer 0x10190ee0,
         }
         if (this.arrBoardCounts[1] === 2) {
             let content = this.arrBoardParts[4], writer = "", title = "", body = "";
-            const arrValues = this.arrBoardParts[5].split("\x08").filter(value => value.length);
+            const arrFields = this.arrBoardParts[5].split("\x08");
+            const arrValues = arrFields.length > 17 ? arrFields : arrFields.filter(value => value.length); // a full list keeps its empty fields: a new clan notice has no text
 
             for (let i = 0; i < 17 && arrValues.length; i++) {
                 const value = arrValues[Math.min(i, arrValues.length - 1)];
@@ -115,7 +116,7 @@ export class CBBSHtmlViewer extends NCHtmlViewer { // CBBSHtmlViewer 0x10190ee0,
                 for (; index < this.variables.length; index++) {
                     const variable = this.variables[index];
 
-                    if (!variable.isMultiline) {
+                    if (!variable.isMultiline && !variable.isList) {
                         variable.edit.setValue(variable.edit.getValue() + writer);
                         index++;
                         break;
@@ -125,7 +126,7 @@ export class CBBSHtmlViewer extends NCHtmlViewer { // CBBSHtmlViewer 0x10190ee0,
             for (; index < this.variables.length; index++) {
                 const variable = this.variables[index];
 
-                if (!variable.isMultiline && title) variable.edit.setValue(variable.edit.getValue() + title);
+                if (!variable.isMultiline && !variable.isList && title) variable.edit.setValue(variable.edit.getValue() + title);
             }
             if (body)
                 this.variables.forEach(variable => { if (variable.isMultiline) variable.edit.setValue(variable.edit.getValue() + body); });

@@ -207,8 +207,11 @@ export class NCTradeWnd {
             this.selectedItems[mode] = null;
             this.items[mode] = [];
             list.content.replaceChildren();
+            list.content.style.opacity = "";
         });
     }
+
+    public confirmOther() { this.lists[TradePane_T.OtherOffer].content.style.opacity = "0.5"; } // SetFaded in TradeWnd.uc
 
     public setNames(own: string, other: string) { [own, other].forEach((name, index) => this.layer.renderText(this.names[index], name, NWindowStyle.DEFAULT_COLOR)); }
     public getPressedItem() { return this.items[TradePane_T.Available][this.pressedIndex]; }

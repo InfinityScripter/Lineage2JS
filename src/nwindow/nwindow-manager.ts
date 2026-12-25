@@ -1,4 +1,5 @@
 import "../../style/nwindow.scss";
+import "../../style/touch.scss";
 import NWindowCanvas from "./nwindow-canvas";
 import type AssetManager from "../assets/asset-manager";
 import type { GameStrings_T } from "../assets/decode-worker/decode-protocol";
@@ -89,8 +90,10 @@ export class NWindowManager {
         const sound = this.strings.systemMessageSounds[id], voice = this.strings.systemMessageVoices[id];
 
         if (sound) void audio.playInterfaceSound(sound);
-        if (voice) void audio.playInterfaceVoice(voice);
+        if (voice) void audio.playInterfaceVoice(voice.includes(".") ? voice : `SystemMsg_e.${voice}`);
     }
+
+    public playLobbyVoice(name: "char_lobby" | "char_creation" | "char_start") { void this.asset.getParent().getComponent("audio").playInterfaceVoice(`SystemMsg_e.${name}`); } // NWindow.dll "SystemMsg_%s.char_lobby"
 
     public playButtonSound(isEnabled: boolean): void {
         void this.asset.getParent().getComponent("audio").playInterfaceSound(isEnabled ? "InterfaceSound.click_01" : "ItemSound.click_failed"); // NWindow.dll 0x10001230, sound table 0x10242368.
@@ -99,6 +102,8 @@ export class NWindowManager {
     public playPickupSound(): void { void this.asset.getParent().getComponent("audio").playInterfaceSound("ItemSound.pickup"); } // 0x10074e60(3), sound table 0x10242368.
 
     public playPanelSound(panel: "charstat" | "inventory" | "map" | "system", isOpen: boolean): void { void this.asset.getParent().getComponent("audio").playInterfaceSound(`InterfaceSound.${panel}_${isOpen ? "open" : "close"}_01`); } // 0x10074e60(11..18), sound table 0x10242368.
+
+    public playSmeltingSound(name: string): void { void this.asset.getParent().getComponent("audio").playInterfaceSound(`ItemSound2.smelting.${name}`); } // RefineryWnd.uc
 
     public playTrashSound(): void { void this.asset.getParent().getComponent("audio").playInterfaceSound("itemsound.trash_basket"); } // 0x10074e60(4), sound table 0x10242368.
 
@@ -272,6 +277,13 @@ export class NWindowManager {
     public setWindowKeyBindings(bindings: WindowKeyBindings_T) { this.windowKeyBindings = { ...bindings }; }
     public formatWindowKeyText(text: string) { return replaceWindowKeyBindings(text, this.windowKeyBindings); }
     public getSysString(id: SysString_T): string { return this.formatWindowKeyText(this.strings.sysStrings[id] ?? ""); } // GL2GameData+0x9871c+id*12 in NWindow is the sysstring-e.dat table.
+    public getNumberText(value: number): string { // "12 Million 345 Thousand 678", NWndUtil::ConvertNumToText 0x100676e0
+        const units = this.getSysString(SysString_T.NumberUnits).split(", ");
+        const words = [3, 2, 1, 0].map(power => [Math.trunc(value / 1000 ** power) % 1000, units[power - 1]] as const).filter(([part]) => part);
+
+        return words.map(([part, unit]) => unit ? `${part} ${unit}` : part).join(" ") || "0";
+    }
+    public getAdenaText(value: number): string { return `${this.getNumberText(value)} ${this.getSysString(SysString_T.AdenaUnit)}`; }
     public getSystemMessage(id: SystemMessage_T): string { return this.strings.systemMessages[id] ?? ""; }
 
     public filterText(value: string) {

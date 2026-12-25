@@ -43,6 +43,7 @@ export type NetObject_T = {
     clanCrestId: number;
     allyId: number;
     allyCrestId: number;
+    relation: number;
     kind: NetObjectKind_T;
     actor: BaseActor;
     actorReady: Promise<BaseActor>;
@@ -102,6 +103,7 @@ const CHAT_BALLOON_TIME = 6000; // NCConsole 0x1005f070: 1 s timer, the balloon 
 const NETWORK_BOW_RANGE = 2000;
 
 const NPC_SPAWN_CONCURRENCY = 8;
+const CHARACTERS_WAIT_MS = 3000; // the rest of a crowded town appears when the player already walks
 
 const tmpNpcSpawnPosition = new Vector3();
 const tmpNpcSpawnQuery: CollisionQuery_T = { location: new Vector3(), delta: new Vector3(), extent: new Vector3(), sourceIsPlayer: false, traceWorld: true, ignorePawns: true };
@@ -207,7 +209,7 @@ export class NetworkActors {
     public getAppearanceKey(appearance: GamePackets.Appearance_T) {
         const paperdoll = appearance.paperdoll;
 
-        return [appearance.race, appearance.sex, appearance.classId, appearance.face, appearance.hairStyle, appearance.hairColor, appearance.enchantLevel, paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_UNDER], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_CHEST], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_LEGS], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_GLOVES], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_FEET], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_RHAND], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_LHAND], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_LRHAND], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_HEAD], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_HAIR], enableCloaks ? paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_BACK] : 0].join(":");
+        return [appearance.race, appearance.sex, appearance.classId, appearance.face, appearance.hairStyle, appearance.hairColor, appearance.enchantLevel, appearance.augmentationId, paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_UNDER], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_CHEST], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_LEGS], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_GLOVES], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_FEET], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_RHAND], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_LHAND], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_LRHAND], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_HEAD], paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_HAIR], enableCloaks ? paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_BACK] : 0].join(":");
     }
 
     public loadAppearance(appearance: GamePackets.Appearance_T, actor: BaseActor, deferSoundsAndEffects = false): Promise<void> {
@@ -247,7 +249,7 @@ export class NetworkActors {
         const hairStyle = group.hairStyles.includes(appearance.hairStyle) ? appearance.hairStyle : group.hairStyles[0];
         const colours = group.hairColours[hairStyle];
 
-        const equipment = { enchantLevel: appearance.enchantLevel, rightHand: paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_RHAND] || paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_LRHAND], leftHand: paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_LHAND], head: paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_HEAD], hair: paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_HAIR], back: enableCloaks ? paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_BACK] : 0 };
+        const equipment = { enchantLevel: appearance.enchantLevel, augmentationId: appearance.augmentationId, rightHand: paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_RHAND] || paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_LRHAND], leftHand: paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_LHAND], head: paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_HEAD], hair: paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_HAIR], back: enableCloaks ? paperdoll[GamePackets.Paperdoll_T.PAPERDOLL_BACK] : 0 };
 
         if (isEquipmentOnly) await asset.loadCharacterEquipment(this.network.getParent().getComponent("render"), actor, index, hairStyle, equipment);
         else {
@@ -413,6 +415,7 @@ export class NetworkActors {
             clanCrestId: 0,
             allyId: 0,
             allyCrestId: 0,
+            relation: 0,
             kind,
             actor: null,
             actorReady: null,
@@ -474,7 +477,7 @@ export class NetworkActors {
     public onDoorInfo(packet: PacketReader) {
         const objectId = packet.d(), doorId = packet.d();
 
-        if (objectId <= 0 || doorId <= 0 || packet.getRemaining()) throw new Error("Invalid DoorInfo payload.");
+        if (objectId <= 0 || doorId <= 0) throw new Error("Invalid DoorInfo payload.");
 
         this.doors.set(objectId, doorId);
     }
@@ -504,6 +507,7 @@ export class NetworkActors {
         let object = this.objects.get(info.objectId);
 
         info.isRunning = this.network.movement.isRunning;
+        info.heading = object ? object.heading : 0; // Interlude sends the boat id in its place.
 
         if (this.userInfo) {
             const played = new Set<number>();
@@ -547,6 +551,7 @@ export class NetworkActors {
         object.clanCrestId = info.clanCrestId;
         object.allyId = info.allyId;
         object.allyCrestId = info.allyCrestId;
+        object.relation = info.clanRelation;
         if (info.clanId > 0) this.network.community.updatePledgeInfo(info.clanId, info.clanCrestId, info.allyId, info.allyCrestId, info.largeCrestId);
         object.curHp = info.curHp;
         object.maxHp = info.maxHp;
@@ -556,6 +561,7 @@ export class NetworkActors {
         object.pvpFlag = info.pvpFlag;
         object.recommendations = info.recommendations;
         object.nameColor = info.nameColor;
+        object.titleColor = info.titleColor;
         object.isInCombat = info.isInCombat;
         object.speeds = info;
         object.cubics = info.cubics;
@@ -614,10 +620,13 @@ export class NetworkActors {
         setLoadingProgress(0.3, loadingTexts.skills());
         await this.network.items.skillListLoad;
 
+        let areaLoadedAt = 0;
+
         while (this.inWorld && generation === this.teleportGeneration) {
             const isAreaLoaded = asset.isAreaLoaded(render, render.player.position);
 
-            if (isAreaLoaded && render.areProgramsReady() && this.npcSpawnCount === 0 && this.npcSpawnWaiters.length === 0) break;
+            if (isAreaLoaded && !areaLoadedAt) areaLoadedAt = performance.now();
+            if (isAreaLoaded && render.areProgramsReady() && !this.isWaitingForCharacters(areaLoadedAt)) break;
 
             setLoadingProgress(isAreaLoaded ? 0.9 : 0.5, isAreaLoaded ? loadingTexts.nearbyCharacters(this.npcSpawnCount + this.npcSpawnWaiters.length) : loadingTexts.area());
             await new Promise(resolve => setTimeout(resolve, 100));
@@ -633,6 +642,10 @@ export class NetworkActors {
         render.setZoneMusicEnabled(true);
         this.network.items.requestManorList(); // NConsole 0x1006fa20 -> 0x1006db90 on the switch into the game console
         if (!this.network.session.replayLoading) this.network.ui.showWorld();
+    }
+
+    public isWaitingForCharacters(since: number): boolean {
+        return (this.npcSpawnCount > 0 || this.npcSpawnWaiters.length > 0) && performance.now() - since < CHARACTERS_WAIT_MS;
     }
 
     public onCharInfo(packet: PacketReader) {
@@ -661,6 +674,8 @@ export class NetworkActors {
             object.name = info.name;
             object.title = info.title;
             object.recommendations = info.recommendations;
+            object.nameColor = info.nameColor;
+            object.titleColor = info.titleColor;
             object.speeds = info;
             object.isRunning = info.isRunning;
             object.isInCombat = info.isInCombat;
@@ -705,7 +720,7 @@ export class NetworkActors {
         }
 
         object = this.createObject(info.objectId, "player", info);
-        Object.assign(object, { clanId: info.clanId, clanCrestId: info.clanCrestId, allyId: info.allyId, allyCrestId: info.allyCrestId });
+        Object.assign(object, { titleColor: info.titleColor, clanId: info.clanId, clanCrestId: info.clanCrestId, allyId: info.allyId, allyCrestId: info.allyCrestId });
         object.appearanceKey = this.getAppearanceKey(info);
         this.network.community.applyPartyMember(object);
         this.network.movement.setRide({ objectId: info.objectId, isMounted: info.mountType !== GamePackets.MountType_T.NONE, mountType: info.mountType, npcId: info.mountNpcId });
@@ -765,7 +780,7 @@ export class NetworkActors {
         const environment = packet.c() << 24 >> 24, team = packet.c() << 24 >> 24;
         info.originalCollisionRadius = packet.f();
         info.originalCollisionHeight = packet.f();
-        packet.d();
+        packet.skip(4 + 4); // weapon enchant, flying
         const object = this.setNpc(info);
         object.environment = environment;
         if (object.actor) object.actor.setUnrealScriptProperty("Environment", environment);
@@ -816,7 +831,7 @@ export class NetworkActors {
     public onPetStatusShow(packet: PacketReader) {
         const summonType = packet.d() as GamePackets.PetStatusType_T;
 
-        if (summonType < 0 || packet.getRemaining()) throw new Error("Invalid PetStatusShow payload.");
+        if (summonType < 0) throw new Error("Invalid PetStatusShow payload.");
         this.petStatusType = summonType;
         this.network.ui.setPetInfo(this.petInfo);
         this.network.ui.showPet(summonType);
@@ -835,7 +850,6 @@ export class NetworkActors {
     public onSetSummonRemainTime(packet: PacketReader) {
         const maxTime = packet.d(), remainingTime = packet.d();
 
-        if (packet.getRemaining()) throw new Error("Invalid SetSummonRemainTime payload.");
 
         this.petRemainTime = { maxTime, remainingTime };
         this.network.ui.setSummonRemainTime(maxTime, remainingTime);
@@ -848,7 +862,7 @@ export class NetworkActors {
 
         const curFood = packet.d(), maxFood = packet.d();
         const curHp = packet.d(), maxHp = packet.d(), curMp = packet.d(), maxMp = packet.d();
-        const level = packet.d(), exp = packet.d(), minExp = packet.d(), nextExp = packet.d();
+        const level = packet.d(), exp = packet.q(), minExp = packet.q(), nextExp = packet.q();
 
         Object.assign(this.petInfo, { statusType, objectId, x, y, z, curFood, maxFood, curHp, maxHp, curMp, maxMp, level, exp, minExp, nextExp }); // Engine 0x103fecfb..0x103feda6.
         this.network.ui.setPetInfo(this.petInfo);
@@ -1325,6 +1339,7 @@ export class NetworkActors {
                 titleColor: object.titleColor,
                 clanCrestId: object.clanCrestId,
                 allyCrestId: object.allyCrestId,
+                relation: object.relation,
                 isTarget,
                 isMouseTarget,
                 isChatRange: distance <= display.dist,

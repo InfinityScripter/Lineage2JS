@@ -5,14 +5,23 @@ import { DECODE_CACHE_VERSION } from "../decode-version";
 import requestWebLock from "../web-lock";
 import { startLoadingStep } from "../../loading-profile";
 import { isFirefox } from "../../browser";
+import { SharedDirectory, type SharedCacheMode_T } from "./shared-cache";
 
 let cacheReady: Promise<void>;
 
 const CACHE_TTL_DAYS = 7;
 export const CACHE_TTL_MS = CACHE_TTL_DAYS * 24 * 60 * 60 * 1000;
 
+function hasLocalCache(): boolean { return !!globalThis.isSecureContext && !!navigator.storage?.getDirectory; }
+
+export function getSharedCacheMode(settings: LoadSettings_T): SharedCacheMode_T | null { return settings.cache && settings.cache.shared || null; }
+
 export function isCacheEnabled(settings: LoadSettings_T): boolean {
-    return !!globalThis.isSecureContext && !!navigator.storage?.getDirectory && (settings.cache === false ? false : settings.cache?.enabled ?? true);
+    return (hasLocalCache() || !!getSharedCacheMode(settings)) && (settings.cache === false ? false : settings.cache?.enabled ?? true);
+}
+
+export function isCacheWritable(settings: LoadSettings_T): boolean {
+    return isCacheEnabled(settings) && (hasLocalCache() || getSharedCacheMode(settings) === "write");
 }
 
 export function getCacheVersion(settings: LoadSettings_T): number {
@@ -57,6 +66,28 @@ async function checkCacheVersion(dir: FileSystemDirectoryHandle): Promise<void> 
         cacheReady = null;
         throw error;
     }
+}
+
+function getSharedDir(): FileSystemDirectoryHandle { return new SharedDirectory(`cache/${getAssetSourceId()}`) as unknown as FileSystemDirectoryHandle; }
+
+export async function getWritableCacheDir(settings: LoadSettings_T): Promise<FileSystemDirectoryHandle> {
+    return getSharedCacheMode(settings) === "write" ? getSharedDir() : getCacheDir(true);
+}
+
+// The own copy goes first: it can hold assets that the prepared one does not have yet.
+export async function findCacheFile(settings: LoadSettings_T, read: (dir: FileSystemDirectoryHandle, shared: boolean) => Promise<File | null>): Promise<File | null> {
+    for (const shared of [false, true]) {
+        if (shared ? !getSharedCacheMode(settings) : !hasLocalCache()) continue;
+
+        try {
+            const file = await read(shared ? getSharedDir() : await getCacheDir(false), shared);
+            if (file) return file;
+        } catch (error) {
+            if (!(error instanceof DOMException && error.name === "NotFoundError")) throw error;
+        }
+    }
+
+    return null;
 }
 
 export async function getCacheDir(create: boolean): Promise<FileSystemDirectoryHandle> {
@@ -108,8 +139,7 @@ function hashPackageSettings(settings: LoadSettings_T): string {
     return hashSettings({ cache: settings.cache, textures: "auto", rgbaTextures: false });
 }
 
-export async function getPackageCacheDir(settings: LoadSettings_T, create: boolean, path: string): Promise<FileSystemDirectoryHandle> {
-    const dir = await getCacheDir(create);
+async function getPackageCacheDir(settings: LoadSettings_T, create: boolean, path: string, dir: FileSystemDirectoryHandle): Promise<FileSystemDirectoryHandle> {
     const packages = await dir.getDirectoryHandle(`packages.v${getCacheVersion(settings)}.${hashPackageSettings(settings)}`, { create });
     return packages.getDirectoryHandle(path.slice(path.lastIndexOf(".") + 1).toLowerCase(), { create });
 }
@@ -128,21 +158,18 @@ export async function getCachedPackageFile(path: string, settings: LoadSettings_
 
 async function readCachedPackage(path: string, settings: LoadSettings_T, read: (file: File) => any): Promise<any> {
     if (!isCacheEnabled(settings) || settings._packageCache === false) return null;
-    try {
-        const dir = await getPackageCacheDir(settings, false, path);
-        const handle = await dir.getFileHandle(packageFileName(path));
-        return await requestWebLock(`package:${path}:${hashPackageSettings(settings)}`, async () => {
-            const file = await handle.getFile();
-            return file.size ? read(file) : null;
-        }, { mode: "shared" });
-    } catch (error) {
-        if (error instanceof DOMException && error.name === "NotFoundError") return null;
-        throw error;
-    }
+    return requestWebLock(`package:${path}:${hashPackageSettings(settings)}`, async () => {
+        const file = await findCacheFile(settings, async root => {
+            const dir = await getPackageCacheDir(settings, false, path, root);
+            const file = await (await dir.getFileHandle(packageFileName(path))).getFile();
+            return file.size ? file : null;
+        });
+        return file ? read(file) : null;
+    }, { mode: "shared" });
 }
 
 export async function storeCachedPackage(path: string, settings: LoadSettings_T, data: any): Promise<void> {
-    if (!isCacheEnabled(settings) || settings._packageCache === false) return;
+    if (!isCacheWritable(settings) || settings._packageCache === false) return;
     const finish = startLoadingStep("cache", path);
     try {
         const sourcePixels = [];
@@ -161,7 +188,7 @@ export async function storeCachedPackage(path: string, settings: LoadSettings_T,
         const stored = { ...data, entries, sourcePixels };
         const bytes = serializeLibraryBlob(stored);
         await requestWebLock(`package:${path}:${hashPackageSettings(settings)}`, async () => {
-            const dir = await getPackageCacheDir(settings, true, path);
+            const dir = await getPackageCacheDir(settings, true, path, await getWritableCacheDir(settings));
             const name = packageFileName(path);
             const handle = await dir.getFileHandle(name, { create: true });
             const writable = await handle.createWritable();

@@ -17,3 +17,4 @@ scripts/*
 !scripts/*.py
 traces/*
 /*-report.jsonl*
+bin-small/

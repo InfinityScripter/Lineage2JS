@@ -16,6 +16,8 @@ function createLockCallback<T>(state: WebLockState_T<T>): (lock: Lock) => Promis
 }
 
 async function requestWebLock<T>(name: string, callback: (lock: Lock) => Promise<T>, options: LockOptions = {}): Promise<T> {
+    if (!navigator.locks) return callback({ name, mode: options.mode || "exclusive" }); // plain http on a home network
+
     const state: WebLockState_T<T> = { callback, result: undefined, error: undefined, failed: false, finishWait: startLoadingStep("lock", name) };
 
     try {

@@ -8,6 +8,7 @@ export class NCCoolTimeIcon {
     public texture: string = null;
     public color = NWindowStyle.NO_TINT;
     public isFinishing = false;
+    public seconds = 0;
     protected readonly startedAt: number;
     protected readonly endsAt: number;
     protected readonly duration: number;
@@ -29,6 +30,7 @@ export class NCCoolTimeIcon {
 
         // NCCoolTimeIcon, NWindow RVA 0x1f190 / 0x1f610: 360 rotation frames, then a 0.5s completion flash.
         this.isFinishing = remaining <= 0;
+        this.seconds = Math.max(0, Math.ceil(remaining / 1000));
         this.color = this.isFinishing ? NCCoolTimeIcon.FINISH_COLOR : NWindowStyle.NO_TINT;
         this.texture = remaining > 0 ? arrRotation[Math.min(359, this.firstFrame + Math.max(0, Math.trunc(360 * (now - this.startedAt) / this.duration)))] : arrEnd[Math.trunc(-remaining * 9 / 500)] || null;
     }

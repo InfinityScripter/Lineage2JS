@@ -24,6 +24,7 @@ export class ProjectorComponent {
     protected readonly projectorRenderer = new ProjectorRenderer(this.shadowProjector);
     public readonly meshBounds = new MeshBounds(this.shadowProjector);
     public keepMinFrameRate = false; // GL2KeepMinFrameRate.
+    public isMinimumFrame = false; // Alt+P keeps the lower detail on
     public readonly largeShadowCasters = new Set<BaseActor>();
     protected pawnShadow = true;
     public extendedShadows = false;
@@ -55,7 +56,10 @@ export class ProjectorComponent {
     public updateFrameRate(tickTime: number, inWorld: boolean): void {
         const frameTime = this.pawnShadowLastTickTime > 0 ? tickTime - this.pawnShadowLastTickTime : 0;
         this.pawnShadowLastTickTime = tickTime;
-        if (inWorld && frameTime > 0) {
+        if (inWorld && this.isMinimumFrame) {
+            this.pawnShadowLimited = this.keepMinFrameRate = true;
+            this.pawnShadowRecoveryTime = 0;
+        } else if (inWorld && frameTime > 0) {
             this.pawnShadowFrameTime += (Math.min(frameTime, 100) - this.pawnShadowFrameTime) * Math.min(frameTime / 500, 1);
             this.pawnShadowLowFrameRateTime = !this.pawnShadowLimited && frameTime > 1000 / 30 ? this.pawnShadowLowFrameRateTime + Math.min(frameTime, 100) : 0;
             if (!this.pawnShadowLimited && this.pawnShadowLowFrameRateTime >= 3000) {

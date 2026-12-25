@@ -350,6 +350,8 @@ export class NCPawnCreateWnd { // NCPawnCreateWnd OnCreate 0x100cfbd0: character
         this.layer.place(this.zoomOutButton, centre, y);
         this.layer.place(this.rightButton, centre + 66, y);
         this.layer.place(this.functionWnd.element, width - 120 - 34, height - 138 - 10);
+        if (screenHeight < 249 + 205) this.layer.place(this.info.element, width - 256 - 24, 0); // a phone on its side: the description would end below the screen
+        else this.layer.place(this.info.element, 24, 249);
     }
 
     public setVisible(isVisible: boolean) { this.element.hidden = !isVisible; }

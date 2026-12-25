@@ -59,7 +59,8 @@ export type LoadSettings_T = {
     },
     cache?: false | {
         enabled?: boolean,
-        version?: number
+        version?: number,
+        shared?: "read" | "write" // decoded assets that the page server keeps
     },
     [key: `_${string}`]: any // debug/testing overrides, see core.ts
 };
@@ -566,8 +567,9 @@ export class DecodeLibraryBuilder {
                     break;
                 }
                 case "TerrainInfo": {
-                    if (this.settings.loadTerrain !== false)
-                        this.pullTerrainInfo(actor.loadSelf() as ATerrainInfo);
+                    const terrain = actor.loadSelf() as ATerrainInfo;
+
+                    if (this.settings.loadTerrain !== false && terrain.terrainMap) this.pullTerrainInfo(terrain);
                     break;
                 }
                 case "NSun":

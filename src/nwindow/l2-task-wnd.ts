@@ -20,7 +20,7 @@ export class L2TaskWnd {
     public constructor(protected readonly layer: NDomLayer) {
         const canvas = layer.getManager().canvas;
 
-        this.element = layer.createWindow(canvas.width - 172, canvas.height - 414, 172, 132, layer.consoleRoot);
+        this.element = layer.createWindow(canvas.width - 224, canvas.height - 414, 172, 132, layer.consoleRoot); // left of the shortcut bar
         this.element.hidden = true;
         this.element.style.overflow = "hidden";
         layer.tile(this.element, 12, 0, 180, 8, 0, 0, 180, 8, `${TEX_BACK}1`);

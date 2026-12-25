@@ -19,6 +19,16 @@ function handlesUnrealScriptFunction(this: ScriptHost_T, fn: IScriptFunctionDeco
     return !level || !getProperty(level, "Game");
 }
 
+const reportedNatives = new Set<string>();
+
+export function reportMissingNative(call: ScriptNativeCall_T): undefined { // One unknown function of one creature must not stop the whole world.
+    const name = call.name.toLowerCase();
+
+    if (!reportedNatives.has(name)) console.error(`UnrealScript native '${call.name}' (${call.index}) is not implemented for '${call.context.scriptClassId}'.`);
+    reportedNatives.add(name);
+    return undefined;
+}
+
 export class ScriptComponent<TParent extends IObject & ScriptHost_T = IObject & ScriptHost_T> extends ObjectComponent<TParent> {
     public readonly componentName = "script";
     public readonly updateOrder = -100;

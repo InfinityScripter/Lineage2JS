@@ -1,5 +1,6 @@
+import { isTouchMode } from "../../touch/touch-mode";
 import DecodeLibrary from "@l2js/engine/decode-library";
-import { getSharedScriptKey, type GameStrings_T, type MatineeScene_T, type UITexture_T, type PlayerSkillInfo_T, type WorkerToMainMessage_T, type PrecacheResult_T, type ClientConfig_T, type WorkerMemoryStats_T, type ConfirmSharedScriptMessage_T } from "./decode-protocol";
+import { getSharedScriptKey, type GameStrings_T, type WorldGuide_T, type MatineeScene_T, type UITexture_T, type PlayerSkillInfo_T, type WorkerToMainMessage_T, type PrecacheResult_T, type ClientConfig_T, type WorkerMemoryStats_T, type ConfirmSharedScriptMessage_T } from "./decode-protocol";
 import type { LocalizationProperty_T, LoadSettings_T } from "@l2js/engine/contracts/config";
 import type { ICharacterArmorSelection, INpcDefinition, ICharacterGroup, ICharacterEquipment, INpcEquipment } from "@l2js/engine/contracts/pawn";
 import type DecodeEngine from "./decode-engine";
@@ -7,7 +8,7 @@ import { deserializeLibraryAsync } from "./library-serializer";
 import { hasCachedLibrary } from "./decode-cache";
 import { isCacheEnabled } from "./cache-storage";
 import { refreshSoundBlobUris } from "../sound-uris";
-import getNpcBundleName from "./npc-bundle";
+import getNpcBundleName, { NPC_BUNDLE_SCRIPTS } from "./npc-bundle";
 import requestWebLock from "../web-lock";
 import { getAssetSourceId, getAssetFiles, getServedAssets } from "../asset-source";
 import { beginLoadingProfile, assignLoadingProfile, updateLoadingProfile, finishLoadingProfile, printLoadingProfile } from "../../loading-profile";
@@ -19,7 +20,10 @@ const cacheSounds = new Map<string, SharedSound_T>();
 const cacheTextureBuffers = new Map<string, ArrayBuffer>();
 const cacheTextureIds = new WeakMap<ArrayBuffer, Set<string>>();
 const clients = new Set<DecodeWorkerClient>();
-const DECODE_PACKAGE_SWEEP_MS = 5000;
+const DECODE_PACKAGE_SWEEP_MS = isTouchMode() ? 1000 : 5000;
+const WORKER_RESTART_WORK = 60, SECTOR_WORK = 60; // small requests
+let isETC2 = false; // phones: the workers send ETC2 textures instead of S3TC ones
+export function setETC2Textures(enabled: boolean): void { isETC2 = enabled; }
 let nextProfileWorker = 1;
 const pendingTextureDisposals = new Set<ArrayBuffer>();
 const arrForgottenTextures: string[] = [];
@@ -198,6 +202,7 @@ type WorkerSlot_T = {
     isReady: boolean;
     isReserved: boolean;
     inFlight: number;
+    workCount: number;
     readyResolve(): void;
     readyReject(error: Error): void;
 };
@@ -267,20 +272,25 @@ export class DecodeWorkerClient {
                 slot.readyReject = reject;
             }));
 
-            const worker = new Worker("decode-worker.bundle.js", { name: `sector-decode-${i}` });
-
-            slot.worker = worker;
-            worker.onmessage = (event: MessageEvent<WorkerToMainMessage_T>) => this.onMessage(i, event.data);
-            worker.onerror = event => this.onWorkerDead(i, new Error(`decode worker crashed: ${event.message ?? "unknown error"}`));
-            worker.onmessageerror = () => this.onWorkerDead(i, new Error("decode worker message failed to deserialize"));
-
-            worker.postMessage({ type: "init", assetFiles: getAssetFiles(), servedAssets: getServedAssets() });
-
             this.slots.push(slot);
+            this.startWorker(i);
         }
 
         this.ready = waitForWorkers(readyPromises);
         this.maintenanceTimer = setInterval(() => this.maintainWorkers(), DECODE_PACKAGE_SWEEP_MS);
+    }
+
+    protected startWorker(index: number): void {
+        const slot = this.slots[index], worker = new Worker("decode-worker.bundle.js", { name: `sector-decode-${index}` });
+
+        slot.worker?.terminate();
+        slot.worker = worker;
+        slot.isReady = false;
+        slot.workCount = 0;
+        worker.onmessage = (event: MessageEvent<WorkerToMainMessage_T>) => this.onMessage(index, event.data);
+        worker.onerror = event => this.onWorkerDead(index, new Error(`decode worker crashed: ${event.message ?? "unknown error"}`));
+        worker.onmessageerror = () => this.onWorkerDead(index, new Error("decode worker message failed to deserialize"));
+        worker.postMessage({ type: "init", assetFiles: getAssetFiles(), servedAssets: getServedAssets(), isETC2 });
     }
 
     protected maintainWorkers(): void {
@@ -294,6 +304,13 @@ export class DecodeWorkerClient {
 
         for (const slot of this.slots)
             if (slot.isReady && !slot.isDead) slot.worker.postMessage({ type: "maintenance" });
+        this.restartIdleWorkers();
+    }
+
+    protected restartIdleWorkers(): void { // Safari does not collect the garbage of an idle worker: 350 MB after the login screen
+        if (!isTouchMode()) return;
+        for (const [index, slot] of this.slots.entries())
+            if (slot.isReady && !slot.isDead && !slot.inFlight && slot.workCount >= WORKER_RESTART_WORK) this.startWorker(index);
     }
 
     protected async initMainThread(): Promise<void> {
@@ -486,10 +503,11 @@ export class DecodeWorkerClient {
         return this.queueSector({ type: "decode", sectorName, settings }, !isWorldLoading, isStreaming);
     }
 
-    public getLoadingWorkerPoolSize(): number { return Math.max(1, Math.floor((navigator.hardwareConcurrency || 6) / 2)); }
+    public getLoadingWorkerPoolSize(): number { return isTouchMode() ? 1 : 2; } // all workers and the page share 4 GB of heap: six died on the first entry, two enter as fast
 
     public setWorldLoading(isLoading: boolean): void {
         this.isWorldLoading = isLoading;
+        if (isLoading) this.restartIdleWorkers();
         if (isLoading || this.loadingSectorCount || !this.loadingWorker || this.precacheWorker === this.loadingWorker) return;
 
         this.loadingWorker.terminate();
@@ -821,6 +839,16 @@ export class DecodeWorkerClient {
         return this.dispatch(workerIndex, { type: "gameStrings", settings });
     }
 
+    public getWorldGuide(): Promise<WorldGuide_T> {
+        if (this.mainThreadEngine) return this.mainThreadEngine.decodeWorldGuide();
+
+        const workerIndex = this.pickWorker();
+
+        if (workerIndex < 0) return Promise.reject(new Error("Decode worker is dead"));
+
+        return this.dispatch(workerIndex, { type: "worldGuide" });
+    }
+
     public resolveNpc(selector: string | number, settings: LoadSettings_T): Promise<INpcDefinition> {
         if (typeof selector === "number" && this.cacheNpcDefinitions.has(selector)) return Promise.resolve(this.cacheNpcDefinitions.get(selector));
         if (this.mainThreadEngine) return this.mainThreadEngine.resolveNpc(selector, settings);
@@ -870,9 +898,7 @@ export class DecodeWorkerClient {
         if (await hasCachedLibrary(bundleName, settings)) return;
 
         await this.precacheAssets(async worker => {
-            const paths = bundleName === "npc_monsters" ? ["system/LineageMonster.u", "system/LineageMonster2.u"] : ["system/LineageNpc.u", "system/LineageDeco.u"];
-
-            await Promise.all(paths.map(path => worker.preparePackageDependencies({ type: "packageDependencies", path, settings }, settings)));
+            await Promise.all(NPC_BUNDLE_SCRIPTS[bundleName].map(path => worker.preparePackageDependencies({ type: "packageDependencies", path, settings }, settings)));
             await worker.queueSector({ type: "precacheNpcBundle", settings, packageName }, false);
         });
     }
@@ -894,13 +920,13 @@ export class DecodeWorkerClient {
         }
     }
 
-    public precacheCharacters(settings: LoadSettings_T, names: string[] = null): Promise<void> {
-        if (!this.characterPrecache) this.characterPrecache = this.precacheCharacterGroups(settings, names);
+    public precacheCharacters(settings: LoadSettings_T, names: string[] = null, isPaused: () => boolean = () => false): Promise<void> {
+        if (!this.characterPrecache) this.characterPrecache = this.precacheCharacterGroups(settings, names, isPaused);
 
         return this.characterPrecache;
     }
 
-    protected async precacheCharacterGroups(settings: LoadSettings_T, names: string[]): Promise<void> {
+    protected async precacheCharacterGroups(settings: LoadSettings_T, names: string[], isPaused: () => boolean): Promise<void> {
         if (!isCacheEnabled(settings)) return;
         if (this.mainThreadEngine) return this.mainThreadEngine.precacheCharacters(settings, await this.getCharGroups(settings, names));
 
@@ -910,6 +936,10 @@ export class DecodeWorkerClient {
 
             await Promise.all(worker.slots.map(async () => {
                 while (cursor < groups.length) {
+                    if (isPaused()) {
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                        continue;
+                    }
                     const group = groups[cursor++];
 
                     await worker.queueSector({ type: "precacheCharacters", settings, charIndex: group.index, name: group.name }, false);
@@ -1028,6 +1058,7 @@ export class DecodeWorkerClient {
         const requestId = this.nextRequestId++;
 
         this.slots[workerIndex].inFlight++;
+        this.slots[workerIndex].workCount += message.type === "decode" ? SECTOR_WORK : 1;
         const name = message.sectorName ?? message.path ?? message.packageName ?? message.charIndex ?? "";
         const loadingId = queuedLoadingId ?? (isAsset ? beginLoadingProfile(`${message.type} ${name}`.trim(), this.slots[workerIndex].loadingName) : null);
         assignLoadingProfile(loadingId, this.slots[workerIndex].loadingName);
@@ -1218,6 +1249,13 @@ export class DecodeWorkerClient {
                 if (!request) break;
 
                 request.resolve(msg.scenes);
+                break;
+            }
+            case "worldGuideDecoded": {
+                const request = this.settlePending(msg.requestId);
+                if (!request) break;
+
+                request.resolve(msg.guide);
                 break;
             }
             case "gameStringsDecoded": {

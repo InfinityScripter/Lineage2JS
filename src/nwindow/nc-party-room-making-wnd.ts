@@ -10,6 +10,8 @@ import NWindowStyle from "./nwindow-style";
 const TEX_BACK = "L2UI_CH3.PartyMatchWnd.PartyMatch3_Back";
 const TEX_BUTTON = SKIN_SLOTS.button;
 const TEX_BUTTON_DOWN = SKIN_SLOTS.buttonDown;
+const MAX_LEVEL = 80;
+const MAX_MEMBERS = 12;
 
 export type PartyRoomSettings_T = { roomId: number, maxMembers: number, minLevel: number, maxLevel: number, lootType: PartyLootType_T, title: string };
 
@@ -20,10 +22,13 @@ export class NCPartyRoomMakingWnd {
     public readonly minimum: NDomEdit_T;
     public readonly maximum: NDomEdit_T;
     public readonly members: NCComboBox;
+    protected readonly instruction: HTMLDivElement;
     public onSubmit: (settings: PartyRoomSettings_T) => void = null;
+    public onInvite: (name: string) => void = null;
     public getLootType: () => PartyLootType_T = null;
     protected roomId = 0;
-    protected maxMembers = 10;
+    protected maxMembers = MAX_MEMBERS;
+    protected invitedName: string = null;
     protected lootType = PartyLootType_T.ITEM_LOOTER;
 
     public constructor(protected readonly layer: NDomLayer) {
@@ -33,13 +38,14 @@ export class NCPartyRoomMakingWnd {
         this.element.hidden = true;
         this.element.tabIndex = -1;
         layer.tile(this.element, 0, 0, 356, 141, 0, 0, 356, 141, TEX_BACK);
-        this.title = layer.edit(this.element, 103, 17, 236, 17);
-        this.minimum = layer.edit(this.element, 131, 57, 26, 17, false, 0, true);
-        this.maximum = layer.edit(this.element, 201, 57, 26, 17, false, 0, true);
-        this.members = new NCComboBox(layer, this.element, 103, 37, 40, 17);
-        this.members.setItems(Array.from({ length: 19 }, (_, index) => String(index + 2)));
+        this.instruction = layer.createWindow(17, 20, 322, 17, this.element);
+        this.title = layer.edit(this.element, 103, 42, 236, 17);
+        this.minimum = layer.edit(this.element, 131, 82, 26, 17, false, 0, true);
+        this.maximum = layer.edit(this.element, 201, 82, 26, 17, false, 0, true);
+        this.members = new NCComboBox(layer, this.element, 103, 62, 40, 17);
+        this.members.setItems(Array.from({ length: MAX_MEMBERS - 1 }, (_, index) => String(index + 2)));
         this.members.onChange = index => { this.maxMembers = index + 2; };
-        [[SysString_T.RoomTitle, 94, 20], [SysString_T.MaxMembers, 94, 40], [SysString_T.LevelLimit, 94, 60], [SysString_T.Min, 127, 60], [SysString_T.Max, 197, 60]].forEach(([id, x, y]) => {
+        [[SysString_T.RoomTitle, 94, 45], [SysString_T.MaxMembers, 94, 65], [SysString_T.LevelLimit, 94, 85], [SysString_T.Min, 127, 85], [SysString_T.Max, 197, 85]].forEach(([id, x, y]) => {
             const text = manager.getSysString(id);
 
             layer.text(this.element, text, NWindowStyle.DEFAULT_COLOR, FontType_T.SMALL, x - layer.measureText(text), y);
@@ -58,32 +64,39 @@ export class NCPartyRoomMakingWnd {
         if (!isVisible && this.element.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     }
 
-    public showCreate(playerLevel: number, clientLootType: PartyLootType_T) {
-        this.show({ roomId: 0, maxMembers: 10, minLevel: Math.max(1, playerLevel - 5), maxLevel: Math.min(78, playerLevel + 5), lootType: clientLootType, title: this.layer.getManager().getSystemMessage(SystemMessage_T.RecruitingPartyMembers) });
+    public showCreate(playerLevel: number, clientLootType: PartyLootType_T, invited: { name: string, level: number } = null) {
+        const [minLevel, maxLevel] = invited ? [Math.min(playerLevel, invited.level), Math.max(playerLevel, invited.level)] : [Math.max(1, playerLevel - 5), Math.min(MAX_LEVEL, playerLevel + 5)];
+
+        this.show({ roomId: 0, maxMembers: MAX_MEMBERS, minLevel, maxLevel, lootType: clientLootType, title: this.layer.getManager().getSystemMessage(SystemMessage_T.RecruitingPartyMembers) }, invited ? SysString_T.CreatesRoomAndInvites : SysString_T.CreatesRoom);
+        this.invitedName = invited?.name;
     }
 
-    public showEdit(detail: PartyMatchDetail_T, clientLootType: PartyLootType_T) { this.show({ ...detail, lootType: clientLootType }); }
+    public showEdit(detail: PartyMatchDetail_T, clientLootType: PartyLootType_T) { this.show({ ...detail, lootType: clientLootType }, SysString_T.ChangesRoom); }
 
-    protected show(settings: PartyRoomSettings_T) {
+    protected show(settings: PartyRoomSettings_T, instruction: SysString_T) {
+        this.invitedName = null;
+        this.instruction.replaceChildren();
+        this.layer.text(this.instruction, this.layer.getManager().getSysString(instruction), NWindowStyle.DEFAULT_COLOR, FontType_T.SMALL, 0, 0);
         this.roomId = settings.roomId;
         this.maxMembers = settings.maxMembers;
         this.lootType = settings.lootType;
         this.title.setValue(settings.title);
         this.minimum.setValue(String(settings.minLevel));
         this.maximum.setValue(String(settings.maxLevel));
-        this.members.setSelected(settings.maxMembers - 2);
+        this.members.setSelected(Math.min(MAX_MEMBERS, settings.maxMembers) - 2);
         this.setVisible(true);
         this.layer.activate(this.element);
         this.element.focus();
     }
 
     public submit() {
-        const minLevel = Math.max(1, Math.min(78, parseInt(this.minimum.getValue().replace(/,/g, ""), 10) || 0));
-        const maxLevel = Math.max(minLevel, Math.max(1, Math.min(78, parseInt(this.maximum.getValue().replace(/,/g, ""), 10) || 0)));
+        const minLevel = Math.max(1, Math.min(MAX_LEVEL, parseInt(this.minimum.getValue().replace(/,/g, ""), 10) || 0));
+        const maxLevel = Math.max(minLevel, Math.max(1, Math.min(MAX_LEVEL, parseInt(this.maximum.getValue().replace(/,/g, ""), 10) || 0)));
         const value = this.title.getValue();
         const title = value ? this.layer.getManager().filterText(value) : this.layer.getManager().getSystemMessage(SystemMessage_T.RecruitingPartyMembers);
 
         if (this.onSubmit) this.onSubmit({ roomId: this.roomId, maxMembers: this.maxMembers, minLevel, maxLevel, lootType: this.getLootType ? this.getLootType() : this.lootType, title });
+        if (this.invitedName && this.onInvite) this.onInvite(this.invitedName);
 
         this.setVisible(false);
     }

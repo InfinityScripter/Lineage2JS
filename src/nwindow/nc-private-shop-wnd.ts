@@ -3,12 +3,19 @@ import { ItemTooltipContext_T } from "./nc-inventory-wnd";
 import NCShopWnd from "./nc-shop-wnd";
 import type { default as NDomLayer, NDomButton_T, NDomCheckBox_T } from "./ndom";
 import type { ShopItem_T, PrivateStoreSellList_T, PrivateStoreSellItem_T, PrivateStoreManageSell_T } from "../network/game-packets";
+import { getLastStore, type LastStore_T, type StoreEntry_T, type StoreKind_T } from "./last-store";
 import SysString_T from "./sys-string";
 import NWindowStyle from "./nwindow-style";
+
+const TEX_REPEAT = "L2UI_CH3.Button.smallbutton2";
+const TEX_REPEAT_DOWN = "L2UI_CH3.Button.smallbutton2_down";
 
 export class NCPrivateShopWnd extends NCShopWnd {
     public onQuit: () => void = null;
     public onMessage: () => void = null;
+    public onRepeat: (store: LastStore_T) => void = null;
+    protected readonly storeKind: StoreKind_T = "sell";
+    protected readonly repeatButton: NDomButton_T;
     protected readonly quitButton: NDomButton_T;
     protected readonly messageButton: NDomButton_T;
     protected readonly packageCheckbox: NDomCheckBox_T;
@@ -18,6 +25,7 @@ export class NCPrivateShopWnd extends NCShopWnd {
     protected ownerId = 0;
     protected isPackage = false;
 
+    public static getTextures() { return [...NCShopWnd.getTextures(), TEX_REPEAT, TEX_REPEAT_DOWN]; }
     public constructor(layer: NDomLayer) {
         super(layer);
 
@@ -43,9 +51,11 @@ export class NCPrivateShopWnd extends NCShopWnd {
             layer.getManager().getSysString(SysString_T.StoreMessage),
             () => { if (this.onMessage) this.onMessage(); }
         );
+        this.repeatButton = layer.button(this.element, 150, 192, 66, 19, TEX_REPEAT, TEX_REPEAT_DOWN, null, "Last store", () => this.repeat());
+        layer.tooltip(this.element, this.repeatButton, "Put the goods, prices and sign of the last store back");
         this.packageCheckbox = layer.checkbox(this.element, 11, 350, 100, 23, layer.getManager().getSysString(SysString_T.PackageSale));
         this.counter = layer.text(this.element, "", NWindowStyle.VALUE_COLOR, undefined, 251, 198);
-        this.quitButton.hidden = this.messageButton.hidden = this.packageCheckbox.hidden = this.counter.hidden = true;
+        this.quitButton.hidden = this.messageButton.hidden = this.packageCheckbox.hidden = this.counter.hidden = this.repeatButton.hidden = true;
     }
 
     public placeOnScreen(width: number, height: number) { this.layer.place(this.element, width - 302, Math.trunc(height * 0.5 - 252)); }
@@ -66,6 +76,7 @@ export class NCPrivateShopWnd extends NCShopWnd {
 
         this.ownerId = list.playerId;
         this.packageCheckbox.setChecked(list.isPackage);
+        this.setTitle(SysString_T.Sale);
         this.layer.activate(this.element);
         this.element.focus();
         await pending;
@@ -74,18 +85,23 @@ export class NCPrivateShopWnd extends NCShopWnd {
         this.ownerId = 0;
         super.reset();
     }
-    public async showStore(list: PrivateStoreSellList_T) {
+    public async showStore(list: PrivateStoreSellList_T, ownerName: string) {
         this.setOwnMode(false);
         const pending = this.show(false, list.adena, list.items.map(item => ({ ...item, type1: item.type2 })));
-        const title = this.layer.getManager().getSysString(SysString_T.PrivateStore) + (list.isPackage ? ` - ${this.layer.getManager().getSysString(SysString_T.PackageSale)}` : "");
 
         this.ownerId = list.storePlayerId;
         this.isPackage = list.isPackage;
-        this.layer.renderText(this.caption, title, NWindowStyle.WINDOW_TITLE_COLOR);
-        this.element.setAttribute("aria-label", title);
+        this.setTitle(list.isPackage ? SysString_T.PackageSale : SysString_T.Sale, ownerName);
         this.layer.activate(this.element);
         this.element.focus();
         await pending;
+    }
+    protected setTitle(kind: SysString_T, ownerName = "") {
+        const manager = this.layer.getManager();
+        const title = `${manager.getSysString(SysString_T.PrivateStore)}(${manager.getSysString(kind)})${ownerName ? ` - ${ownerName}` : ""}`;
+
+        this.layer.renderText(this.caption, title, NWindowStyle.WINDOW_TITLE_COLOR);
+        this.element.setAttribute("aria-label", title);
     }
     public needsPriceConfirmation() {
         return this.items[1].some((item: ShopItem_T & PrivateStoreSellItem_T) => item.referencePrice > 0 && (item.price >= (item.referencePrice * 5 | 0) || item.price <= Math.trunc(item.referencePrice / 5)));
@@ -119,8 +135,24 @@ export class NCPrivateShopWnd extends NCShopWnd {
     protected setOwnMode(isOwn: boolean) {
         this.isOwn = isOwn;
         this.quitButton.hidden = this.messageButton.hidden = this.packageCheckbox.hidden = this.counter.hidden = !isOwn;
+        this.repeatButton.hidden = !isOwn || !getLastStore(this.layer.getManager().getWindowOwner(), this.storeKind);
         this.okButton.setLabel(this.layer.getManager().getSysString(isOwn ? SysString_T.Start : SysString_T.OK));
     }
+    protected repeat() {
+        const store = getLastStore(this.layer.getManager().getWindowOwner(), this.storeKind);
+
+        for (const item of [...this.items[1]]) this.transfer(1, item, item.count);
+        for (const entry of store.entries) {
+            const item = this.items[0].find(item => item.itemId === entry.id && item.enchantLevel === entry.enchant);
+
+            if (!item) continue;
+            item.price = entry.price;
+            this.transfer(0, item, this.getRepeatCount(store, entry, item));
+        }
+        this.packageCheckbox.setChecked(store.isPackage);
+        if (this.onRepeat) this.onRepeat(store);
+    }
+    protected getRepeatCount(_store: LastStore_T, entry: StoreEntry_T, item: ShopItem_T) { return Math.min(entry.count, item.count); }
     protected canAdd(item: ShopItem_T, count: number, itemId = item.itemId) {
         const contribution = BigInt(count) * BigInt(item.price);
 

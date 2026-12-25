@@ -67,7 +67,7 @@ export class NCPetitionWnd {
         if (!isGM) this.evaluate.setEnabled(false);
     }
 
-    public placeOnScreen(_width: number, height: number) { this.layer.place(this.element, this.isGM ? 0 : 106, Math.trunc(height * 0.5 - (this.isGM ? 252 : 192))); } // NCConsole 0x10082e63; NCConsoleWnd 0x1006062f.
+    public placeOnScreen(width: number, height: number) { this.layer.place(this.element, this.isGM ? 0 : Math.trunc(width / 2 - 155) + 106, this.isGM ? Math.trunc(height / 2 - 252) : 0); } // PetitionWnd in interface.xdat: TopCenter + (106, 0); NCConsole 0x10082e63; NCConsoleWnd 0x1006062f.
     public setEvaluationEnabled(isEnabled: boolean) { this.evaluate.setEnabled(isEnabled); }
     public isVisible() { return !this.element.hidden; }
     public setVisible(isVisible: boolean) {
@@ -94,7 +94,7 @@ export class NCPetitionWnd {
     public addString(text: string, color: number) {
         if (!text) return;
 
-        this.layer.getManager().canvas.wrapText(text, 272, 260).forEach((line, index) => {
+        this.layer.getManager().canvas.wrapText(text.replace(/\\n/g, "\n"), 272, 260).forEach((line, index) => {
             this.lines.push({ text: line, color, indent: index ? 12 : 0 });
             if (this.lines.length > 200) this.lines.shift();
         });

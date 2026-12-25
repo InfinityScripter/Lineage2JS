@@ -189,8 +189,8 @@ export class GameManager implements IEngineComponent<GameManager> {
     protected onHandleAnimationFrame(currentTime: number): void {
         if (document.hidden || !document.hasFocus()) return;
 
+        this.animationFrameHandle = requestAnimationFrame(this.animationFrameCallback); // before the tick: one failed frame must not stop the world
         this.tick(currentTime);
-        this.animationFrameHandle = requestAnimationFrame(this.animationFrameCallback);
     }
 
     protected onVisibilityChange(): void {

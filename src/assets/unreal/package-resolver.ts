@@ -2,7 +2,7 @@ import { BufferValue, ObjectFlags_T, UExport, UImport, UName, type APackage } fr
 import type { LoadSettings_T } from "@l2js/engine/contracts/config";
 import { isAssetSourceRetained } from "./asset-handle";
 import { getAssetFiles, getServedAssets, isServedAsset } from "../asset-source";
-import { loadCachedPackage } from "../decode-worker/cache-storage";
+import { loadCachedPackage, getSharedCacheMode } from "../decode-worker/cache-storage";
 import { hydrateLibraryFile, hydrateLibraryFileSync, type SeekableLibrary_T } from "../decode-worker/library-serializer";
 
 export function packageIdentity(packages: APackage[]): string {
@@ -72,8 +72,8 @@ export function validatePackageResolver(data: any): void {
     }
 }
 
-export async function canReleasePackageSource(data: any): Promise<boolean> {
-    if (!data.complete || data.resolver?.rawSafe !== true || !(isServedAsset(data.path) ? !!getServedAssets().version : !!getAssetFiles())) return false;
+export async function canReleasePackageSource(data: any, settings: LoadSettings_T): Promise<boolean> {
+    if (!data.complete || data.resolver?.rawSafe !== true || !(getSharedCacheMode(settings) || (isServedAsset(data.path) ? !!getServedAssets().version : !!getAssetFiles()))) return false;
     return !await isAssetSourceRetained(data.path);
 }
 
@@ -84,7 +84,7 @@ export async function restorePackageResolver(pkg: APackage, settings: LoadSettin
     const data = cached.library;
     if (data.path !== pkg.path) throw new Error(`Package resolver path mismatch: '${data.path}' / '${pkg.path}'.`);
     if (data.resolver.rawSafe === false) (pkg as any).requiresRawDependencies = true;
-    if (!await canReleasePackageSource(data)) return null;
+    if (!await canReleasePackageSource(data, settings)) return null;
     const resolver = data.resolver;
     validatePackageResolver(data);
     if (typeof (globalThis as any).FileReaderSync !== "function") await hydrateLibraryFile(cached, resolver.bodies);

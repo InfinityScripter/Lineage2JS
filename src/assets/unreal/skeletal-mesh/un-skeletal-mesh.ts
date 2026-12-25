@@ -185,6 +185,11 @@ class FSkinPoint implements Constructable_T {
     }
 }
 
+// Licensee 28 added a second copy of the skinning stream as plain vertices with four bones each.
+// The packed stream is still there and holds the same positions, normals, uvs and weights.
+const SKINNED_WEDGES_VERSION = 28;
+const SKINNED_WEDGE_BYTES = 52; // position, normal, uv: 8 floats; 4 bone bytes; 4 weight floats
+
 class FSkelMeshSection implements Constructable_T {
     public materialIndex: number;
     public minStreamIndex: number;
@@ -210,6 +215,8 @@ class FSkelMeshSection implements Constructable_T {
         this.shaderIndex = pkg.read("int16");
         this.firstFace = pkg.read("int16");
         this.numFaces = pkg.read("int16");
+
+        if (pkg.header.getLicenseeVersion() >= SKINNED_WEDGES_VERSION) pkg.seek(pkg.read("compat32") * 4); // bone map of the section
 
         return this;
     }
@@ -309,6 +316,11 @@ class FStaticModelLOD implements Constructable_T {
 
         if (useNewWedges !== 0)
             debugger;
+
+        if (pkg.header.getLicenseeVersion() >= SKINNED_WEDGES_VERSION) {
+            pkg.seek(4);
+            pkg.seek(pkg.read("compat32") * SKINNED_WEDGE_BYTES);
+        }
 
         return this;
     }

@@ -1,6 +1,7 @@
 import { updateTextureFiltering, registerTextureLOD } from "../../materials/texture-settings";
 import { DDSConstants } from "@l2js/engine/dds/dds-constants";
-import { CompressedTexture, LinearFilter, NearestFilter, RepeatWrapping, ClampToEdgeWrapping, Vector2, DataTexture, RGBAFormat, RGFormat, FloatType, RedFormat, LinearMipmapLinearFilter, RGB_S3TC_DXT1_Format, RGBA_S3TC_DXT1_Format } from "three";
+import { CompressedTexture, LinearFilter, NearestFilter, RepeatWrapping, ClampToEdgeWrapping, Vector2, DataTexture, RGBAFormat, RGFormat, FloatType, RedFormat, LinearMipmapLinearFilter, RGB_S3TC_DXT1_Format, RGBA_S3TC_DXT1_Format, RGB_ETC2_Format, RGBA_ETC2_EAC_Format } from "three";
+import { ETC2_PUNCH_FORMAT, FOURCC_ETC2_PUNCH, FOURCC_ETC2_RGB, FOURCC_ETC2_RGBA } from "../dds/etc-transcode";
 import { DDSLoader } from "three/examples/jsm/loaders/DDSLoader";
 import type { DecodeLibrary } from "@l2js/engine";
 import type { TextureClampMode_T, DataTextureFormats_T, IDataTextureDecodeInfo, ITextureDecodeInfo, MapData_T } from "@l2js/engine/contracts/texture";
@@ -36,11 +37,36 @@ function getFormat(type: DataTextureFormats_T) {
     }
 }
 
+const ETC2_FORMATS: Record<number, { format: number, blockSize: number }> = {
+    [FOURCC_ETC2_RGB]: { format: RGB_ETC2_Format, blockSize: 8 },
+    [FOURCC_ETC2_PUNCH]: { format: ETC2_PUNCH_FORMAT, blockSize: 8 },
+    [FOURCC_ETC2_RGBA]: { format: RGBA_ETC2_EAC_Format, blockSize: 16 }
+};
+
+function parseETC2(buffer: ArrayBuffer) {
+    const header = new Int32Array(buffer, 0, 32), kind = ETC2_FORMATS[header[21]];
+    if (!kind) return null;
+
+    const mipmaps = [], mipmapCount = Math.max(1, header[7]);
+    let width = header[4], height = header[3], offset = 128;
+
+    for (let i = 0; i < mipmapCount && offset < buffer.byteLength; i++) {
+        const length = Math.ceil(width / 4) * Math.ceil(height / 4) * kind.blockSize;
+
+        mipmaps.push({ width, height, data: new Uint8Array(buffer, offset, length) });
+        offset += length;
+        width = Math.max(width >> 1, 1);
+        height = Math.max(height >> 1, 1);
+    }
+
+    return { mipmaps, width: header[4], height: header[3], format: kind.format, mipmapCount: mipmaps.length };
+}
+
 // Uploads the DDS mip chain as an S3TC CompressedTexture. Our DDS header never sets
 // the alpha flag so DDSLoader reports DXT1 as RGB - force the RGBA variant which
 // decodes DXT1's 1-bit alpha correctly (identical block data).
 function decodeCompressedDDS(buffer: ArrayBuffer): THREE.Texture {
-    const dds = new DDSLoader().parse(buffer, true);
+    const dds = parseETC2(buffer) || new DDSLoader().parse(buffer, true);
     const format = dds.format === RGB_S3TC_DXT1_Format ? RGBA_S3TC_DXT1_Format : dds.format;
     const texture = new CompressedTexture(dds.mipmaps as ImageData[], dds.width, dds.height, format as THREE.CompressedPixelFormat);
 

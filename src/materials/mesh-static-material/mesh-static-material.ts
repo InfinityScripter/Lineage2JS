@@ -12,7 +12,7 @@ import type { PawnLight_T } from "../../rendering/components/pawn-light-componen
 
 const LIGHTMAP_HOUR_SCALE = Math.fround(1 / 24);
 
-const TRANSFORM_CHAIN_SLOTS = new Set(["shDiffuse", "shOpacity", "shSpecular", "shSpecularMask", "shDetail"]);
+const TRANSFORM_CHAIN_SLOTS = new Set(["shDiffuse", "shOpacity", "shSpecular", "shSpecularMask", "shDetail", "shMaterial2"]);
 
 // Actor.MaxLights - retail enables at most four per actor draw (L2.heine_fountain.trace call 192833)
 export const NUM_ACTOR_LIGHTS = 4;

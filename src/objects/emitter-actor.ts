@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from "three";
 import { COMPONENT_EVENT_NOT_HANDLED, GameObject } from "../game/components";
-import { SCRIPT_NATIVE_EVENT } from "../game/script-component";
+import { reportMissingNative, SCRIPT_NATIVE_EVENT } from "../game/script-component";
 import { findScriptPropertyKey, getScriptPropertyName } from "../ue-script/script-properties";
 import type { ScriptNativeCall_T, ScriptValue_T } from "../ue-script/vm";
 import ActorOwnershipComponent from "./components/actor-ownership-component";
@@ -14,7 +14,7 @@ import type { IRotatingDecodeInfo } from "@l2js/engine/contracts/mesh";
 
 const tmpScriptLocation = new Vector3();
 
-type EmitterSpawnSound_T = IEmitterSpawnSoundDecodeInfo & { dataUri: string };
+type EmitterSpawnSound_T = IEmitterSpawnSoundDecodeInfo & { dataUris: string[] };
 
 export class EmitterActor extends GameObject {
     public actorUuid: string;
@@ -75,7 +75,7 @@ export class EmitterActor extends GameObject {
         // Preserve UnScriptVM.invokeNative's outer-self dispatch for actor contexts.
         if (call.self !== this && call.self.callUnrealNative) return call.self.callUnrealNative(call);
 
-        throw new Error(`UnrealScript native '${call.name}' (${call.index}) is not implemented for '${call.context.scriptClassId}'.`);
+        return reportMissingNative(call);
     }
 
     public kill(): void {

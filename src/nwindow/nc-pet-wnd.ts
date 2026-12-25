@@ -64,7 +64,6 @@ export class NCPetWnd {
     protected actionsReady = false;
     protected pressedAction: HTMLDivElement = null;
     protected drag: PetDrag_T = null;
-    protected isDoubleClick = false;
 
     public constructor(protected readonly layer: NDomLayer, protected readonly inventory: InventoryWndView_T) {
         const manager = layer.getManager();
@@ -391,8 +390,7 @@ export class NCPetWnd {
                 if (event.button !== 0 || event.detail === 2) return;
 
                 this.selectItem(index);
-                if (this.isDoubleClick) this.isDoubleClick = false;
-                else {
+                if (event.detail < 3) {
                     this.drag = { item, isDragging: false };
                     this.layer.getManager().playPickupSound();
                 }
@@ -401,7 +399,6 @@ export class NCPetWnd {
             button.addEventListener("dblclick", event => {
                 if (event.button !== 0) return;
 
-                this.isDoubleClick = true;
                 this.endDrag();
                 if (this.onUseItem) this.onUseItem(item.objectId);
                 this.selectItem(-1);

@@ -63,7 +63,7 @@ import UCubemap from "./un-cubemap";
 import FMatrix from "./un-matrix";
 import UTerrainLayer from "./un-terrain-layer";
 import UDecoLayer from "./un-deco-layer";
-import UWetTexture, { UADrop } from "./un-wet-texture";
+import UWetTexture, { UADrop, UFireTexture } from "./un-wet-texture";
 import UBeamEmitter from "./emitters/un-beam-emitter";
 import URibbonEmitter from "./emitters/un-ribbon-emitter";
 import FRange, { FRangeVector } from "./un-range";
@@ -149,6 +149,12 @@ export type NativeClientTypes_T =
     | "RibbonEmitter"
     | "TexOscillatorTriggered"
     | "ConstantColor"
+    | "TexScaler"
+    | "MaterialSwitch"
+    | "MaterialSequence"
+    | "MaterialSequenceItem"
+    | "GlowModifier"
+    | "FireTexture"
     | "MatObject"
     | "MatSubAction"
     | "MatAction"
@@ -173,12 +179,32 @@ export type CoreStructsReturnType_T<T extends CoreStructs_T> =
     : T extends "Coords" ? FCoords
     : never;
 
+const missingPackages = new Set<string>();
+
 export class UPackage extends APackage {
     public cachedResolver: any = null;
     protected restoringResolver: Promise<this> = null;
     public rawOnly = false;
     public keepRawSource = false;
     public requiresRawDependencies = false;
+
+    // UE treats a reference into a package the client does not have as None. Interlude has several of them.
+    public fetchObject<T extends CoreUObject = CoreUObject>(objref: number): T {
+        if (objref < 0) {
+            let entry = this.getImportEntry(objref);
+            const className = entry.className;
+
+            while (entry.idPackage !== 0) entry = this.getImportEntry(entry.idPackage);
+
+            if (!this.loader.hasPackage(entry.objectName, className)) {
+                if (!missingPackages.has(entry.objectName)) console.warn(`Package '${entry.objectName}' is not in the client, its objects are treated as None.`);
+                missingPackages.add(entry.objectName);
+                return null;
+            }
+        }
+
+        return super.fetchObject<T>(objref);
+    }
 
     public async decode(): Promise<this> {
         if (this.isDecoded()) return this;
@@ -193,7 +219,7 @@ export class UPackage extends APackage {
 
     protected async decodePackage(): Promise<this> {
         const settings = (this.loader as any).packageCacheSettings;
-        if (!this.rawOnly && settings && globalThis.isSecureContext && /\.(usx|utx|uax)$/i.test(this.path)) {
+        if (!this.rawOnly && settings && /\.(usx|utx|uax)$/i.test(this.path)) {
             const { restorePackageResolver } = await import("./package-resolver");
             const restored = await restorePackageResolver(this, settings);
             if (restored) {
@@ -469,6 +495,7 @@ export class UNativePackage extends ANativePackage {
             case "ParticleBeamEndPoint": Constructor = PEmitter.UParticleBeamEndPoint; break;
             case "ParticleBeamScale": Constructor = PEmitter.UParticleBeamScale; break;
             case "ADrop": Constructor = UADrop; break;
+            case "MaterialSequenceItem": Constructor = UnMaterials.UMaterialSequenceItem; break;
 
             case "ParticleColorScale": Constructor = PEmitter.UParticleColorScale; break;
             case "ParticleTimeScale": Constructor = PEmitter.UParticleTimeScale; break;
@@ -560,6 +587,7 @@ export class UNativePackage extends ANativePackage {
             case "Font": Constructor = UFont; break;
             case "Texture": Constructor = UTexture; break;
             case "WetTexture": Constructor = UWetTexture; break;
+            case "FireTexture": Constructor = UFireTexture; break;
             case "Palette": Constructor = UPlatte; break;
 
             case "ParticleEmitter": Constructor = PEmitter.UParticleEmitter; break;
@@ -582,6 +610,10 @@ export class UNativePackage extends ANativePackage {
             case "Material": Constructor = UnMaterials.UMaterial; break;
             case "Modifier": Constructor = UnMaterials.UBaseModifier; break;
             case "TexRotator": Constructor = UnMaterials.UTexRotator; break;
+            case "TexScaler": Constructor = UnMaterials.UTexScaler; break;
+            case "MaterialSwitch": Constructor = UnMaterials.UMaterialSwitch; break;
+            case "MaterialSequence": Constructor = UnMaterials.UMaterialSequence; break;
+            case "GlowModifier": Constructor = UnMaterials.UGlowModifier; break;
             case "TexPanner": Constructor = UnMaterials.UTexPanner; break;
             case "TexCoordSource": Constructor = UnMaterials.UTexCoordSource; break;
             case "ColorModifier": Constructor = UnMaterials.UColorModifier; break;
