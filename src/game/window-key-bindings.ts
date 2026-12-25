@@ -1,4 +1,4 @@
-export type WindowAction_T = "character" | "status" | "skills" | "actions" | "quest" | "clan" | "inventory" | "map" | "systemMenu" | "community" | "macro" | "atlas" | "stores" | "bots" | "gm" | "gmPetitions";
+export type WindowAction_T = "character" | "status" | "skills" | "actions" | "quest" | "clan" | "inventory" | "map" | "systemMenu" | "community" | "macro" | "atlas" | "stores" | "bots" | "hunt" | "gm" | "gmPetitions";
 export type WindowKeyBindings_T = Record<WindowAction_T, string>;
 
 export const WINDOW_ACTIONS: { id: WindowAction_T, label: string, key: string }[] = [
@@ -16,6 +16,7 @@ export const WINDOW_ACTIONS: { id: WindowAction_T, label: string, key: string }[
     { id: "atlas", label: "Monster atlas", key: "Alt+KeyL" },
     { id: "stores", label: "Private stores nearby", key: "Alt+KeyS" },
     { id: "bots", label: "Bots and tips", key: "Alt+KeyE" },
+    { id: "hunt", label: "Auto hunting", key: "Alt+KeyQ" },
     { id: "gm", label: "GM window", key: "Alt+KeyG" },
     { id: "gmPetitions", label: "GM petitions", key: "Alt+KeyO" }
 ];
@@ -63,7 +64,7 @@ export function formatWindowKeyChord(chord: string) {
 }
 
 export function replaceWindowKeyBindings(text: string, bindings: WindowKeyBindings_T) {
-    return text.replace(/\bAlt\s*\+\s*([ITKCUNVMXGOBRS])\b/gi, (original, key: string) => {
+    return text.replace(/\bAlt\s*\+\s*([ITKCUNVMXGOBRSLEQ])\b/gi, (original, key: string) => {
         const action = WINDOW_ACTIONS.find(action => action.key === `Alt+Key${key.toUpperCase()}`)!;
 
         return bindings[action.id] === action.key ? original : formatWindowKeyChord(bindings[action.id]);

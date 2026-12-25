@@ -71,6 +71,7 @@ import { getSafeInsets, isTouchMode } from "../touch/touch-mode";
 export type Nameplate_T = { actor: BaseActor, name: string, title: string, isNpc: boolean, hasQuestMark: boolean, isSummon: boolean, isAttackable: boolean, isSelf: boolean, isPartyMember: boolean, isPledgeMember: boolean, isDead: boolean, isSitting: boolean, isChairSitting: boolean, abnormalState: number, karma: number, pvpFlag: GamePackets.PvpFlag_T, recommendations: number, nameColor: number, titleColor: number, clanCrestId: number, allyCrestId: number, relation: number, isTarget: boolean, isMouseTarget: boolean, isChatRange: boolean, privateStoreType: GamePackets.PrivateStoreType_T, matchedStoreType: GamePackets.PrivateStoreType_T, storeMessage: string, chatMessage: string };
 
 const EXTRA_SHORTCUT_BARS = 2;
+const PEACE_ZONE = 12; // ExSetCompassZoneCode
 const FIXED_WINDOW_KEYS: Record<string, string> = { // interface.xdat GamingState; the plugin window of the engine moved from Alt+P
     "Tab": "inventory", "Alt+KeyY": "friends", "Alt+Shift+KeyP": "plugins", "Alt+KeyP": "minimumFrame", "Alt+KeyH": "hideInterface", "Alt+KeyJ": "chat", "Alt+KeyW": "closeAll", "Alt+KeyF": "partyBuffs",
     "Alt+PageUp": "previousChatTab", "Alt+PageDown": "nextChatTab"
@@ -228,6 +229,10 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     protected damageText: DamageText = null;
     protected lowHpEdges: HTMLDivElement = null;
     protected whisperFrom = "";
+    protected isHunting = false;
+    protected isHuntPressed = false; // the answer to our button changes it without opening the settings
+    protected isHuntChecked = false;
+    protected zoneKind = 0;
     protected guideWnd: NCGuideWnd = null;
     protected chatWnd: ChatWndView_T = null;
     protected messengerWnd: MessengerWndView_T = null;
@@ -416,6 +421,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
             case "plugins": this.pluginsWnd.setVisible(!this.pluginsWnd.isVisible()); break;
             case "atlas": this.atlasWnd.setVisible(!this.atlasWnd.isVisible()); break;
             case "stores": this.storesWnd.setVisible(!this.storesWnd.isVisible()); break;
+            case "hunt": this.toggleHunting(); break;
             case "bots": this.botsWnd.setVisible(!this.botsWnd.isVisible()); break;
             case "gm": this.gmWnd.toggle(); break;
             case "gmPetitions": this.gmPetitionWnd.setVisible(true); this.gmPetitionWnd.focus(); break;
@@ -1639,6 +1645,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
                 case "inventory": this.toggleInventory(); break;
                 case "map": this.toggleMap(); break;
                 case "system": this.toggleSystemMenu(); break;
+                case "hunt": this.toggleHunting(); break;
                 case "bots": this.botsWnd.setVisible(!this.botsWnd.isVisible()); break;
                 case "stores": this.storesWnd.setVisible(!this.storesWnd.isVisible()); break;
                 case "shop": this.openShop(); break;
@@ -2105,7 +2112,10 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         else this.pluginErrors.push(text);
     }
 
-    public setZoneKind(code: number) { this.zoneKindWnd.show(code, this.manRender.radar); }
+    public setZoneKind(code: number) {
+        this.zoneKind = code;
+        this.zoneKindWnd.show(code, this.manRender.radar);
+    }
 
     public showScreenMessage({ messageId, texts, ...message }: ReturnType<typeof GamePackets.readScreenMessage>) {
         const text = messageId === -1 ? texts[0] || "" : this.nwindow.getSystemMessage(messageId).replace(/\$[sc](\d)/gi, (_, index) => texts[Number(index) - 1] ?? "");
@@ -2424,6 +2434,8 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         this.dialogBox.hide();
         this.yesNoDialogBox.hide();
         this.menuWnd.setVisible(true);
+        this.setHunting(false);
+        this.isHuntPressed = this.isHuntChecked = false;
 
         for (const owner of [this.systemMenuWnd, this.storeWnd, this.shopWnd, this.previewShopWnd, this.vipShopWnd, this.tradeWnd, this.npcHtmlViewer, this.npcItemHtmlViewer, this.trainWnd, this.matchWnd, this.partyRoomMakingWnd, this.partyRoomWnd, this.mapWnd, this.tutorialViewerWnd]) this.setGroupWindowVisible(owner.element, false);
         this.manRender.radar.isVisible = true;
@@ -2456,6 +2468,7 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
     }
 
     public showNpcHtml(html: string, type: number) {
+        if (type === 0 && this.onHuntSettings(html)) return;
         if (type === 0) {
             for (const wnd of [this.shopWnd, this.vipShopWnd, this.manorShopWnd, this.previewShopWnd, this.storeWnd, this.deliverWnd, this.selectDeliverWnd]) wnd.setVisible(false);
         }
@@ -4020,6 +4033,33 @@ export class NConsoleWnd implements IEngineComponent<GameManager> {
         const { curHp, maxHp } = this.statusInfo;
 
         this.lowHpEdges.hidden = !this.options.game.lowHpAlert || curHp <= 0 || curHp > maxHp / 4;
+    }
+
+    public setHunting(isHunting: boolean) {
+        this.isHunting = isHunting;
+        this.menuWnd.setHunting(isHunting);
+    }
+
+    protected toggleHunting() {
+        this.isHuntPressed = true;
+        this.manNetwork.say(`.play ${this.isHunting ? "stop" : "start"}`, GamePackets.Say2_T.ALL);
+    }
+
+    protected onHuntSettings(html: string) { // the settings of .play are the only answer of the server: their last button tells whether the hunt is on
+        const button = /bypass voice \.play (start|stop)"/.exec(html);
+
+        if (!button) return false;
+        const isPressed = this.isHuntPressed, isHunting = button[1] === "stop";
+
+        this.isHuntPressed = false;
+        this.setHunting(isHunting);
+        if (!isPressed) return false;
+
+        this.addSystemMessage(!isHunting ? "Автоохота остановлена." : this.zoneKind === PEACE_ZONE ? "Автоохота включена. В городе герой не бьёт: выйди за ворота." : "Автоохота включена.", NWindowStyle.VALUE_COLOR);
+        if (!isHunting || this.isHuntChecked) return true;
+
+        this.isHuntChecked = true;
+        return /\.play attack"[^>]*CheckBox_checked/.test(html); // without Auto Attack the hero may stand still, so the settings open once
     }
 
     protected openShop() { this.communityWnd.openTab(0, "bypass _bbstop;merchant/main.html"); } // the merchant page of the board, the server decides who may open it

@@ -309,6 +309,7 @@ export class NetworkMovement {
 
         if (object.kind === "user") {
             this.network.actors.teleportGeneration++;
+            this.network.ui.setHunting(false); // the server stops auto hunting on a teleport
             this.network.actors.clearKnownObjects();
         }
 

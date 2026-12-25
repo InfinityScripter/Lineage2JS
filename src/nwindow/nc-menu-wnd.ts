@@ -1,12 +1,15 @@
+import "../../style/menu.scss";
+import MENU_ICONS from "./menu-icons";
 import type NDomLayer from "./ndom";
 import SysString_T from "./sys-string";
 
 const TEX_OUTLINE = "L2UI_CH3.Etc.menu_outline";
 const arrBack = ["L2UI_CH3.SmallWnd.Smallwindow_back1", "L2UI_CH3.SmallWnd.Smallwindow_back2", "L2UI_CH3.SmallWnd.Smallwindow_back3"];
 const arrGrip = ["L2UI_CH3.FrameCtrl.smallbar1", "L2UI_CH3.FrameCtrl.smallbar2", "L2UI_CH3.FrameCtrl.smallbar3"];
-export type MenuButton_T = "bots" | "stores" | "shop" | "characterStatus" | "inventory" | "map" | "system";
+export type MenuButton_T = "hunt" | "bots" | "stores" | "shop" | "characterStatus" | "inventory" | "map" | "system";
 const arrButtons: { id: MenuButton_T, label: SysString_T | string, texture: string, icon?: string }[] = [
-    { id: "bots", label: "Боты и фишки (Alt+E)", texture: TEX_OUTLINE, icon: "icon.action019" }, // our own three stand on the left: the original four keep their places on the screen
+    { id: "hunt", label: "Автоохота (Alt+Q)", texture: TEX_OUTLINE },
+    { id: "bots", label: "Боты и фишки (Alt+E)", texture: TEX_OUTLINE }, // our own four stand on the left: the original four keep their places on the screen
     { id: "stores", label: "Лавки рядом (Alt+S)", texture: TEX_OUTLINE, icon: "icon.etc_adena_i00" },
     { id: "shop", label: "GM-шоп", texture: TEX_OUTLINE, icon: "icon.etc_treasure_box_i08" },
     { id: "characterStatus", label: SysString_T.CharacterStatusAltI, texture: "L2UI_CH3.MenuIcon.MenuButton1" },
@@ -23,6 +26,7 @@ export class NCMenuWnd {
     public onSelect: (button: MenuButton_T) => void = null;
     protected readonly layer: NDomLayer;
     protected readonly arrButtonElements: HTMLElement[] = [];
+    protected isHunting = false;
 
     public constructor(layer: NDomLayer) {
         this.layer = layer;
@@ -52,6 +56,14 @@ export class NCMenuWnd {
         arrButtons.forEach(({ id, texture, icon }, index) => {
             const x = 19 + index * STEP, select = () => { if (this.onSelect) this.onSelect(id); };
 
+            if (id === "hunt" || id === "bots") {
+                const picture = document.createElement("div");
+
+                picture.className = `menu-icon menu-icon-${id}`;
+                layer.place(picture, x + 1, 7, 32, 32);
+                for (const svg of MENU_ICONS[id]) picture.appendChild(document.createElement("div")).style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+                this.element.appendChild(picture);
+            }
             if (icon && layer.hasTexture(icon)) layer.tile(this.element, x + 1, 7, 32, 32, 0, 0, 32, 32, icon);
             const button = layer.button(this.element, x, 6, 34, 34, texture, `${texture}_down`, null, null, select, () => { });
 
@@ -72,8 +84,15 @@ export class NCMenuWnd {
 
     public placeOnScreen(width: number, height: number) { this.layer.place(this.element, width - WIDTH, height - 46); }
     public updateKeyBindings() { this.arrButtonElements.forEach((button, index) => button.setAttribute("aria-label", this.getLabel(index))); }
+    public setHunting(isHunting: boolean) {
+        this.isHunting = isHunting;
+        this.element.querySelector(".menu-icon-hunt").classList.toggle("active", isHunting);
+        this.updateKeyBindings();
+    }
     protected getLabel(index: number) {
-        const { label } = arrButtons[index], manager = this.layer.getManager();
+        const { id, label } = arrButtons[index], manager = this.layer.getManager();
+
+        if (id === "hunt" && this.isHunting) return manager.formatWindowKeyText("Остановить автоохоту (Alt+Q)");
 
         return typeof label === "string" ? manager.formatWindowKeyText(label) : manager.getSysString(label);
     }
